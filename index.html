@@ -572,7 +572,7 @@ function update(dt) {
     if(dx*dx+dy*dy<34*34){
       item.alive=false;
       if(item.type==="koe"){
-        koeItemState="collected";koeDropPosition=null;koeDropStage=null;voiceEnergy=KOE_PICKUP_ENERGY;syncVoiceUI();syncControlsHelp();spawnBurst(item.x,item.y,"#c9f4ff",16,1.1);spawnRing(item.x,item.y,"#ff5d78",26);emitKoeEvent("collected",{stage:stageIndex+1});
+        koeItemState="collected";koeDropPosition=null;koeDropStage=null;voiceEnergy=KOE_PICKUP_ENERGY;syncVoiceUI();syncControlsHelp();sfx.shotUnlock();spawnBurst(item.x,item.y,"#c9f4ff",16,1.1);spawnRing(item.x,item.y,"#ff5d78",26);emitKoeEvent("collected",{stage:stageIndex+1});
       }else if(item.type==="shot"){
         shotItemState="collected";shotDropPosition=null;shotDropStage=null;syncShotUI();syncControlsHelp();sfx.shotUnlock();spawnBurst(item.x,item.y,"#d5b7ff",16,1.1);spawnRing(item.x,item.y,"#9a62ff",26);
       }else if(item.type==="maxHeart"){
