@@ -40,12 +40,16 @@ ctx.imageSmoothingQuality = "high";
 
 const W = canvas.width, H = canvas.height;
 const GRAVITY = 0.75;
+const SHOT_GRAVITY_NORMAL = 0.20;
+const SHOT_GRAVITY_UPGRADED = 0.15;
+const BASE_PLAYER_JUMP = -14.5;
+const JUMP_UP_MULTIPLIER = 1.2;
 let WORLD_W = 5200;
 const STAGE_COUNT = 5;
 /*
  * SPRITE ATLAS SPECIFICATION
- * File: ibojigen_sprite_atlas.png (actual size: 1280 x 684 px)
- * Grid: 8 columns x 3 rows; cell size = pitch = 160 x 228 px; gutter = 0 px.
+ * File: ibojigen_sprite_atlas.png (actual size: 1024 x 576 px)
+ * Grid: 8 columns x 3 rows; cell size = pitch = 128 x 192 px; gutter = 0 px.
  * Origin: top-left. Tiles are stored bottom-centre in each cell.
  * Rows: 0 = player (native facing right), 1 = enemy (native facing left).
  * Columns/animation: 0 idle A, 1 idle B, 2-5 run A-D, 6 jump/up, 7 fall/down.
@@ -53,28 +57,30 @@ const STAGE_COUNT = 5;
  * cell alignment or artwork requires updating these bounds as well.
  * Rebuild command: powershell -File tools/repack_sprite_atlas.ps1
  */
-const SPRITE_ATLAS = Object.freeze({width:1280,height:684,columns:8,rows:3,cellWidth:160,cellHeight:228,pitchX:160,pitchY:228,gutter:0});
-const KOE_TILE = Object.freeze({x:24,y:524,w:112,h:160});
+const SPRITE_ATLAS = Object.freeze({width:1024,height:576,columns:8,rows:3,cellWidth:128,cellHeight:192,pitchX:128,pitchY:192,gutter:0});
+const KOE_TILE = Object.freeze({x:2,y:401.77777777777777,w:124,h:172.22222222222223});
+const SHOT_RANGE_TILE = Object.freeze({x:134,y:386,w:116,h:188});
+const JUMP_UP_TILE = Object.freeze({x:258,y:487,w:124,h:87});
 const SPRITE_TILES = [
   [
-    {name:"player_idle_a",x:6,y:19,w:148,h:209},
-    {name:"player_idle_b",x:167,y:19,w:145,h:209},
-    {name:"player_run_a", x:326,y:18,w:147,h:210},
-    {name:"player_run_b", x:487,y:16,w:146,h:212},
-    {name:"player_run_c", x:646,y:20,w:148,h:208},
-    {name:"player_run_d", x:806,y:18,w:148,h:210},
-    {name:"player_jump",  x:960,y:16,w:160,h:212},
-    {name:"player_fall",   x:1123,y:43,w:153,h:185}
+    {name:"player_idle_a",x:2,y:14.891891891891902,w:124,h:175.1081081081081},
+    {name:"player_idle_b",x:130,y:11.268965517241384,w:124,h:178.73103448275862},
+    {name:"player_run_a", x:258,y:12.857142857142833,w:124,h:177.14285714285717},
+    {name:"player_run_b", x:386,y:9.945205479452056,w:124,h:180.05479452054794},
+    {name:"player_run_c", x:514,y:15.72972972972974,w:124,h:174.27027027027026},
+    {name:"player_run_d", x:642,y:14.054054054054063,w:124,h:175.94594594594594},
+    {name:"player_jump",  x:770,y:25.69999999999999,w:124,h:164.3},
+    {name:"player_fall",   x:898,y:40.06535947712419,w:124,h:149.9346405228758}
   ],
   [
-    {name:"enemy_idle_a",x:7,y:241,w:145,h:215},
-    {name:"enemy_idle_b",x:168,y:241,w:144,h:215},
-    {name:"enemy_run_a", x:328,y:234,w:144,h:222},
-    {name:"enemy_run_b", x:483,y:228,w:153,h:228},
-    {name:"enemy_run_c", x:646,y:234,w:148,h:222},
-    {name:"enemy_run_d", x:806,y:234,w:148,h:222},
-    {name:"enemy_jump",  x:965,y:240,w:150,h:216},
-    {name:"enemy_fall",   x:1126,y:262,w:148,h:194}
+    {name:"enemy_idle_a",x:2,y:198.13793103448276,w:124,h:183.86206896551724},
+    {name:"enemy_idle_b",x:130,y:196.86111111111111,w:124,h:185.13888888888889},
+    {name:"enemy_run_a", x:259.02702702702703,y:194,w:121.94594594594595,h:188},
+    {name:"enemy_run_b", x:386,y:197.2156862745098,w:124,h:184.7843137254902},
+    {name:"enemy_run_c", x:514,y:196,w:124,h:186},
+    {name:"enemy_run_d", x:642,y:196,w:124,h:186},
+    {name:"enemy_jump",  x:770,y:203.44,w:124,h:178.56},
+    {name:"enemy_fall",   x:898,y:219.45945945945945,w:124,h:162.54054054054055}
   ]
 ];
 // `muted` is a player preference: resetLevel and stage changes must not alter it.
@@ -277,7 +283,10 @@ function setMode(next){
 }
 function togglePause(){if(mode==="playing")setMode("paused");else if(mode==="paused")setMode("playing");}
 function startFromStageOne(){
-  stageIndex=0;totalScore=0;stageStartScore=0;totalIbo=0;stageStartIbo=0;runMaxHp=3;stompKills=0;starMilestones.clear();koeItemState="pending";koeDropPosition=null;koeDropStage=null;shotItemState="pending";shotDropPosition=null;shotDropStage=null;voiceEnergy=VOICE_ENERGY_MAX;resetLevel();setMode("playing");
+  stageIndex=0;totalScore=0;stageStartScore=0;totalIbo=0;stageStartIbo=0;runMaxHp=3;stompKills=0;starMilestones.clear();
+  koeItemState="pending";koeDropPosition=null;koeDropStage=null;shotItemState="pending";shotDropPosition=null;shotDropStage=null;
+  shotRangeItemState="pending";shotRangeDropPosition=null;shotRangeDropStage=null;jumpUpItemState="pending";jumpUpDropPosition=null;jumpUpDropStage=null;
+  voiceEnergy=VOICE_ENERGY_MAX;resetLevel();setMode("playing");
 }
 function restartCurrentStage(){
  totalScore=0;stageStartScore=0;totalIbo=0;stageStartIbo=0;starMilestones.clear();resetLevel();setMode("playing");
@@ -296,23 +305,29 @@ document.addEventListener("fullscreenchange",()=>{document.getElementById("fulls
 
 const player = {
   x:120,y:380,w:42,h:78,vx:0,vy:0,
-  speed:4.8,jump:-14.5,onGround:false,facing:1,
+  speed:4.8,jump:BASE_PLAYER_JUMP,onGround:false,facing:1,
   hp:3, maxHp:3, inv:0, starTime:0, shotCd:0, score:0, dead:false, clear:false
 };
 
 let enemies=[], shots=[], voiceAttacks=[], enemyShots=[], bossLasers=[], powerups=[], particles=[], rings=[], voiceFog=[], cameraX=0, last=0, clearPlayed=false, screenShake=0, goalPulse=0;
 // This state belongs to one run, not one stage: a continue must never remove an item already earned.
-let koeItemState="pending", koeDropPosition=null, koeDropStage=null, shotItemState="pending", shotDropPosition=null, shotDropStage=null, nextEnemyId=1, voiceEnergy=VOICE_ENERGY_MAX, stompKills=0, debugMode=false;
+let koeItemState="pending", koeDropPosition=null, koeDropStage=null, shotItemState="pending", shotDropPosition=null, shotDropStage=null;
+let shotRangeItemState="pending", shotRangeDropPosition=null, shotRangeDropStage=null, jumpUpItemState="pending", jumpUpDropPosition=null, jumpUpDropStage=null;
+let nextEnemyId=1, voiceEnergy=VOICE_ENERGY_MAX, stompKills=0, debugMode=false;
+function currentShotGravity(){return shotRangeItemState==="collected"?SHOT_GRAVITY_UPGRADED:SHOT_GRAVITY_NORMAL;}
+function currentPlayerJump(){return BASE_PLAYER_JUMP*(jumpUpItemState==="collected"?JUMP_UP_MULTIPLIER:1);}
 function toggleDebugMode(){debugMode=!debugMode;clearKeys();}
 function debugFillLoadout(){
   if(!debugMode)return;
   koeItemState="collected";koeDropPosition=null;koeDropStage=null;shotItemState="collected";shotDropPosition=null;shotDropStage=null;
+  shotRangeItemState="collected";shotRangeDropPosition=null;shotRangeDropStage=null;jumpUpItemState="collected";jumpUpDropPosition=null;jumpUpDropStage=null;player.jump=currentPlayerJump();
   player.hp=player.maxHp;voiceEnergy=VOICE_ENERGY_MAX;syncVoiceUI();syncShotUI();syncControlsHelp();
 }
 function debugStartStage(stageNumber){
   if(!debugMode||stageNumber<1||stageNumber>STAGE_COUNT)return;
   stageIndex=stageNumber-1;totalScore=0;stageStartScore=0;totalIbo=0;stageStartIbo=0;runMaxHp=3;stompKills=0;starMilestones.clear();
   koeItemState="pending";koeDropPosition=null;koeDropStage=null;shotItemState="pending";shotDropPosition=null;shotDropStage=null;voiceEnergy=VOICE_ENERGY_MAX;
+  shotRangeItemState="pending";shotRangeDropPosition=null;shotRangeDropStage=null;jumpUpItemState="pending";jumpUpDropPosition=null;jumpUpDropStage=null;
   resetLevel();setMode("playing");
 }
 function isTouchInterface(){return typeof matchMedia==="function"&&matchMedia("(pointer: coarse)").matches;}
@@ -389,12 +404,14 @@ function makeEnemy(s) {
 function resetLevel() {
   totalScore=stageStartScore;totalIbo=stageStartIbo;
   level=buildLevel(stageIndex);resetMusic();
-  Object.assign(player,{x:120,y:380,vx:0,vy:0,onGround:false,facing:1,hp:runMaxHp,maxHp:runMaxHp,inv:0,starTime:0,shotCd:0,dead:false,clear:false,_jumpLatch:false,_shotLatch:false,coyote:0,jumpBuffer:0,airPeakY:380,safeX:120,safeY:FLOOR_Y,recoil:0});
+  Object.assign(player,{x:120,y:380,vx:0,vy:0,jump:currentPlayerJump(),onGround:false,facing:1,hp:runMaxHp,maxHp:runMaxHp,inv:0,starTime:0,shotCd:0,dead:false,clear:false,_jumpLatch:false,_shotLatch:false,coyote:0,jumpBuffer:0,airPeakY:380,safeX:120,safeY:FLOOR_Y,recoil:0});
   nextEnemyId=1;
   enemies=level.enemySpawns.map(makeEnemy);
   shots=[];voiceAttacks=[];enemyShots=[];bossLasers=[];powerups=[];particles=[];rings=[];voiceFog=[];cameraX=0;clearPlayed=false;screenShake=0;goalPulse=0;
   if(koeItemState==="dropped"&&koeDropStage===stageIndex&&koeDropPosition)powerups.push({type:"koe",x:koeDropPosition.x,y:koeDropPosition.y,alive:true});
   if(shotItemState==="dropped"&&shotDropStage===stageIndex&&shotDropPosition)powerups.push({type:"shot",x:shotDropPosition.x,y:shotDropPosition.y,alive:true});
+  if(shotRangeItemState==="dropped"&&shotRangeDropStage===stageIndex&&shotRangeDropPosition)powerups.push({type:"shotRange",x:shotRangeDropPosition.x,y:shotRangeDropPosition.y,alive:true});
+  if(jumpUpItemState==="dropped"&&jumpUpDropStage===stageIndex&&jumpUpDropPosition)powerups.push({type:"jumpUp",x:jumpUpDropPosition.x,y:jumpUpDropPosition.y,alive:true});
   syncVoiceUI();syncShotUI();syncControlsHelp();
   level.coins.forEach(c=>c.taken=false);
 }
@@ -456,6 +473,18 @@ function dropShotItem(enemy){
   powerups.push({type:"shot",x:shotDropPosition.x,y:shotDropPosition.y,alive:true});
   spawnBurst(enemy.x,enemy.y-48,"#c9a8ff",12,1);spawnRing(enemy.x,enemy.y-48,"#9a62ff",22);
 }
+function dropShotRangeItem(enemy){
+  if(stageIndex!==2||shotRangeItemState!=="pending")return;
+  shotRangeItemState="dropped";shotRangeDropStage=stageIndex;shotRangeDropPosition={x:enemy.x,y:enemy.y-50};
+  powerups.push({type:"shotRange",x:shotRangeDropPosition.x,y:shotRangeDropPosition.y,alive:true});
+  spawnBurst(enemy.x,enemy.y-50,"#4dd9a0",12,1);spawnRing(enemy.x,enemy.y-50,"#d6fff0",22);
+}
+function dropJumpUpItem(enemy){
+  if(stageIndex!==3||jumpUpItemState!=="pending")return;
+  jumpUpItemState="dropped";jumpUpDropStage=stageIndex;jumpUpDropPosition={x:enemy.x,y:enemy.y-48};
+  powerups.push({type:"jumpUp",x:jumpUpDropPosition.x,y:jumpUpDropPosition.y,alive:true});
+  spawnBurst(enemy.x,enemy.y-48,"#ff8a45",12,1);spawnRing(enemy.x,enemy.y-48,"#ffe0a8",22);
+}
 function awardScore(points){
   totalScore+=points;saveHighScore();
 }
@@ -465,7 +494,7 @@ function enemyScore(enemy){
 }
 function defeatEnemy(enemy,cause=""){
   if(!enemy.alive)return;
-  enemy.alive=false;if(cause==="stomp")stompKills++;dropKoeItem(enemy);dropShotItem(enemy);awardScore(enemyScore(enemy));
+  enemy.alive=false;if(cause==="stomp")stompKills++;dropKoeItem(enemy);dropShotItem(enemy);dropShotRangeItem(enemy);dropJumpUpItem(enemy);awardScore(enemyScore(enemy));
   if(koeItemState==="collected"){voiceEnergy=Math.min(VOICE_ENERGY_MAX,voiceEnergy+1);syncVoiceUI();}
 }
 function damageEnemy(enemy,cause=""){
@@ -575,6 +604,10 @@ function update(dt) {
         koeItemState="collected";koeDropPosition=null;koeDropStage=null;voiceEnergy=KOE_PICKUP_ENERGY;syncVoiceUI();syncControlsHelp();sfx.shotUnlock();spawnBurst(item.x,item.y,"#c9f4ff",16,1.1);spawnRing(item.x,item.y,"#ff5d78",26);emitKoeEvent("collected",{stage:stageIndex+1});
       }else if(item.type==="shot"){
         shotItemState="collected";shotDropPosition=null;shotDropStage=null;syncShotUI();syncControlsHelp();sfx.shotUnlock();spawnBurst(item.x,item.y,"#d5b7ff",16,1.1);spawnRing(item.x,item.y,"#9a62ff",26);
+      }else if(item.type==="shotRange"){
+        shotRangeItemState="collected";shotRangeDropPosition=null;shotRangeDropStage=null;sfx.shotUnlock();spawnBurst(item.x,item.y,"#75f0bb",18,1.15);spawnRing(item.x,item.y,"#d6fff0",28);
+      }else if(item.type==="jumpUp"){
+        jumpUpItemState="collected";jumpUpDropPosition=null;jumpUpDropStage=null;player.jump=currentPlayerJump();sfx.shotUnlock();spawnBurst(item.x,item.y,"#ff9a54",18,1.15);spawnRing(item.x,item.y,"#ffe0a8",28);
       }else if(item.type==="maxHeart"){
         runMaxHp=Math.min(MAX_HP,runMaxHp+1);player.maxHp=runMaxHp;player.hp=player.maxHp;sfx.maxHp();spawnBurst(item.x,item.y,"#ff4f78",26);
       }else{
@@ -639,7 +672,7 @@ function update(dt) {
   for(const s of shots){
     if(!s.alive) continue;
     const previousY=s.y,moveX=s.vx*f;
-    s.x+=moveX;s.travelX+=Math.abs(moveX);s.y+=s.vy*f;s.vy+=.20*f;
+    s.x+=moveX;s.travelX+=Math.abs(moveX);s.y+=s.vy*f;s.vy+=currentShotGravity()*f;
     const shotRect={x:s.x-s.r,y:s.y-s.r,w:s.r*2,h:s.r*2};
     const hitPlatform=level.platforms.some(p=>intersect(shotRect,p)||(s.vy>0&&previousY+s.r<=p.y&&s.y+s.r>=p.y&&s.x+s.r>p.x&&s.x-s.r<p.x+p.w));
     if(hitPlatform){s.alive=false;spawnBurst(s.x,s.y,"#cdb3ff",4);continue;}
@@ -871,6 +904,18 @@ function drawPowerups(){
       ctx.scale(pulse,pulse);ctx.shadowColor="#ffd84d";ctx.shadowBlur=28;ctx.fillStyle="#ffcc38";ctx.beginPath();ctx.arc(0,0,18,0,Math.PI*2);ctx.fill();
       ctx.shadowBlur=0;ctx.fillStyle="#fff7b8";ctx.beginPath();ctx.arc(-5,-6,8,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#fffbe2";ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,19,0,Math.PI*2);ctx.stroke();
       ctx.rotate(spin);ctx.strokeStyle="#ffe783";ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,26,0,Math.PI*1.6);ctx.stroke();ctx.rotate(-spin*2);ctx.beginPath();ctx.arc(0,0,29,0,Math.PI*1.3);ctx.stroke();ctx.restore();continue;
+    }
+    if(item.type==="shotRange"){
+      ctx.shadowColor="#37d69b";ctx.shadowBlur=18;
+      if(atlasReady)ctx.drawImage(atlas,SHOT_RANGE_TILE.x,SHOT_RANGE_TILE.y,SHOT_RANGE_TILE.w,SHOT_RANGE_TILE.h,-19,-31,38,62);
+      else{ctx.fillStyle="#37d69b";ctx.fillRect(-15,-29,30,58);}
+      ctx.restore();continue;
+    }
+    if(item.type==="jumpUp"){
+      ctx.shadowColor="#ff8a45";ctx.shadowBlur=18;
+      if(atlasReady)ctx.drawImage(atlas,JUMP_UP_TILE.x,JUMP_UP_TILE.y,JUMP_UP_TILE.w,JUMP_UP_TILE.h,-31,-22,62,44);
+      else{ctx.fillStyle="#ff8a45";ctx.fillRect(-27,-18,54,36);}
+      ctx.restore();continue;
     }
     if(item.type==="maxHeart"){
       ctx.scale(1.35,1.35);ctx.shadowColor="#ff2858";ctx.shadowBlur=22;ctx.fillStyle="#ff416d";ctx.strokeStyle="#fff";ctx.lineWidth=2.5;ctx.beginPath();

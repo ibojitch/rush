@@ -1,6 +1,7 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const html=fs.readFileSync(require('path').join(__dirname,'..','index.html'),'utf8');
 const audioCode=fs.readFileSync(require('path').join(__dirname,'..','audio.js'),'utf8');
+const atlasPng=fs.readFileSync(require('path').join(__dirname,'..','ibojigen_sprite_atlas.png'));
 const gameCode=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const code=audioCode+"\n"+gameCode;
 const elements=new Map(),handlers={},storage=new Map();const gradient={addColorStop(){}};
@@ -17,11 +18,14 @@ function el(id){if(!elements.has(id))elements.set(id,{width:960,height:540,hidde
 const sandbox={console,Math,AudioContext:FakeAudioContext,performance:{now:()=>1000},setTimeout:()=>0,requestAnimationFrame:()=>0,Image:class{},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},addEventListener(type,fn){(handlers[type]??=[]).push(fn)},document:{getElementById:el,addEventListener(){},querySelectorAll:()=>[]},window:{}};
 vm.createContext(sandbox);vm.runInContext(code,sandbox);
 function run(code){return vm.runInContext(code,sandbox)}
-run('atlasReady=true;atlas.naturalWidth=1280;atlas.naturalHeight=684;mode="playing";');
+run('atlasReady=true;atlas.naturalWidth=1024;atlas.naturalHeight=576;mode="playing";');
 assert.equal(run('SPRITE_TILES.flat().length'),16);
 assert.equal(run('new Set(SPRITE_TILES.flat().map(f=>f.name)).size'),16);
-assert.equal(run('SPRITE_ATLAS.width'),1280);assert.equal(run('SPRITE_ATLAS.height'),684);assert.equal(run('KOE_TILE.y'),524);run('render()');
-for(const f of run('SPRITE_TILES.flat()')){assert(f.w>100&&f.h>150);assert(f.x>=0&&f.y>=0);assert(f.x+f.w<=1280&&f.y+f.h<=684)}
+assert.equal(atlasPng.readUInt32BE(16),1024);assert.equal(atlasPng.readUInt32BE(20),576);
+assert.equal(run('SPRITE_ATLAS.width'),1024);assert.equal(run('SPRITE_ATLAS.height'),576);run('render()');
+assert.deepEqual(run('({...SHOT_RANGE_TILE})'),{x:134,y:386,w:116,h:188});assert.deepEqual(run('({...JUMP_UP_TILE})'),{x:258,y:487,w:124,h:87});
+const actualTiles=run('SPRITE_TILES.flat().map(({x,y,w,h})=>({x,y,w,h}))').concat([run('({...KOE_TILE})'),run('({...SHOT_RANGE_TILE})'),run('({...JUMP_UP_TILE})')]);
+for(const tile of actualTiles){assert(tile.x>=0&&tile.y>=0);assert(tile.x+tile.w<=1024&&tile.y+tile.h<=576)}
 assert.deepEqual(run('overlapCenter({x:10,y:20,w:30,h:20},{x:25,y:25,w:20,h:30})'),{x:32.5,y:32.5});
 assert(run('shotTrailEndpoints({x:500,y:200,vx:7,vy:0}).tailX<500'));assert(run('shotTrailEndpoints({x:500,y:200,vx:-7,vy:0}).tailX>500'));
 assert.equal(run('shotItemState'),'pending');run('resetLevel();mode="playing";keys.i=true;update(16.6667);keys.i=false');assert.equal(run('shots.length'),0);assert.equal(el('shot').hidden,true);assert(!el('controlsHelp').textContent.includes('ミサイル'));assert(el('controlsHelp').textContent.includes('C コンティニュー（GAME OVER時）'));run('shotItemState="collected";syncShotUI();syncControlsHelp()');assert(el('controlsHelp').textContent.includes('I / Z ミサイル'));
@@ -36,7 +40,7 @@ for(const facing of [-1,1]){
  run(`resetLevel();level.platforms=[{x:0,y:455,w:5200,h:85}];enemies=[];mode="playing";player.x=500;player.y=455;player.onGround=true;player.facing=${facing};keys.i=true;update(16.6667);keys.i=false;var bullet=shots[0];var origin=bullet.x-bullet.vx;var launchVy=bullet.vy;var n=0;while(bullet.alive&&n++<160)update(16.6667);`);
  assert(run('Math.sign(launchVy)')===-1);assert(run('Math.abs(bullet.vx)<8.5'));assert(run('Math.abs(bullet.x-origin)>180'));assert.equal(run('bullet.alive'),false);
 }
-assert(!code.includes('remainingX=600'));assert(!code.includes('travelX>=600'));assert(code.includes('s.vy+=.20*f'));
+assert(!code.includes('remainingX=600'));assert(!code.includes('travelX>=600'));assert(code.includes('s.vy+=currentShotGravity()*f'));
 assert(!code.includes('previousY+s.r<=FLOOR_Y'));
 run('resetLevel();mode="playing";player.y=455;player.onGround=false;player.coyote=90;keys[" "]=true;update(16.6667)');assert(run('player.vy<0'));run('clearKeys()');
 run('resetLevel();mode="playing";player.y=455;player.onGround=false;player.coyote=90;keys.x=true;update(16.6667)');assert(run('player.vy<0'));run('clearKeys()');
@@ -59,10 +63,11 @@ for(let stage=1;stage<5;stage++){
  assert(run(`(()=>{const l=buildLevel(${stage});return l.enemySpawns.filter(e=>e.type!=="flyer").every(e=>l.platforms.some(p=>e.x>=p.x&&e.x<=p.x+p.w&&p.y===e.y))})()`),`stage ${stage+1} has an unsupported ground enemy`);
 }
 assert.equal(run('enemyAttackOriginY({y:500,h:100})'),415);
-run('debugMode=false;stageIndex=2;resetLevel();mode="playing";player.hp=1;voiceEnergy=4;shotItemState="pending";koeItemState="pending";syncShotUI();syncVoiceUI()');
+run('debugMode=false;stageIndex=2;resetLevel();mode="playing";player.hp=1;voiceEnergy=4;shotItemState="pending";koeItemState="pending";shotRangeItemState="pending";jumpUpItemState="pending";syncShotUI();syncVoiceUI()');
 handlers.keydown.forEach(fn=>fn({key:'d',ctrlKey:true,repeat:false,preventDefault(){}}));assert.equal(run('debugMode'),true);
-handlers.keydown.forEach(fn=>fn({key:'f',ctrlKey:false,repeat:false,preventDefault(){}}));assert.equal(run('shotItemState'),'collected');assert.equal(run('koeItemState'),'collected');assert.equal(run('player.hp'),run('player.maxHp'));assert.equal(run('voiceEnergy'),run('VOICE_ENERGY_MAX'));
-handlers.keydown.forEach(fn=>fn({key:'5',ctrlKey:false,repeat:false,preventDefault(){}}));assert.equal(run('stageIndex'),4);assert.equal(run('mode'),'playing');assert.equal(run('shotItemState'),'pending');assert.equal(run('koeItemState'),'pending');
+handlers.keydown.forEach(fn=>fn({key:'f',ctrlKey:false,repeat:false,preventDefault(){}}));assert.equal(run('shotItemState'),'collected');assert.equal(run('koeItemState'),'collected');assert.equal(run('shotRangeItemState'),'collected');assert.equal(run('jumpUpItemState'),'collected');assert.equal(run('currentShotGravity()'),.15);assert(Math.abs(run('player.jump')-(-17.4))<1e-9);assert.equal(run('player.hp'),run('player.maxHp'));assert.equal(run('voiceEnergy'),run('VOICE_ENERGY_MAX'));
+handlers.keydown.forEach(fn=>fn({key:'f',ctrlKey:false,repeat:false,preventDefault(){}}));assert.equal(run('currentShotGravity()'),.15);assert(Math.abs(run('player.jump')-(-17.4))<1e-9);
+handlers.keydown.forEach(fn=>fn({key:'5',ctrlKey:false,repeat:false,preventDefault(){}}));assert.equal(run('stageIndex'),4);assert.equal(run('mode'),'playing');assert.equal(run('shotItemState'),'pending');assert.equal(run('koeItemState'),'pending');assert.equal(run('shotRangeItemState'),'pending');assert.equal(run('jumpUpItemState'),'pending');assert.equal(run('currentShotGravity()'),.20);assert.equal(run('player.jump'),-14.5);
 handlers.keydown.forEach(fn=>fn({key:'d',ctrlKey:true,repeat:false,preventDefault(){}}));assert.equal(run('debugMode'),false);
 run('stageIndex=4;resetLevel();mode="playing";var boss=enemies.find(e=>e.type==="boss")');assert(run('boss'));assert.equal(run('boss.hp'),3);assert(run('bossAlive()'));assert.equal(run('level.bossGate'),run('level.goalX-70'));
 run('player.x=level.goalX+1;update(16.6667)');assert.equal(run('mode'),'playing');
@@ -93,11 +98,26 @@ run('const shotItem=powerups.find(p=>p.type==="shot");player.x=shotItem.x;player
 run('stageIndex=1;koeItemState="pending";shotItemState="pending";resetLevel();mode="playing";var fallbackWalker=enemies.find(e=>e.type==="walker");var unlockHopper=enemies.find(e=>e.type==="hopper");dropKoeItem(fallbackWalker)');assert.equal(run('koeItemState'),'dropped');assert(run('fallbackWalker.x<unlockHopper.x'));run('koeItemState="collected";dropShotItem(unlockHopper)');assert.equal(run('shotItemState'),'dropped');assert.equal(run('shotDropPosition.x'),run('unlockHopper.x'));run('shotItemState="collected"');
 run('stageIndex=2;resetLevel()');assert.equal(run('koeItemState'),'collected');assert.equal(run('shotItemState'),'collected');
 run('restartCurrentStage()');assert.equal(run('koeItemState'),'collected');assert.equal(run('shotItemState'),'collected');
+// Stage 3: the first defeated enemy drops one permanent shot-range upgrade.
+run('stageIndex=2;koeItemState="collected";shotItemState="collected";shotRangeItemState="pending";shotRangeDropPosition=null;shotRangeDropStage=null;resetLevel();mode="playing";var rangeEnemy=enemies.find(e=>e.type==="walker")||enemies[0];var rangeSecond=enemies.find(e=>e!==rangeEnemy);defeatEnemy(rangeEnemy);var savedRangeX=shotRangeDropPosition.x;var savedRangeY=shotRangeDropPosition.y;defeatEnemy(rangeSecond)');
+assert.equal(run('shotRangeItemState'),'dropped');assert.equal(run('powerups.filter(p=>p.type==="shotRange").length'),1);
+run('resetLevel()');assert.equal(run('powerups.filter(p=>p.type==="shotRange"&&p.x===savedRangeX&&p.y===savedRangeY).length'),1);
+run('mode="playing";var rangeItem=powerups.find(p=>p.type==="shotRange");player.x=rangeItem.x;player.y=rangeItem.y+player.h/2;update(0)');assert.equal(run('shotRangeItemState'),'collected');assert.equal(run('currentShotGravity()'),.15);assert.equal(run('GRAVITY'),.75);
+run('shots=[{x:500,y:200,vx:1,vy:0,r:7,alive:true,travelX:0}];enemies=[];level.platforms=[];update(16.6667)');assert(Math.abs(run('shots[0].vy')-.15)<1e-6);
+run('powerups=[{type:"shotRange",x:player.x,y:player.y-player.h/2,alive:true}];update(0)');assert.equal(run('currentShotGravity()'),.15);
+// Stage 4: the first defeated enemy drops one permanent jump upgrade.
+run('stageIndex=3;jumpUpItemState="pending";jumpUpDropPosition=null;jumpUpDropStage=null;resetLevel();mode="playing";var jumpEnemy=enemies[0];var jumpSecond=enemies.find(e=>e!==jumpEnemy);defeatEnemy(jumpEnemy);var savedJumpX=jumpUpDropPosition.x;var savedJumpY=jumpUpDropPosition.y;defeatEnemy(jumpSecond)');
+assert.equal(run('jumpUpItemState'),'dropped');assert.equal(run('powerups.filter(p=>p.type==="jumpUp").length'),1);
+run('resetLevel()');assert.equal(run('powerups.filter(p=>p.type==="jumpUp"&&p.x===savedJumpX&&p.y===savedJumpY).length'),1);
+run('mode="playing";var jumpItem=powerups.find(p=>p.type==="jumpUp");player.x=jumpItem.x;player.y=jumpItem.y+player.h/2;update(0)');assert.equal(run('jumpUpItemState'),'collected');assert(Math.abs(run('player.jump')-(-17.4))<1e-9);
+run('powerups=[{type:"jumpUp",x:player.x,y:player.y-player.h/2,alive:true}];update(0)');assert(Math.abs(run('player.jump')-(-17.4))<1e-9);
+run('stageIndex=4;resetLevel()');assert.equal(run('shotRangeItemState'),'collected');assert.equal(run('jumpUpItemState'),'collected');assert.equal(run('currentShotGravity()'),.15);assert(Math.abs(run('player.jump')-(-17.4))<1e-9);
+run('restartCurrentStage()');assert.equal(run('shotRangeItemState'),'collected');assert.equal(run('jumpUpItemState'),'collected');assert(Math.abs(run('player.jump')-(-17.4))<1e-9);
 run('mode="playing";player.facing=1;voiceEnergy=VOICE_ENERGY_MAX;voiceAttacks=[];voiceFog=[];fireVoiceAttack("p");var shortVoice=voiceAttacks[0];fireVoiceAttack("v")');assert.equal(run('shortVoice.text'),'プ');assert(run('shortVoice.vx<0'));assert.equal(run('shortVoice.range'),run('W*.30'));assert.equal(run('voiceEnergy'),92);assert.equal(run('voiceAttacks.length'),1);assert.equal(run('voiceFog.length'),4);
 run('voiceAttacks=[];fireVoiceAttack("v");var longVoice=voiceAttacks[0]');assert.equal(run('longVoice.text'),'ヴリヴリブー');assert(run('Math.abs(longVoice.vx)<Math.abs(shortVoice.vx)'));assert.equal(run('longVoice.range'),run('W*.70'));
 run('mode="playing";koeItemState="collected";voiceEnergy=7;voiceAttacks=[];voiceFog=[];fireVoiceAttack("p")');assert.equal(run('voiceAttacks.length'),0);assert.equal(run('voiceFog.length'),4);assert.equal(run('voiceFog[0].color'),'#ffffff');assert.equal(el('voice').disabled,false);
 run('voiceAttacks=[];level.platforms=[{x:0,y:300,w:5200,h:85}];player.x=500;player.y=307;player.facing=1;voiceEnergy=VOICE_ENERGY_MAX;fireVoiceAttack("p");update(0)');assert.equal(run('voiceAttacks.length'),1);
-run('startFromStageOne()');assert.equal(run('koeItemState'),'pending');assert.equal(run('shotItemState'),'pending');assert.equal(el('shot').hidden,true);
+run('startFromStageOne()');assert.equal(run('koeItemState'),'pending');assert.equal(run('shotItemState'),'pending');assert.equal(run('shotRangeItemState'),'pending');assert.equal(run('jumpUpItemState'),'pending');assert.equal(run('currentShotGravity()'),.20);assert.equal(run('player.jump'),-14.5);assert.equal(el('shot').hidden,true);
 run('stageIndex=0;resetLevel();mode="playing";enemies=[];player.hp=2;player.x=level.hearts[0].x;player.y=level.hearts[0].y+player.h/2;update(0)');assert.equal(run('player.hp'),3);assert(run('level.hearts[0].taken'));
 run('highScore=0;stageIndex=0;stageStartScore=9;resetLevel();mode="playing";enemies=[];totalIbo=9;Math.random=()=>0;const coin=level.coins[0];player.x=coin.x;player.y=coin.y+player.h/2;update(0)');assert.equal(run('totalIbo'),10);assert.equal(run('totalScore'),11);assert.equal(run('highScore'),11);assert.equal(storage.get('ibojigen-rush-high-score'),'11');assert.equal(run('powerups.filter(p=>p.type==="star").length'),1);assert.equal(run('powerups.filter(p=>p.type==="maxHeart").length'),1);
 run('const star=powerups.find(p=>p.type==="star");player.x=star.x;player.y=star.y+player.h/2;update(0)');assert.equal(run('player.starTime'),8000);const hp=run('player.hp');run('hurtPlayer(false)');assert.equal(run('player.hp'),hp);run('player.starTime=975');assert.equal(run('playerIsGold()'),false);run('player.starTime=925');assert.equal(run('playerIsGold()'),true);

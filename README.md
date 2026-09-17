@@ -83,13 +83,15 @@ SCOREは5ステージを通して累積し、BEST SCOREとしてブラウザに�
 - `SPRITE_ATLAS`: スプライトアトラス仕様
 - `SPRITE_TILES`: 主人公・敵の16フレーム
 - `KOE_TILE`: 声エネルギー水筒アイテムの領域
+- `SHOT_RANGE_TILE`: 通常弾射程アップアイテムの領域
+- `JUMP_UP_TILE`: ジャンプ力アップアイテムの領域
 - `themes`: 各ステージの背景色と音楽
 - `buildLevel`: ステージの配置
 - `makeEnemy`: 敵・ボスの初期値
 
-ゲーム用アトラスは8列×3行、実画像サイズ1280×684です。元のアトラス素材は `old/ibojigen_sprite_atlas_source_1774x887.png` にあります。
+ゲーム用アトラスは8列×3行、実画像サイズ1024×576です。3行目の先頭3セルに、声・通常弾射程アップ・ジャンプ力アップの各アイテムがあります。描画範囲は `index.html` の各 `*_TILE` 定数に記録されています。
 
-PowerShellで次を実行すると、アトラスを再生成できます。
+PowerShellで次を実行すると、アトラスの寸法と使用セルを検証できます。
 
 ```powershell
 powershell -File tools/repack_sprite_atlas.ps1
