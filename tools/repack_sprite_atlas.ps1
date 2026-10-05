@@ -12,7 +12,7 @@ $cellHeight = 192
 $expectedPopulatedCells = @(
   "0,0","1,0","2,0","3,0","4,0","5,0","6,0","7,0",
   "0,1","1,1","2,1","3,1","4,1","5,1","6,1","7,1",
-  "0,2","1,2","2,2"
+  "0,2","1,2","2,2","3,2"
 )
 
 Add-Type -AssemblyName System.Drawing
@@ -42,4 +42,4 @@ try {
 if ($sourcePath -ne $outputPath) {
   Copy-Item -LiteralPath $sourcePath -Destination $outputPath -Force
 }
-Write-Output "Validated $sourcePath (1024x576, cell/pitch 128x192, 19 populated sprites)."
+Write-Output "Validated $sourcePath (1024x576, cell/pitch 128x192, 20 populated sprites)."

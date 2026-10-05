@@ -24,7 +24,8 @@ assert.equal(run('new Set(SPRITE_TILES.flat().map(f=>f.name)).size'),16);
 assert.equal(atlasPng.readUInt32BE(16),1024);assert.equal(atlasPng.readUInt32BE(20),576);
 assert.equal(run('SPRITE_ATLAS.width'),1024);assert.equal(run('SPRITE_ATLAS.height'),576);run('render()');
 assert.deepEqual(run('({...SHOT_RANGE_TILE})'),{x:134,y:386,w:116,h:188});assert.deepEqual(run('({...JUMP_UP_TILE})'),{x:258,y:487,w:124,h:87});
-const actualTiles=run('SPRITE_TILES.flat().map(({x,y,w,h})=>({x,y,w,h}))').concat([run('({...KOE_TILE})'),run('({...SHOT_RANGE_TILE})'),run('({...JUMP_UP_TILE})')]);
+assert.deepEqual(run('({...DRIED_POTATO_TILE})'),{x:386,y:476,w:124,h:89});
+const actualTiles=run('SPRITE_TILES.flat().map(({x,y,w,h})=>({x,y,w,h}))').concat([run('({...KOE_TILE})'),run('({...SHOT_RANGE_TILE})'),run('({...JUMP_UP_TILE})'),run('({...DRIED_POTATO_TILE})')]);
 for(const tile of actualTiles){assert(tile.x>=0&&tile.y>=0);assert(tile.x+tile.w<=1024&&tile.y+tile.h<=576)}
 assert.deepEqual(run('overlapCenter({x:10,y:20,w:30,h:20},{x:25,y:25,w:20,h:30})'),{x:32.5,y:32.5});
 assert(run('shotTrailEndpoints({x:500,y:200,vx:7,vy:0}).tailX<500'));assert(run('shotTrailEndpoints({x:500,y:200,vx:-7,vy:0}).tailX>500'));
@@ -50,6 +51,7 @@ run('player.hp=1;hurtPlayer(true)');assert.equal(run('mode'),'dead');el('action'
 assert.equal(run('STAGE_COUNT'),5);assert.equal(run('themes.length'),5);
 assert.equal(run('stageLayouts.length'),5);
 assert.equal(run('buildLevel(0).platforms.length'),14);assert.equal(run('buildLevel(0).enemySpawns.every(e=>!e.type)'),true);
+for(let stage=0;stage<5;stage++)assert.equal(run(`buildLevel(${stage}).coins.length`),14,`stage ${stage+1} must have exactly 14 dried potatoes`);
 assert.equal(run('buildLevel(4).platforms.filter(p=>p.y<FLOOR_Y&&p.x>=4340).length'),1);
 assert(run('buildLevel(4).platforms.some(p=>p.x===4480&&p.y===380&&p.w===210)'),"stage 5 needs a single boss-shot ledge");
 assert(run('buildLevel(4).platforms.filter(p=>p.y<FLOOR_Y).every(p=>p.x+p.w<=4690)'),"stage 5 boss ledges must end before the boss");
@@ -119,6 +121,19 @@ run('mode="playing";koeItemState="collected";voiceEnergy=7;voiceAttacks=[];voice
 run('voiceAttacks=[];level.platforms=[{x:0,y:300,w:5200,h:85}];player.x=500;player.y=307;player.facing=1;voiceEnergy=VOICE_ENERGY_MAX;fireVoiceAttack("p");update(0)');assert.equal(run('voiceAttacks.length'),1);
 run('startFromStageOne()');assert.equal(run('koeItemState'),'pending');assert.equal(run('shotItemState'),'pending');assert.equal(run('shotRangeItemState'),'pending');assert.equal(run('jumpUpItemState'),'pending');assert.equal(run('currentShotGravity()'),.20);assert.equal(run('player.jump'),-14.5);assert.equal(el('shot').hidden,true);
 run('stageIndex=0;resetLevel();mode="playing";enemies=[];player.hp=2;player.x=level.hearts[0].x;player.y=level.hearts[0].y+player.h/2;update(0)');assert.equal(run('player.hp'),3);assert(run('level.hearts[0].taken'));
+// Touching only the potato's upper half must not collect it; lower-half contact does.
+assert(run('driedPotatoDrawRect({x:500,y:300}).h>24&&driedPotatoDrawRect({x:500,y:300}).h<25'));
+assert(run('driedPotatoDrawRect({x:500,y:300}).w>33&&driedPotatoDrawRect({x:500,y:300}).w<35'));
+assert.equal(run('driedPotatoPickupRect({x:500,y:300}).y'),300);
+assert.equal(run('driedPotatoPickupRect({x:500,y:300}).h'),run('driedPotatoDrawRect({x:500,y:300}).h/2'));
+run('stageIndex=0;stageStartScore=0;resetLevel();mode="playing";enemies=[];powerups=[];level.platforms=[];level.hearts=[];level.coins=[{x:500,y:300,taken:false}];totalIbo=0;koeItemState="collected";voiceEnergy=43;player.x=500;player.y=299;player.vy=0;update(0)');
+assert.equal(run('level.coins[0].taken'),false);assert.equal(run('voiceEnergy'),43);
+run('player.y=301;player.x=500+driedPotatoPickupRect(level.coins[0]).w/2+player.w/2+1;update(0)');
+assert.equal(run('level.coins[0].taken'),false);
+run('player.x=500;update(0)');assert.equal(run('level.coins[0].taken'),true);assert.equal(run('totalIbo'),1);assert.equal(run('totalScore'),2);assert.equal(run('voiceEnergy'),48);
+run('update(0)');assert.equal(run('voiceEnergy'),48);assert.equal(run('totalIbo'),1);
+run('level.coins[0].taken=false;voiceEnergy=98;update(0)');assert.equal(run('voiceEnergy'),100);
+run('level.coins[0].taken=false;koeItemState="pending";voiceEnergy=43;update(0)');assert.equal(run('voiceEnergy'),43);
 run('highScore=0;stageIndex=0;stageStartScore=9;resetLevel();mode="playing";enemies=[];totalIbo=9;Math.random=()=>0;const coin=level.coins[0];player.x=coin.x;player.y=coin.y+player.h/2;update(0)');assert.equal(run('totalIbo'),10);assert.equal(run('totalScore'),11);assert.equal(run('highScore'),11);assert.equal(storage.get('ibojigen-rush-high-score'),'11');assert.equal(run('powerups.filter(p=>p.type==="star").length'),1);assert.equal(run('powerups.filter(p=>p.type==="maxHeart").length'),1);
 run('const star=powerups.find(p=>p.type==="star");player.x=star.x;player.y=star.y+player.h/2;update(0)');assert.equal(run('player.starTime'),8000);const hp=run('player.hp');run('hurtPlayer(false)');assert.equal(run('player.hp'),hp);run('player.starTime=975');assert.equal(run('playerIsGold()'),false);run('player.starTime=925');assert.equal(run('playerIsGold()'),true);
 run('const bigHeart=powerups.find(p=>p.type==="maxHeart");player.hp=1;player.x=bigHeart.x;player.y=bigHeart.y+player.h/2;update(0)');assert.equal(run('player.maxHp'),4);assert.equal(run('player.hp'),4);assert.equal(run('runMaxHp'),4);
