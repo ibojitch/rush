@@ -137,9 +137,21 @@ run('level.coins[0].taken=false;koeItemState="pending";voiceEnergy=43;update(0)'
 run('debugRun=false;highScore=0;stageIndex=0;stageStartScore=9;resetLevel();mode="playing";enemies=[];totalIbo=9;Math.random=()=>0;const coin=level.coins[0];player.x=coin.x;player.y=coin.y+player.h/2;update(0)');assert.equal(run('totalIbo'),10);assert.equal(run('totalScore'),11);assert.equal(run('highScore'),11);assert.equal(storage.get('ibojigen-rush-high-score'),'11');assert.equal(run('powerups.filter(p=>p.type==="star").length'),1);assert.equal(run('powerups.filter(p=>p.type==="maxHeart").length'),1);
 run('const star=powerups.find(p=>p.type==="star");player.x=star.x;player.y=star.y+player.h/2;update(0)');assert.equal(run('player.starTime'),8000);const hp=run('player.hp');run('hurtPlayer(false)');assert.equal(run('player.hp'),hp);run('player.starTime=975');assert.equal(run('playerIsGold()'),false);run('player.starTime=925');assert.equal(run('playerIsGold()'),true);
 run('const bigHeart=powerups.find(p=>p.type==="maxHeart");player.hp=1;player.x=bigHeart.x;player.y=bigHeart.y+player.h/2;update(0)');assert.equal(run('player.maxHp'),4);assert.equal(run('player.hp'),4);assert.equal(run('runMaxHp'),4);
-run('stageIndex=3;totalScore=27;stageStartScore=20;totalIbo=27;stageStartIbo=20;runMaxHp=4;mode="dead"');handlers.keydown.forEach(fn=>fn({key:'c',repeat:false,preventDefault(){}}));assert.equal(run('stageIndex'),3);assert.equal(run('totalScore'),0);assert.equal(run('totalIbo'),0);assert.equal(run('player.maxHp'),4);
+run('stageIndex=3;totalScore=27;stageStartScore=20;totalIbo=27;stageStartIbo=20;runMaxHp=4;mode="dead"');handlers.keydown.forEach(fn=>fn({key:'c',repeat:false,preventDefault(){}}));assert.equal(run('stageIndex'),3);assert.equal(run('totalScore'),0);assert.equal(run('totalIbo'),0);assert.equal(run('player.maxHp'),3);assert.equal(run('player.hp'),3);
 run('stageIndex=0;mode="dead";setMode("dead")');assert.equal(el('retry').hidden,true);
-run('stageIndex=2;totalScore=18;stageStartScore=12;totalIbo=18;stageStartIbo=12;runMaxHp=4;mode="dead";setMode("dead")');assert.equal(el('retry').hidden,false);assert.equal(el('retry').textContent,'コンティニュー');el('retry').click();assert.equal(run('stageIndex'),2);assert.equal(run('totalScore'),0);assert.equal(run('totalIbo'),0);assert.equal(run('mode'),'playing');assert.equal(run('player.maxHp'),4);
+// Go through the actual game-over routes, not just resetLevel.
+run('stageIndex=4;totalScore=18;stageStartScore=12;totalIbo=18;stageStartIbo=12;runMaxHp=5;koeItemState="collected";shotItemState="collected";shotRangeItemState="collected";jumpUpItemState="collected";mode="dead";setMode("dead")');
+assert.equal(el('retry').hidden,false);assert.equal(el('retry').textContent,'コンティニュー');assert.match(el('message').textContent,/最大HP 4/);
+el('retry').click();assert.equal(run('stageIndex'),4);assert.equal(run('totalScore'),0);assert.equal(run('totalIbo'),0);assert.equal(run('mode'),'playing');
+assert.equal(run('player.maxHp'),4);assert.equal(run('player.hp'),4);
+assert.equal(run('koeItemState'),'collected');assert.equal(run('shotItemState'),'collected');assert(!el('shot').hidden&&!el('voice').hidden);
+assert.equal(run('currentShotGravity()'),.15);assert(Math.abs(run('player.jump')-(-17.4))<1e-9);
+for(let i=0;i<2;i++){
+ run('player.hp=1;player.inv=0;player.starTime=0;hurtPlayer(false)');assert.equal(run('mode'),'dead');
+ handlers.keydown.forEach(fn=>fn({key:'c',repeat:false,preventDefault(){}}));
+ assert.equal(run('stageIndex'),4);assert.equal(run('player.maxHp'),3);assert.equal(run('player.hp'),3);
+ assert.equal(run('currentShotGravity()'),.15);assert(Math.abs(run('player.jump')-(-17.4))<1e-9);
+}
 run('stageIndex=3;totalScore=27;stageStartScore=20;totalIbo=27;stageStartIbo=20;runMaxHp=4;mode="playing"');handlers.keydown.forEach(fn=>fn({key:'r',repeat:false,preventDefault(){}}));assert.equal(run('stageIndex'),0);assert.equal(run('totalScore'),0);assert.equal(run('totalIbo'),0);assert.equal(run('player.maxHp'),3);
 assert.equal(run('VOICE_ENERGY_MAX'),100);assert.equal(run('KOE_PICKUP_ENERGY'),50);assert.equal(run('enemyScore({type:"walker"})'),1);assert.equal(run('enemyScore({type:"hopper"})'),2);assert.equal(run('enemyScore({type:"flyer"})'),3);assert.equal(run('stageIndex=1;enemyScore({type:"hopper"})'),3);assert.equal(run('stageIndex=2;enemyScore({type:"flyer"})'),4);
 assert.equal(run('MAX_HP'),8);run('runMaxHp=8;player.maxHp=8;player.hp=3;powerups=[{type:"maxHeart",x:player.x,y:player.y-player.h/2,alive:true}];mode="playing";update(0)');assert.equal(run('runMaxHp'),8);assert.equal(run('player.maxHp'),8);
