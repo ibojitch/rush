@@ -48,15 +48,15 @@ run('resetLevel();mode="playing";player.y=455;player.onGround=false;player.coyot
 run('resetLevel();mode="playing";player.x=500;player.y=455;player.onGround=true;keys.z=true;update(16.6667)');assert.equal(run('shots.length'),1);run('clearKeys()');
 run('resetLevel();player.safeX=500;player.safeY=455;player.x=900;player.y=700;hurtPlayer(true)');assert.equal(run('player.x'),500);assert.equal(run('player.hp'),2);
 run('player.hp=1;hurtPlayer(true)');assert.equal(run('mode'),'dead');el('action').click();assert.equal(run('mode'),'playing');assert.equal(run('player.hp'),3);
-assert.equal(run('STAGE_COUNT'),5);assert.equal(run('themes.length'),5);
-assert.equal(run('stageLayouts.length'),5);
+assert.equal(run('STAGE_COUNT'),10);assert.equal(run('themes.length'),10);
+assert.equal(run('stageLayouts.length'),10);
 assert.equal(run('buildLevel(0).platforms.length'),14);assert.equal(run('buildLevel(0).enemySpawns.every(e=>!e.type)'),true);
-for(let stage=0;stage<5;stage++)assert.equal(run(`buildLevel(${stage}).coins.length`),14,`stage ${stage+1} must have exactly 14 dried potatoes`);
+for(let stage=0;stage<10;stage++)assert.equal(run(`buildLevel(${stage}).coins.length`),14,`stage ${stage+1} must have exactly 14 dried potatoes`);
 assert.equal(run('buildLevel(4).platforms.filter(p=>p.y<FLOOR_Y&&p.x>=4340).length'),1);
 assert(run('buildLevel(4).platforms.some(p=>p.x===4480&&p.y===380&&p.w===210)'),"stage 5 needs a single boss-shot ledge");
 assert(run('buildLevel(4).platforms.filter(p=>p.y<FLOOR_Y).every(p=>p.x+p.w<=4690)'),"stage 5 boss ledges must end before the boss");
 assert.equal(run('buildLevel(4).enemySpawns.filter(e=>e.type!=="boss"&&e.x>=4400).length'),2);
-for(let stage=1;stage<5;stage++){
+for(let stage=1;stage<10;stage++){
  const gaps=run(`buildLevel(${stage}).platforms.filter(p=>p.y===FLOOR_Y).sort((a,b)=>a.x-b.x).slice(1).map((p,i)=>p.x-buildLevel(${stage}).platforms.filter(q=>q.y===FLOOR_Y).sort((a,b)=>a.x-b.x)[i].x-buildLevel(${stage}).platforms.filter(q=>q.y===FLOOR_Y).sort((a,b)=>a.x-b.x)[i].w)`);
  assert(gaps.every(gap=>gap<=150),`stage ${stage+1} has an overlong required floor gap`);
  assert(run(`buildLevel(${stage}).platforms.every(p=>p.w>=140)`));
@@ -82,11 +82,11 @@ run('stageIndex=4;resetLevel();mode="playing";var contactBoss=enemies.find(e=>e.
 run('stageIndex=4;resetLevel();mode="playing";var starBoss=enemies.find(e=>e.type==="boss");player.x=starBoss.x;player.y=starBoss.y;player.starTime=8000;const hpBeforeBossContact=player.hp;update(0)');assert.equal(run('starBoss.hp'),3);assert.equal(run('player.hp'),run('hpBeforeBossContact'));assert.notEqual(run('player.x'),run('starBoss.x'));
 run('stageIndex=0;resetLevel();mode="playing";player.x=level.goalX+1;player.y=455;update(16.6667)');handlers.keydown.forEach(fn=>fn({key:'Enter',repeat:false,preventDefault(){}}));assert.equal(run('mode'),'clear');assert.equal(run('stageIndex'),0);handlers.keydown.forEach(fn=>fn({key:'x',repeat:false,preventDefault(){}}));assert.equal(run('mode'),'playing');assert.equal(run('stageIndex'),1);
 run('stageIndex=0;totalIbo=0;stageStartIbo=0;resetLevel();mode="playing"');
-for(let i=0;i<5;i++){if(i===4)run('enemies.find(e=>e.type==="boss").alive=false');run('player.x=level.goalX+1;player.y=455;update(16.6667)');assert.equal(run('mode'),'clear');el('action').click();assert.equal(run('stageIndex'),(i+1)%5);run('render()');}
+for(let i=0;i<10;i++){if(i===4||i===9)run('enemies.find(e=>e.type==="boss").alive=false');run('player.x=level.goalX+1;player.y=455;update(16.6667)');assert.equal(run('mode'),'clear');el('action').click();assert.equal(run('stageIndex'),(i+1)%10);run('render()');}
 run('muted=true;stageIndex=0;resetLevel();player.x=level.goalX+1;mode="playing";update(16.6667)');el('action').click();assert.equal(run('muted'),true);
 run('muted=false;stageIndex=0;resetLevel();player.x=level.goalX+1;mode="playing";update(16.6667)');el('action').click();assert.equal(run('muted'),false);
 run('togglePause()');assert.equal(run('mode'),'paused');const x=run('player.x');run('keys.arrowright=true;update(16.6667)');assert.equal(run('player.x'),x);el('action').click();assert.equal(run('mode'),'playing');
-for(let i=0;i<5;i++){run(`stageIndex=${i};resetLevel();mode="playing";player.inv=100000;for(let n=0;n<600;n++)update(16.6667);render()`);assert(run('enemies.every(e=>Number.isFinite(e.x)&&Number.isFinite(e.y))'));}
+for(let i=0;i<10;i++){run(`stageIndex=${i};resetLevel();mode="playing";player.inv=100000;for(let n=0;n<600;n++)update(16.6667);render()`);assert(run('enemies.every(e=>Number.isFinite(e.x)&&Number.isFinite(e.y))'));}
 assert.equal(run('enemyCanShoot("walker",0)'),false);assert.equal(run('enemyCanShoot("hopper",1)'),true);assert.equal(run('enemyCanShoot("flyer",1)'),false);assert.equal(run('enemyCanShoot("hopper",2)'),true);assert.equal(run('enemyCanShoot("flyer",2)'),true);assert.equal(run('enemyCanShoot("walker",2)'),false);assert.equal(run('enemyCanShoot("walker",3)'),true);assert.equal(run('beamTuning(3).speed<beamTuning(4).speed'),true);assert.equal(run('beamTuning(3).cooldown>beamTuning(4).cooldown'),true);
 run('stageIndex=1;resetLevel();mode="playing";const horned=enemies.find(e=>e.type==="hopper");player.x=horned.x;player.y=horned.y-player.h+12;player.vy=5;player.inv=0;update(0)');assert.equal(run('horned.alive'),true);assert.equal(run('player.hp'),2);
 run('stageIndex=1;resetLevel();mode="playing";const starHorned=enemies.find(e=>e.type==="hopper");player.x=starHorned.x;player.y=starHorned.y;player.starTime=8000;const starHp=player.hp;update(0)');assert.equal(run('starHorned.alive'),false);assert.equal(run('player.hp'),run('starHp'));
@@ -134,7 +134,7 @@ run('player.x=500;update(0)');assert.equal(run('level.coins[0].taken'),true);ass
 run('update(0)');assert.equal(run('voiceEnergy'),48);assert.equal(run('totalIbo'),1);
 run('level.coins[0].taken=false;voiceEnergy=98;update(0)');assert.equal(run('voiceEnergy'),100);
 run('level.coins[0].taken=false;koeItemState="pending";voiceEnergy=43;update(0)');assert.equal(run('voiceEnergy'),43);
-run('highScore=0;stageIndex=0;stageStartScore=9;resetLevel();mode="playing";enemies=[];totalIbo=9;Math.random=()=>0;const coin=level.coins[0];player.x=coin.x;player.y=coin.y+player.h/2;update(0)');assert.equal(run('totalIbo'),10);assert.equal(run('totalScore'),11);assert.equal(run('highScore'),11);assert.equal(storage.get('ibojigen-rush-high-score'),'11');assert.equal(run('powerups.filter(p=>p.type==="star").length'),1);assert.equal(run('powerups.filter(p=>p.type==="maxHeart").length'),1);
+run('debugRun=false;highScore=0;stageIndex=0;stageStartScore=9;resetLevel();mode="playing";enemies=[];totalIbo=9;Math.random=()=>0;const coin=level.coins[0];player.x=coin.x;player.y=coin.y+player.h/2;update(0)');assert.equal(run('totalIbo'),10);assert.equal(run('totalScore'),11);assert.equal(run('highScore'),11);assert.equal(storage.get('ibojigen-rush-high-score'),'11');assert.equal(run('powerups.filter(p=>p.type==="star").length'),1);assert.equal(run('powerups.filter(p=>p.type==="maxHeart").length'),1);
 run('const star=powerups.find(p=>p.type==="star");player.x=star.x;player.y=star.y+player.h/2;update(0)');assert.equal(run('player.starTime'),8000);const hp=run('player.hp');run('hurtPlayer(false)');assert.equal(run('player.hp'),hp);run('player.starTime=975');assert.equal(run('playerIsGold()'),false);run('player.starTime=925');assert.equal(run('playerIsGold()'),true);
 run('const bigHeart=powerups.find(p=>p.type==="maxHeart");player.hp=1;player.x=bigHeart.x;player.y=bigHeart.y+player.h/2;update(0)');assert.equal(run('player.maxHp'),4);assert.equal(run('player.hp'),4);assert.equal(run('runMaxHp'),4);
 run('stageIndex=3;totalScore=27;stageStartScore=20;totalIbo=27;stageStartIbo=20;runMaxHp=4;mode="dead"');handlers.keydown.forEach(fn=>fn({key:'c',repeat:false,preventDefault(){}}));assert.equal(run('stageIndex'),3);assert.equal(run('totalScore'),0);assert.equal(run('totalIbo'),0);assert.equal(run('player.maxHp'),4);
@@ -152,7 +152,7 @@ let finished=false;for(let i=0;i<1800;i++){
  run(`keys[' ']=${jump};keys.i=${i%20===0};update(16.6667)`);
  if(run('player.clear')){finished=true;break;}if(run('player.dead'))break;
 }console.log({mainRouteCompleted:finished,hp:run('player.hp'),x:run('player.x')});assert(finished);
-for(let stage=1;stage<5;stage++){
+for(let stage=1;stage<10;stage++){
  run(`stageIndex=${stage};resetLevel();mode="playing";enemies=[];player.inv=100000;player.y=455;player.onGround=true;keys.arrowright=true`);
  let reached=false;
  for(let i=0;i<1800;i++){
@@ -162,7 +162,55 @@ for(let stage=1;stage<5;stage++){
  }
  assert(reached,`stage ${stage+1} ground route is not reachable`);run('clearKeys()');
 }
-console.log('PASS: syntax, controls, stage-1 retry, C/button continue, 5 distinct reachable stages, unlock fallback, scoring, beams, hearts, star power, pause');
+// The extended campaign keeps its original boss, adds one final boss and no mid-bosses.
+for(let i=0;i<10;i++){
+  assert.equal(run(`buildLevel(${i}).bossGate!==null`),i===4||i===9);
+  assert.equal(run(`buildLevel(${i}).enemySpawns.filter(e=>e.type==="boss"||e.type==="dounkos").length`),i===4||i===9?1:0);
+}
+const path=require('path');
+for(const [name,w,h] of [['dounkos-sprites.png',1536,384],['unpo-crystal.png',512,64]]){
+  const png=fs.readFileSync(path.join(__dirname,'../assets',name));
+  assert.equal(png.readUInt32BE(16),w);assert.equal(png.readUInt32BE(20),h);assert.equal(png[25],6);
+}
+run('setMode("title");debugMode=false;debugRun=false;debugPanelOpen=false;syncDebugPanel()');
+assert.equal(el('debugPanel').hidden,true);
+el('debugToggle').click();assert.equal(el('debugPanel').hidden,false);
+el('debugStage').value='not-a-stage';el('debugLaunch').click();assert.equal(run('mode'),'title');
+el('debugStage').value='10';el('debugLoadout').checked=true;el('debugLaunch').click();
+assert.equal(run('stageIndex'),9);assert.equal(run('mode'),'playing');assert.equal(el('debugPanel').hidden,true);
+assert.equal(run('shotItemState'),'collected');
+run('highScore=0;awardScore(90)');assert.equal(run('highScore'),0);
+run('debugMode=false;awardScore(10)');assert.equal(run('highScore'),0);
+run('var dou=enemies.find(e=>e.dounkos);player.x=dou.x-250;player.y=FLOOR_Y;dou.onGround=true;dou.castCd=0;updateBossCast(dou,0)');
+assert.equal(run('dou.castTime'),0);assert.equal(run('magicShots.length'),0);
+run('updateBossCast(dou,874)');assert.equal(run('magicShots.length'),0);
+run('updateBossCast(dou,1)');assert.equal(run('magicShots.length'),1);
+assert(run('magicShots[0].x<dou.x'));assert(run('magicShots[0].vx<0'));
+run('updateBossCast(dou,200)');assert.equal(run('magicShots.length'),1);
+run('player.inv=0;player.starTime=0;player.x=magicShots[0].x;player.y=magicShots[0].y+36;updateMagicShots(0,0)');
+assert.equal(run('player.hp'),2);assert.equal(run('magicShots.length'),0);
+// Aim locks before release. The same attack reaches ground and airborne players on both sides.
+for(const [side,height,expected] of [[-1,455,1],[1,455,1],[-1,300,-1],[1,300,-1]]){
+  run(`magicShots=[];dou.castTime=0;dou.castFired=false;dou.castTarget=null;
+    player.x=dou.x+${side}*235;player.y=${height};updateBossCast(dou,624)`);
+  assert.equal(run('dou.castTarget'),null);
+  run('updateBossCast(dou,1)');
+  assert.equal(run('dou.castTarget.x'),run('player.x'));
+  run('player.y=455;player.x=dou.x-dou.castFacing*210;updateBossCast(dou,250)');
+  assert.equal(run('magicShots.length'),1);
+  assert.equal(run('Math.sign(magicShots[0].vx)'),side);
+  assert.equal(run('Math.sign(magicShots[0].vy)'),expected);
+  assert(run('Math.abs(Math.hypot(magicShots[0].vx,magicShots[0].vy)-7.5)<1e-9'));
+  run('var fired=magicShots[0],sx=fired.x,sy=fired.y;updateMagicShots(16.6667,1)');
+  assert(run('Math.abs(fired.x-sx-fired.vx)<1e-9&&Math.abs(fired.y-sy-fired.vy)<1e-9'));
+}
+run('magicShots=[];dou.castTime=null');
+run('player.x=level.goalX+1;player.y=FLOOR_Y;update(16.6667)');assert.equal(run('mode'),'playing');
+run('magicShots.push({});for(let i=0;i<6;i++){dou.hitCooldown=0;dou.damageInv=0;damageEnemy(dou)}');
+assert.equal(run('bossAlive()'),false);assert.equal(run('magicShots.length'),0);
+run('player.x=level.goalX+1;player.y=FLOOR_Y;update(16.6667)');assert.equal(run('mode'),'clear');assert.equal(el('heading').textContent,'冒険、コンプリート！');
+el('action').click();assert.equal(run('stageIndex'),0);assert.equal(run('debugRun'),false);
+console.log('PASS: syntax, controls, stage-1 retry, C/button continue, 10 distinct reachable stages, unlock fallback, scoring, beams, hearts, star power, pause');
 
 
 
