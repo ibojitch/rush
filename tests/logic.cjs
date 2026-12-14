@@ -5,7 +5,7 @@ const atlasPng=fs.readFileSync(require('path').join(__dirname,'..','ibojigen_spr
 const gameCode=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const code=audioCode+"\n"+gameCode;
 const elements=new Map(),handlers={},storage=new Map();const gradient={addColorStop(){}};
-const ctx=new Proxy({createLinearGradient:()=>gradient},{get:(o,k)=>k in o?o[k]:()=>{}});
+const ctx=new Proxy({createLinearGradient:()=>gradient,createRadialGradient:()=>gradient},{get:(o,k)=>k in o?o[k]:()=>{}});
 const audioStats={oscillators:0};
 const param=()=>({value:0,setValueAtTime(){},exponentialRampToValueAtTime(){}}),node=()=>({connect(){}});
 class FakeAudioContext{
@@ -180,7 +180,7 @@ for(let i=0;i<10;i++){
   assert.equal(run(`buildLevel(${i}).enemySpawns.filter(e=>e.type==="boss"||e.type==="dounkos").length`),i===4||i===9?1:0);
 }
 const path=require('path');
-for(const [name,w,h] of [['dounkos-sprites.png',1536,384],['unpo-crystal.png',512,64]]){
+for(const [name,w,h] of [['dounkos-sprites.png',1536,384],['unpo-crystal.png',512,64],['shield-robot-sprites.png',768,256]]){
   const png=fs.readFileSync(path.join(__dirname,'../assets',name));
   assert.equal(png.readUInt32BE(16),w);assert.equal(png.readUInt32BE(20),h);assert.equal(png[25],6);
 }
@@ -222,6 +222,28 @@ run('magicShots.push({});for(let i=0;i<6;i++){dou.hitCooldown=0;dou.damageInv=0;
 assert.equal(run('bossAlive()'),false);assert.equal(run('magicShots.length'),0);
 run('player.x=level.goalX+1;player.y=FLOOR_Y;update(16.6667)');assert.equal(run('mode'),'clear');assert.equal(el('heading').textContent,'冒険、コンプリート！');
 el('action').click();assert.equal(run('stageIndex'),0);assert.equal(run('debugRun'),false);
+// New enemies are introduced separately, combined in stage 9, and absent from stage 10.
+for(const [i,shields,dives] of [[5,0,0],[6,1,0],[7,0,2],[8,1,1],[9,0,0]]){
+ assert.equal(run(`buildLevel(${i}).enemySpawns.filter(e=>e.type==="shieldRobot").length`),shields);
+ assert.equal(run(`buildLevel(${i}).enemySpawns.filter(e=>e.type==="diver").length`),dives);
+}
+run('startFromStageOne();stageIndex=6;resetLevel();mode="playing";enemies=enemies.filter(e=>e.type==="shieldRobot");var guardBot=enemies[0];player.x=520;');
+assert.equal(run('enemyCanShoot("shieldRobot")'),false);
+assert.equal(run('guardBot.hp'),2);
+for(const face of [-1,1]){
+ run(`guardBot.vx=${face};shots=[{x:guardBot.x+${face}*20,y:guardBot.y-42,vx:${-face}*7,vy:0,r:8,travelX:0,alive:true}];update(0)`);
+ assert.equal(run('shots.length'),0);assert.equal(run('guardBot.hp'),2);assert(run('guardBot.blockFlash>0'));
+}
+run('guardBot.vx=-1;shots=[{x:guardBot.x+20,y:guardBot.y-42,vx:-7,vy:0,r:8,travelX:0,alive:true}];update(0)');
+assert.equal(run('guardBot.hp'),1);
+run('guardBot.hitCooldown=0;player.x=guardBot.x;player.y=guardBot.y-guardBot.h+4;player.vy=4;player.inv=0;player.starTime=0;update(0)');
+assert.equal(run('guardBot.alive'),false);assert(run('player.vy<0'));
+run('stageIndex=7;resetLevel();mode="playing";var moth=enemies.find(e=>e.type==="diver");player.x=moth.homeX+120;moth.diveCooldown=0;updateDiver(moth,0)');
+assert.equal(run('enemyCanShoot("diver")'),false);
+assert.equal(run('moth.diveState'),'warn');assert.equal(run('moth.diveX'),run('player.x'));
+run('player.x=moth.homeX-120;updateDiver(moth,719)');assert.equal(run('moth.diveState'),'warn');
+run('updateDiver(moth,1);updateDiver(moth,430)');assert.equal(run('moth.diveState'),'rest');assert.equal(run('moth.x'),run('moth.homeX+120'));assert.equal(run('moth.y'),run('FLOOR_Y-14'));
+run('updateDiver(moth,530);updateDiver(moth,440)');assert.equal(run('moth.diveState'),'hover');
 console.log('PASS: syntax, controls, stage-1 retry, C/button continue, 10 distinct reachable stages, unlock fallback, scoring, beams, hearts, star power, pause');
 
 

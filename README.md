@@ -64,6 +64,8 @@ SCOREは10ステージを通して累積し、BEST SCOREとしてブラウザに
 - 通常敵、ツノ付きの跳躍敵、飛行敵が出現
 - ツノ付きの敵は踏みつけでは倒せず、接触するとダメージ
 - 後半ステージでは敵が通常ビームを撃つ
+- 7面と9面に盾ロボット。正面のいぼ弾を弾き、背後からの弾・踏みつけ・おなら攻撃は有効です。
+- 8面と9面に急降下する飛行敵。地面に影が出てから、その場所へ降下します。両者とも通常ビームは撃ちません。
 - ステージ5にはHP3の青いボスが出現
   - 通常ビームと、赤い長距離レーザーを薙ぎ払う攻撃を使う
   - 撃破するまでゴール前の封鎖が消えず、クリアできない
@@ -105,6 +107,8 @@ powershell -File tools/repack_sprite_atlas.ps1
 ```
 
 ### 追加の2D素材
+
+- `assets/shield-robot-sprites.png`：キレ次元ラッシュの量産型雑魚ロボ（`noa_biped.glb`）に新規の金属盾を持たせ、Blenderで2D化。128 pxセル、左向き。待機1・歩行6コマ。
 
 - `assets/dounkos-sprites.png`：キレ次元ラッシュのドウンコス（`dounkos-rigged.glb`）を斜め横からBlenderでレンダリング。128 pxセル、左向き、原点 (64,119)。上から待機1・歩行8・詠唱12コマ。詠唱は1.875秒、発射位置は0.875秒時点の `StaffTip` から計算。
 - `assets/unpo-crystal.png`：SHOOTの [ウンポク・ワッスのクリスタル](https://github.com/ibojitch/shoot/blob/fc68aa661fe13c771d6893a6c0197d47df4a09d3/crystal_unpo_projectile.glb) をBlenderで8方向レンダリング。64 pxセル。
