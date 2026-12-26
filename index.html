@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#17152e">
-<title>いぼ次元ラッシュ v0.69.1 · COLOR TRAIL</title>
+<title>いぼ次元ラッシュ v0.70 · COLOR TRAIL</title>
 <style>
   *{box-sizing:border-box} html,body{margin:0;background:#141225;color:#faf5ff;font-family:system-ui,"Yu Gothic",sans-serif;min-height:100%;overscroll-behavior:none}
   body{display:grid;place-items:center;min-height:100dvh;background:radial-gradient(ellipse at top,#35305c,#141225 70%)}
@@ -26,7 +26,7 @@
 </head>
 <body>
 <div id="wrap">
-  <header class="mast"><div class="brand">いぼ次元ラッシュ　v0.69.1<small>© BOJIGEN</small></div><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div></header>
+  <header class="mast"><div class="brand">いぼ次元ラッシュ　v0.70<small>© BOJIGEN</small></div><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div></header>
   <div id="screen">
     <canvas id="game" width="960" height="540" aria-label="いぼ次元ラッシュ ゲーム画面"></canvas>
     <div id="mobile"><div class="pad"><div id="stick" role="slider" aria-label="移動スティック" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div id="stickKnob"></div></div></div><div class="pad"><button id="voice" aria-label="声攻撃" hidden>声</button><button id="shot" aria-label="ミサイル" hidden>SHOT</button><button id="jump" aria-label="ジャンプ">↑</button></div></div>
@@ -89,7 +89,7 @@
         <button id="debugLaunch">ここから開始</button>
       </div></div></div>
   </div>
-  <div id="hud"><span class="help" id="controlsHelp"></span><span id="status">v0.69.1 · COLOR TRAIL</span></div>
+  <div id="hud"><span class="help" id="controlsHelp"></span><span id="status">v0.70 · COLOR TRAIL</span></div>
 </div><div id="rotate">↻<br>横向きにして遊んでね</div>
 
 <script src="audio.js?v=0.69.1"></script>
@@ -439,6 +439,9 @@ const player = {
 
 let enemies=[], shots=[], voiceAttacks=[], enemyShots=[], bossLasers=[], magicShots=[], powerups=[], particles=[], rings=[], voiceFog=[], cameraX=0, last=0, clearPlayed=false, screenShake=0, goalPulse=0;
 let awakening=null;
+let impactFx=[],impactFreeze=0,damageVignette=0,fxSeed=0x73518d;
+// Independent visual RNG: visual effects never consume gameplay random numbers.
+function fxRandom(){fxSeed=(Math.imul(fxSeed,1664525)+1013904223)>>>0;return fxSeed/4294967296;}
 // This state belongs to one run, not one stage: a continue must never remove an item already earned.
 let koeItemState="pending", koeDropPosition=null, koeDropStage=null, shotItemState="pending", shotDropPosition=null, shotDropStage=null;
 let shotRangeItemState="pending", shotRangeDropPosition=null, shotRangeDropStage=null, jumpUpItemState="pending", jumpUpDropPosition=null, jumpUpDropStage=null;
@@ -517,7 +520,7 @@ function fireVoiceAttack(key){
   voiceAttacks.push({text:word,x:player.x+direction*38,y:launchY,vx:direction*speed,direction,w:letters*52,h:52,range:W*range,travel:0,alive:true});
   sfx.voiceAttack(key);
   spawnVoiceFog(player.x+direction*28,launchY-22,direction);
-  spawnBurst(player.x+direction*30,launchY,"#ffe75a",8,.75);
+  spawnBurst(player.x+direction*30,launchY,"#cce880",8,.75);
 }
 
 function beamTuning(stage){
@@ -558,7 +561,7 @@ function resetLevel() {
   totalScore=stageStartScore;totalIbo=stageStartIbo;
   level=buildLevel(stageIndex);resetMusic();
   Object.assign(player,{x:120,y:380,vx:0,vy:0,jump:currentPlayerJump(),onGround:false,facing:1,hp:runMaxHp,maxHp:runMaxHp,inv:0,starTime:0,shotCd:0,dead:false,clear:false,_jumpLatch:false,_shotLatch:false,coyote:0,jumpBuffer:0,airPeakY:380,safeX:120,safeY:FLOOR_Y,recoil:0});
-  nextEnemyId=1;awakening=null;
+  nextEnemyId=1;awakening=null;impactFx=[];impactFreeze=0;damageVignette=0;fxSeed=0x73518d;
   enemies=level.enemySpawns.map(makeEnemy);
   shots=[];voiceAttacks=[];enemyShots=[];bossLasers=[];magicShots=[];powerups=[];particles=[];rings=[];voiceFog=[];cameraX=0;clearPlayed=false;screenShake=0;goalPulse=0;
   if(koeItemState==="dropped"&&koeDropStage===stageIndex&&koeDropPosition)powerups.push({type:"koe",x:koeDropPosition.x,y:koeDropPosition.y,alive:true});
@@ -606,12 +609,38 @@ function spawnBurst(x,y,color,count=8,power=1){
 function spawnRing(x,y,color,radius=16){
   if(rings.length<24)rings.push({x,y,color,radius,life:360,maxLife:360});
 }
-function spawnVoiceFog(x,y,direction=1,impact=false,color="#ffe65a",opacity=.32){
-  const count=impact?6:4,life=impact?540:440;
+function spawnVoiceFog(x,y,direction=1,impact=false,color="#b9d94f",opacity=.66){
+  const count=impact?6:4,life=impact?670:520;
   for(let i=0;i<count&&voiceFog.length<48;i++){
     const spread=(i-(count-1)/2)*8;
-    voiceFog.push({x:x+Math.random()*10*direction,y:y+spread,vx:direction*(.25+Math.random()*.55),vy:(Math.random()-.6)*.22,radius:(impact?15:12)+Math.random()*8,life,maxLife:life,grow:impact?.065:.045,color,opacity});
+    voiceFog.push({x:x+Math.random()*10*direction,y:y+spread,vx:direction*(.25+Math.random()*.55),vy:(Math.random()-.6)*.22,radius:(impact?15:12)+Math.random()*8,life,maxLife:life,grow:impact?.047:.032,color,opacity,seed:fxRandom()*Math.PI*2});
   }
+}
+// All newly added effects share a small, bounded pool.
+const FX_MAX=120;
+function fxAdd(kind,x,y,life,extra={}){
+  if(impactFx.length>=FX_MAX)return;
+  impactFx.push({kind,x,y,life,maxLife:life,vx:0,vy:0,size:1,...extra});
+}
+function fxImpact(kind,x,y,power=1){
+  if(kind==="landing"){
+    const size=22+power*13;
+    fxAdd("ground",x,y-2,270,{size,power,color:"#e9cd9d"});
+    for(let i=0;i<Math.ceil(5+power*3);i++){
+      const dir=i%2?1:-1,vel=(.7+fxRandom()*2.8)*power;
+      fxAdd("dust",x+dir*(8+fxRandom()*18),y-6,300+fxRandom()*180,{vx:dir*vel,vy:-.18-fxRandom()*1.1,size:11+fxRandom()*10,color:"#d5b889"});
+    }
+    return;
+  }
+  const hit=kind==="hurt",shot=kind==="shot",color=hit?"#ff5580":shot?"#bd8dff":power>1.5?"#ffcf66":"#ffb273";
+  fxAdd("pulse",x,y,shot?170:300,{size:shot?18:41*power,color});
+  const count=shot?5:Math.round(19*power);
+  for(let i=0;i<count;i++){
+    const angle=i*Math.PI*2/count+(fxRandom()-.5)*.42,speed=(3.4+fxRandom()*5.5)*power*(shot?.45:1);
+    fxAdd("spark",x,y,180+fxRandom()*240,{vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,size:2+fxRandom()*3.5,color:i%3===0?"#fff6cf":color});
+  }
+  if(hit)damageVignette=250;
+  if(kind==="defeat"){impactFreeze=Math.max(impactFreeze,power>1.5?70:42);screenShake=Math.max(screenShake,Math.min(7,3+power*2));}
 }
 function dropKoeItem(enemy){
   if(koeItemState!=="pending")return;
@@ -649,7 +678,7 @@ function enemyScore(enemy){
 }
 function defeatEnemy(enemy,cause=""){
   if(!enemy.alive)return;
-  enemy.alive=false;if(enemy.dounkos){magicShots=[];spawnBurst(enemy.x,enemy.y-72,"#ffd48a",34,1.6);spawnRing(enemy.x,enemy.y-72,"#ffe3a8",32);screenShake=Math.max(screenShake,8);}
+  enemy.alive=false;fxImpact("defeat",enemy.x,enemy.y-enemy.h*.55,enemy.dounkos?1.9:1);if(enemy.dounkos){magicShots=[];spawnBurst(enemy.x,enemy.y-72,"#ffd48a",34,1.6);spawnRing(enemy.x,enemy.y-72,"#ffe3a8",32);screenShake=Math.max(screenShake,8);}
   if(cause==="stomp")stompKills++;dropKoeItem(enemy);dropShotItem(enemy);dropShotRangeItem(enemy);dropJumpUpItem(enemy);awardScore(enemyScore(enemy));
   if(koeItemState==="collected"){voiceEnergy=Math.min(VOICE_ENERGY_MAX,voiceEnergy+1);syncVoiceUI();}
 }
@@ -765,7 +794,7 @@ function update(dt) {
     // A lighter, 20° lob: on flat ground it lands around half a screen away.
     const shotSpeed=7,shotAngle=Math.PI/9;
     shots.push({x:player.x+player.facing*34,y:player.y-42,vx:player.facing*shotSpeed*Math.cos(shotAngle),vy:-shotSpeed*Math.sin(shotAngle),r:7,alive:true,travelX:0});
-    sfx.shot();spawnBurst(player.x+player.facing*30,player.y-42,"#d9c1ff",7,.8);spawnRing(player.x+player.facing*32,player.y-42,"#a374ff",12);
+    sfx.shot();fxImpact("shot",player.x+player.facing*30,player.y-42,.7);spawnBurst(player.x+player.facing*30,player.y-42,"#d9c1ff",7,.8);spawnRing(player.x+player.facing*32,player.y-42,"#a374ff",12);
   }
   if (!(keys["i"]||keys["z"])) player._shotLatch=false;
 
@@ -775,6 +804,7 @@ function update(dt) {
   if(!wasGrounded&&player.onGround&&player.vy===0){
     const fallDistance=Math.max(0,player.y-(player.airPeakY??player.y));
     const impact=clamp(.55+fallDistance/150,.55,2.1);
+    fxImpact("landing",player.x,player.y,impact);
     spawnBurst(player.x,player.y,"#c99a68",Math.round(4+impact*4),impact*.65);
     spawnBurst(player.x,player.y,"#fff0be",Math.round(1+impact*2),impact*.45);
     screenShake=Math.max(screenShake,Math.max(0,impact-1)*3);
@@ -917,6 +947,7 @@ function update(dt) {
     if(!voice.alive)continue;
     const stepX=voice.vx*f,remaining=voice.range-voice.travel,moveX=Math.sign(stepX)*Math.min(Math.abs(stepX),remaining);
     voice.x+=moveX;voice.travel+=Math.abs(moveX);
+    if(voice.travel-(voice.fxTrail||0)>=38){voice.fxTrail=voice.travel;spawnVoiceFog(voice.x,voice.y-23,voice.direction,false,"#b9d94f",.35);}
     const vr={x:voice.direction<0?voice.x-voice.w:voice.x,y:voice.y-voice.h,w:voice.w,h:voice.h};
     const hitPlatform=level.platforms.some(p=>intersect(vr,p));
     let hitEnemy=false,hitPoint=null;
@@ -924,8 +955,8 @@ function update(dt) {
       const enemyRect=standingRect(e);
       if(e.alive&&intersect(vr,enemyRect)){hitPoint=overlapCenter(vr,enemyRect);damageEnemy(e);hitEnemy=true;break;}
     }
-    if(hitPlatform||hitEnemy){voice.alive=false;if(hitEnemy){spawnVoiceFog(hitPoint.x,hitPoint.y,voice.direction,true);sfx.hit();}spawnBurst(voice.x,voice.y-24,"#ffe65a",18,1.45);spawnRing(voice.x,voice.y-24,"#ffe65a",22);continue;}
-    if(voice.travel>=voice.range){voice.alive=false;spawnBurst(voice.x,voice.y-24,"#ffe65a",12,1);continue;}
+    if(hitPlatform||hitEnemy){voice.alive=false;const point=hitPoint||{x:voice.x,y:voice.y-24};spawnVoiceFog(point.x,point.y,voice.direction,true);if(hitEnemy)sfx.hit();spawnBurst(point.x,point.y,"#d5ed84",16,1.2);spawnRing(point.x,point.y,"#d5ed84",22);continue;}
+    if(voice.travel>=voice.range){voice.alive=false;spawnVoiceFog(voice.x,voice.y-24,voice.direction,true,"#b9d94f",.4);spawnBurst(voice.x,voice.y-24,"#d5ed84",10,1);continue;}
     const screenX=voice.x-cameraX;
     if(voice.direction<0?screenX<-20:screenX>W+20)voice.alive=false;
   }
@@ -974,7 +1005,7 @@ function hurtPlayer(fall){
   if(awakening||player.dead)return;
   if(player.starTime>0){if(fall){player.x=player.safeX;player.y=player.safeY;player.vx=0;player.vy=0;}return;}
   if(!fall&&player.inv>0)return;
-  player.hp--;sfx.hit();spawnBurst(player.x,player.y-40,"#ff89a4",20,1.3);spawnRing(player.x,player.y-40,"#ffb0bf",26);screenShake=Math.max(screenShake,7);
+  player.hp--;sfx.hit();fxImpact("hurt",player.x,player.y-40,1.15);spawnBurst(player.x,player.y-40,"#ff89a4",20,1.3);spawnRing(player.x,player.y-40,"#ffb0bf",26);screenShake=Math.max(screenShake,7);
   if(player.hp<=0){player.dead=true;setMode("dead");return;}
   player.inv=1200;
   if(fall){player.x=player.safeX;player.y=player.safeY;player.vx=0;player.vy=0;}
@@ -1037,6 +1068,13 @@ function updateParticles(f,dt){
   rings=rings.filter(ring=>ring.life>0);
   for(const fog of voiceFog){fog.x+=fog.vx*f;fog.y+=fog.vy*f;fog.vy-=.003*f;fog.radius+=fog.grow*dt;fog.life-=dt;}
   voiceFog=voiceFog.filter(fog=>fog.life>0);
+  for(const fx of impactFx){
+    fx.life-=dt;fx.x+=fx.vx*f;fx.y+=fx.vy*f;
+    if(fx.kind==="spark"){fx.vx*=Math.pow(.91,f);fx.vy=fx.vy*Math.pow(.91,f)+.07*f;}
+    if(fx.kind==="dust"){fx.vx*=Math.pow(.96,f);fx.size+=dt*.033;}
+  }
+  impactFx=impactFx.filter(fx=>fx.life>0);
+  damageVignette=Math.max(0,damageVignette-dt);
 }
 
 // ---- draw ----
@@ -1654,12 +1692,28 @@ function drawShots(){
     ctx.beginPath(); ctx.arc(x,y,s.r,0,Math.PI*2); ctx.fill(); ctx.stroke();ctx.shadowBlur=0;
   }
 }
+function drawGasPuff(x,y,r,alpha,seed=0,neutral=false){
+  if(x+r*1.8<-15||x-r*1.8>W+15||y+r<-10||y-r>H+10||alpha<=0)return;
+  ctx.save();ctx.translate(x,y);ctx.rotate(Math.sin(seed)*.16);ctx.scale(1.28,.92);
+  ctx.globalAlpha=alpha;
+  const g=ctx.createRadialGradient(-r*.23,-r*.22,1,0,0,r);
+  g.addColorStop(0,neutral?"#ffffffcf":"#ecffaccf");g.addColorStop(.48,neutral?"#d7e0eb93":"#bddb569f");g.addColorStop(.78,neutral?"#aab3c33d":"#78922582");g.addColorStop(1,"#91ae2b00");
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+}
 function drawVoiceAttacks(){
   for(const voice of voiceAttacks){
-    const x=voice.x-cameraX;
-    ctx.save();ctx.font="52px RushDisplay, sans-serif";ctx.textAlign=voice.direction<0?"right":"left";ctx.textBaseline="middle";
-    ctx.lineJoin="round";ctx.lineWidth=7;ctx.strokeStyle="#80531c";ctx.fillStyle="#ffe75a";ctx.shadowColor="#ffe75a";ctx.shadowBlur=11;
-    ctx.strokeText(voice.text,x,voice.y-26);ctx.fillText(voice.text,x,voice.y-26);ctx.restore();
+    const x=voice.x-cameraX,t=voice.travel/24,dir=voice.direction,y=voice.y-26;
+    const cells=Math.min(10,Math.max(2,Math.ceil(voice.w/34)));
+    // Layered gas lobes move with the attack, without modifying the hit box.
+    for(let i=0;i<cells;i++){
+      const sx=x+dir*(voice.w*(i+.5)/cells),sy=y+Math.sin(i*1.8+t)*10;
+      drawGasPuff(sx,sy,32+7*Math.sin(i*2.2+t),.93,i+t);
+      drawGasPuff(sx-dir*9,sy+14,23,.60,i*1.7+t);
+    }
+    ctx.save();ctx.font="48px RushDisplay, sans-serif";ctx.textAlign=dir<0?"right":"left";ctx.textBaseline="middle";
+    ctx.lineJoin="round";ctx.lineWidth=7;ctx.strokeStyle="#3e5024";ctx.fillStyle="#eaff9b";ctx.shadowColor="#cce879";ctx.shadowBlur=9;
+    ctx.strokeText(voice.text,x,y);ctx.fillText(voice.text,x,y);ctx.restore();
   }
 }
 function drawEnemyShots(){
@@ -1686,7 +1740,7 @@ function drawParticles(){
     ctx.globalAlpha=alpha*.54;ctx.fillStyle="#fff8e9";ctx.fillRect(x-1,y-1,2,2);
   }
   ctx.shadowBlur=0;
-  for(const fog of voiceFog){const fade=Math.max(0,fog.life/fog.maxLife),x=fog.x-cameraX;ctx.globalAlpha=fade*fade*fog.opacity;ctx.fillStyle=fog.color;ctx.beginPath();ctx.ellipse(x,fog.y,fog.radius*1.35,fog.radius,0,0,Math.PI*2);ctx.fill();}
+  for(const fog of voiceFog){const fade=Math.max(0,fog.life/fog.maxLife);drawGasPuff(fog.x-cameraX,fog.y,fog.radius,fade*fade*fog.opacity,fog.seed||0,fog.color==="#ffffff");}
   for(const ring of rings){
     const a=Math.max(0,ring.life/ring.maxLife),x=ring.x-cameraX,y=ring.y;
     ctx.globalAlpha=a*.8;ctx.strokeStyle=ring.color;ctx.lineWidth=2+a*3;ctx.shadowColor=ring.color;ctx.shadowBlur=10;ctx.beginPath();ctx.arc(x,y,ring.radius,0,Math.PI*2);ctx.stroke();
@@ -1694,6 +1748,40 @@ function drawParticles(){
     if(a>.54){ctx.globalAlpha=(a-.54)*.72;ctx.fillStyle=ring.color;const r=ring.radius*.44;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();}
   }
   ctx.restore();
+}
+function drawImpactFX(){
+  ctx.save();ctx.lineCap="round";ctx.lineJoin="round";
+  for(const fx of impactFx){
+    const x=fx.x-cameraX,y=fx.y,a=clamp(fx.life/fx.maxLife,0,1),t=1-a;
+    if(x<-180||x>W+180||y<-180||y>H+180)continue;
+    ctx.globalAlpha=a;
+    if(fx.kind==="spark"){
+      const len=Math.max(3,Math.hypot(fx.vx,fx.vy)*2.2+fx.size*2.5);
+      const angle=Math.atan2(fx.vy,fx.vx);
+      ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+      ctx.strokeStyle=fx.color;ctx.lineWidth=fx.size*.75*a+.5;ctx.beginPath();ctx.moveTo(-len,0);ctx.lineTo(0,0);ctx.stroke();
+      ctx.fillStyle="#fff9e4";ctx.beginPath();ctx.moveTo(fx.size,0);ctx.lineTo(-fx.size*.5,-fx.size*.7);ctx.lineTo(-fx.size*1.5,0);ctx.lineTo(-fx.size*.5,fx.size*.7);ctx.closePath();ctx.fill();ctx.restore();
+    }else if(fx.kind==="pulse"){
+      const r=fx.size*(.4+1.4*(1-a*a)),g=ctx.createRadialGradient(x,y,0,x,y,r);
+      g.addColorStop(0,"#fff9e9d0");g.addColorStop(.24,fx.color+"80");g.addColorStop(1,fx.color+"00");
+      ctx.globalAlpha=a*a*.64;ctx.fillStyle=g;ctx.fillRect(x-r,y-r,2*r,2*r);
+      ctx.globalAlpha=a*.76;ctx.strokeStyle=fx.color;ctx.lineWidth=1+3*a;ctx.beginPath();ctx.arc(x,y,r*.82,0,Math.PI*2);ctx.stroke();
+      ctx.globalAlpha=a*.68;ctx.strokeStyle="#fff7df";ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(x,y,r*.72,-.9,Math.PI*.65);ctx.stroke();
+    }else if(fx.kind==="ground"){
+      const r=fx.size*(.7+2.2*t);ctx.globalAlpha=a*.55;ctx.strokeStyle=fx.color;ctx.lineWidth=1+2*a;
+      ctx.beginPath();ctx.ellipse(x,y,r,r*.13,0,Math.PI,Math.PI*2);ctx.stroke();
+    }else if(fx.kind==="dust"){
+      const r=fx.size;ctx.globalAlpha=a*.76;ctx.save();ctx.translate(x,y);ctx.scale(1.55,.64);
+      const g=ctx.createRadialGradient(0,-r*.16,0,0,0,r);g.addColorStop(0,"#f8dfb0ae");g.addColorStop(.55,"#cdae847c");g.addColorStop(1,"#b68d5500");ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+function drawDamageVignette(){
+  if(damageVignette<=0)return;
+  ctx.save();const g=ctx.createRadialGradient(W/2,H/2,H*.23,W/2,H/2,W*.57);
+  g.addColorStop(0,"#ff305600");g.addColorStop(.55,"#ff305600");g.addColorStop(1,"#ff3056a0");
+  ctx.globalAlpha=.64*damageVignette/250;ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.restore();
 }
 function drawHudHeart(x,y,filled){
   ctx.save();ctx.translate(x,y);ctx.scale(.76,.76);ctx.beginPath();ctx.moveTo(0,12);
@@ -1741,9 +1829,9 @@ function render(){
   drawShots();
   drawVoiceAttacks();
   drawEnemyShots();
-  drawParticles();
+  drawParticles();drawImpactFX();
   ctx.restore();
-  drawUI();
+  drawDamageVignette();drawUI();
   drawAwakeningScene();
 }
 
@@ -1751,8 +1839,12 @@ let accumulator=0;
 function loop(t){
   const dt=last?Math.min(100,t-last):16.6667; last=t;
   if(mode==="playing"){
-    accumulator+=dt;
-    while(accumulator>=16.6667){update(16.6667);accumulator-=16.6667;if(mode!=="playing"){accumulator=0;break;}}
+    if(impactFreeze>0&&!awakening){impactFreeze=Math.max(0,impactFreeze-dt);accumulator=0;}
+    else{
+      accumulator+=dt;
+      while(accumulator>=16.6667){update(16.6667);accumulator-=16.6667;
+        if(mode!=="playing"||(impactFreeze>0&&!awakening)){accumulator=0;break;}}
+    }
   }else accumulator=0;
   render(); requestAnimationFrame(loop);
 }

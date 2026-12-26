@@ -1,4 +1,4 @@
-# いぼ次元ラッシュ — v0.69.1
+# いぼ次元ラッシュ — v0.70
 
 スマートフォン横持ちとPC向けの、ブラウザ2Dアクションゲームです。
 `index.html` と `ibojigen_sprite_atlas.png` を同じフォルダに置いて開きます。外部ライブラリは不要で、GitHub Pagesでも動作します。
@@ -147,3 +147,9 @@ node tests/logic.cjs
 - 頭上オブジェはSHOOTの既存 `crystal_unpo_projectile.glb` の形状を正立させ、金色の多面体として12方向（160px）に再レンダリング。元のGLBと従来の攻撃用スプライトは変更しない。接続部品は追加せず、浮遊リングと星形のきらめきを描画。
 - 再生成: `python tools/render-awakening-crystal.py <SHOOTのGLB> assets/awakening-crystal.png`（Python標準ライブラリのみ）。
 - 覚醒専用SEあり。BGMは既存のまま。
+
+## v0.70 — IMPACT EFFECTS
+
+- 撃破時に短いヒットストップ、衝撃波・光片、着地速度相当の砂煙と地面の波紋、被弾時に淡い赤の周辺光と火花を追加。
+- 声（おなら）攻撃は文字を維持し、黄緑のガス雲、移動中の残煙、命中時の拡散を追加。
+- 新規演出パーティクルは120個まで・ガス48個まで。判定、HP、攻撃範囲、敵配置、操作、音楽は維持。

@@ -37,6 +37,24 @@ try{
    assert(await ev('!awakening && enemies.find(e=>e.dounkos).awakened && enemies.find(e=>e.dounkos).hp===3'));
    await image(prefix+'-phase2');
  };
+ const seeFX=async(prefix,mobile)=>{
+   const prep='debugMode=true;debugStartStage(1,true);player.x=560;player.y=FLOOR_Y;player.onGround=true;player.inv=0;cameraX=Math.max(0,player.x-W*.36);impactFx=[];particles=[];rings=[];voiceFog=[];enemies=[];powerups=[];level.platforms=[{x:0,y:FLOOR_Y,w:WORLD_W,h:85}];';
+   await ev(prep+'player.facing=-1;fireVoiceAttack("v");for(let i=0;i<14;i++)update(16.6667);mode="visual-snapshot";render()');
+   assert(await ev('voiceAttacks.length===1 && voiceFog.length>4'));await image(prefix+'-fx-gas');
+   await ev(prep+'player.y=FLOOR_Y-3;player.vy=14;player.onGround=false;player.airPeakY=250;update(16.6667);for(let i=0;i<5;i++)updateParticles(1,16.6667);mode="visual-snapshot";render()');
+   assert(await ev('impactFx.some(f=>f.kind==="ground") && impactFx.some(f=>f.kind==="dust")'));await image(prefix+'-fx-landing');
+   await ev(prep+'var fxEnemy=makeEnemy({x:710,y:FLOOR_Y,type:"walker"});enemies.push(fxEnemy);damageEnemy(fxEnemy);for(let i=0;i<5;i++)updateParticles(1,16.6667);mode="visual-snapshot";render()');
+   assert(await ev('!fxEnemy.alive && impactFx.some(f=>f.kind==="spark") && impactFreeze>0'));await image(prefix+'-fx-defeat');
+   await ev(prep+'hurtPlayer(false);for(let i=0;i<3;i++)updateParticles(1,16.6667);mode="visual-snapshot";render()');
+   assert(await ev('player.hp===player.maxHp-1 && damageVignette>0'));await image(prefix+'-fx-hurt');
+   // Confirm actual RAF hit-stop drains and ordinary movement resumes, no indefinite freeze.
+   await ev(prep+'fxEnemy=makeEnemy({x:710,y:FLOOR_Y,type:"walker"});enemies.push(fxEnemy);damageEnemy(fxEnemy);');
+   for(let i=0;i<40&&await ev('impactFreeze>0');i++)await sleep(50);
+   assert.equal(await ev('impactFreeze'),0);const before=await ev('player.x');
+   if(mobile){const a=await center('stick');await touch('touchStart',[a]);await touch('touchMove',[{x:a.x+40,y:a.y}]);await sleep(150);await touch('touchEnd',[]);}
+   else{await key('keyDown','d','KeyD');await sleep(150);await key('keyUp','d','KeyD');}
+   assert(await ev('player.x>'+before));
+ };
  await load(1280,800,false);await image('desktop-title');
  assert(await ev('document.getElementById("action").textContent==="あそぶ"'));
  assert(await ev('document.fonts.check("20px RushDisplay") && document.fonts.check("20px RushText")'));
@@ -46,6 +64,7 @@ try{
  await key('keyDown',' ','Space');await sleep(100);assert(await ev('player.vy<0'));await key('keyUp',' ','Space');
  await click('pause');assert.equal(await ev('mode'),'paused');await click('pause');assert.equal(await ev('mode'),'playing');
  for(let stage=1;stage<=10;stage++){await ev('debugMode=true;debugStartStage('+stage+',true);mode="visual-snapshot";player.y=FLOOR_Y;player.onGround=true;player.x='+(stage===5?4620:stage===10?4500:stage===1?280:580)+'; cameraX=Math.min(WORLD_W-W,Math.max(0,player.x-W*.36));render();');assert.equal(await ev('stageIndex'),stage-1);await sleep(80);await image('stage-'+String(stage).padStart(2,'0'))}
+ await seeFX('desktop',false);
  await seeAwakening('desktop',false);
  await ev('setMode("clear")');assert(await ev('document.getElementById("heading").textContent.includes("コンプリート")'));await image('desktop-clear');
  await ev('setMode("dead")');assert(await ev('!document.getElementById("overlay").hidden'));await image('desktop-dead');
@@ -56,8 +75,9 @@ try{
  const j=await center('jump');await touch('touchStart',[j]);await sleep(100);assert(await ev('player.vy<0'));await touch('touchEnd',[]);
  await image('mobile-stage-01');assert(await ev('getComputedStyle(document.getElementById("mobile")).display!=="none"'));assert(await ev('document.getElementById("jump").getBoundingClientRect().right <= innerWidth+1'));
  await ev('debugMode=true;debugStartStage(10,true);mode="visual-snapshot";player.x=4500;player.y=FLOOR_Y;player.onGround=true;cameraX=Math.min(WORLD_W-W,Math.max(0,player.x-W*.36));render()');assert.equal(await ev('stageIndex'),9);await image('mobile-stage-10');
+ await seeFX('mobile',true);
  await seeAwakening('mobile',true);
  await load(430,932,true);assert(await ev('getComputedStyle(document.getElementById("rotate")).display==="grid"'));await image('mobile-portrait');
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
- console.log('PASS Chrome: desktop real click/key movement/jump/pause; all 10 stages; clear/dead; mobile real touch movement/jump, debug panel bounds, boss awakening (actual collision, freeze and phase II; legacy audio API on mobile), portrait orientation; fonts; 0 JS errors and 0 external requests');
+ console.log('PASS Chrome: desktop real click/key movement/jump/pause; all 10 stages; clear/dead; mobile real touch movement/jump, debug panel bounds, boss awakening (actual collision, freeze and phase II; legacy audio API on mobile), portrait orientation; gas/landing/defeat/hurt, RAF hit-stop recovery; fonts; 0 JS errors and 0 external requests');
 }finally{if(ws)ws.close();p.kill();}

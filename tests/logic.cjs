@@ -119,7 +119,12 @@ run('mode="playing";player.facing=1;voiceEnergy=VOICE_ENERGY_MAX;voiceAttacks=[]
 run('voiceAttacks=[];fireVoiceAttack("v");var longVoice=voiceAttacks[0]');assert.equal(run('longVoice.text'),'ヴリヴリブー');assert(run('Math.abs(longVoice.vx)<Math.abs(shortVoice.vx)'));assert.equal(run('longVoice.range'),run('W*.70'));
 run('mode="playing";koeItemState="collected";voiceEnergy=7;voiceAttacks=[];voiceFog=[];fireVoiceAttack("p")');assert.equal(run('voiceAttacks.length'),0);assert.equal(run('voiceFog.length'),4);assert.equal(run('voiceFog[0].color'),'#ffffff');assert.equal(el('voice').disabled,false);
 run('voiceAttacks=[];level.platforms=[{x:0,y:300,w:5200,h:85}];player.x=500;player.y=307;player.facing=1;voiceEnergy=VOICE_ENERGY_MAX;fireVoiceAttack("p");update(0)');assert.equal(run('voiceAttacks.length'),1);
-run('startFromStageOne()');assert.equal(run('koeItemState'),'pending');assert.equal(run('shotItemState'),'pending');assert.equal(run('shotRangeItemState'),'pending');assert.equal(run('jumpUpItemState'),'pending');assert.equal(run('currentShotGravity()'),.20);assert.equal(run('player.jump'),-14.5);assert.equal(el('shot').hidden,true);
+run('impactFx=[];fxImpact("landing",400,455,1.8);fxImpact("defeat",430,410,1);fxImpact("hurt",500,400,1.15);render()');
+assert(run('impactFx.some(f=>f.kind==="ground")&&impactFx.some(f=>f.kind==="dust")&&impactFx.some(f=>f.kind==="spark")&&impactFx.some(f=>f.kind==="pulse")'));
+assert.equal(run('impactFreeze'),42);assert.equal(run('damageVignette'),250);
+run('for(let n=0;n<100;n++)fxImpact("defeat",500,400,1);for(let n=0;n<100;n++)spawnVoiceFog(500,400,1,true);render()');assert(run('impactFx.length<=FX_MAX&&voiceFog.length<=48'));
+run('updateParticles(1,1000)');assert.equal(run('impactFx.length'),0);assert.equal(run('damageVignette'),0);assert.equal(run('voiceFog.length'),0);
+run('startFromStageOne()');assert.equal(run('impactFreeze'),0);assert.equal(run('koeItemState'),'pending');assert.equal(run('shotItemState'),'pending');assert.equal(run('shotRangeItemState'),'pending');assert.equal(run('jumpUpItemState'),'pending');assert.equal(run('currentShotGravity()'),.20);assert.equal(run('player.jump'),-14.5);assert.equal(el('shot').hidden,true);
 run('stageIndex=0;resetLevel();mode="playing";enemies=[];player.hp=2;player.x=level.hearts[0].x;player.y=level.hearts[0].y+player.h/2;update(0)');assert.equal(run('player.hp'),3);assert(run('level.hearts[0].taken'));
 // Touching only the potato's upper half must not collect it; lower-half contact does.
 assert(run('driedPotatoDrawRect({x:500,y:300}).h>24&&driedPotatoDrawRect({x:500,y:300}).h<25'));
