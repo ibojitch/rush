@@ -1,0 +1,44 @@
+import fs from 'node:fs';import path from 'node:path';import {spawn,execFileSync} from 'node:child_process';import {pathToFileURL,fileURLToPath} from 'node:url';import {once} from 'node:events';import os from 'node:os';import assert from 'node:assert/strict';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const review=process.argv[2]?path.resolve(process.argv[2]):fs.mkdtempSync(path.join(os.tmpdir(),'rush-visual-'));
+fs.mkdirSync(review,{recursive:true});const tag=process.argv[3]||'smoke';
+const browser=process.env.RUSH_CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe';const profile=fs.mkdtempSync(path.join(review,'chrome-'));
+const p=spawn(browser,['--headless=new','--disable-gpu','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{windowsHide:true,stdio:'ignore'});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));let ws;
+try{
+ let port;for(let i=0;i<100;i++){try{port=fs.readFileSync(path.join(profile,'DevToolsActivePort'),'utf8').split(/\r?\n/)[0];if(port)break}catch{}await sleep(100)}if(!port)throw Error('Chrome CDP did not start');
+ const targets=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();const t=targets.find(x=>x.type==='page');
+ ws=new WebSocket(t.webSocketDebuggerUrl);await once(ws,'open');let seq=0;const pending=new Map(),errors=[],external=[];
+ ws.addEventListener('message',ev=>{const m=JSON.parse(ev.data);if(m.id){const q=pending.get(m.id);if(q){pending.delete(m.id);m.error?q.reject(Error(JSON.stringify(m.error))):q.resolve(m.result)}}else if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text+': '+m.params.exceptionDetails.exception?.description);else if(m.method==='Network.requestWillBeSent'&&/^https?:/.test(m.params.request.url))external.push(m.params.request.url)});
+ const send=(method,params={})=>new Promise((resolve,reject)=>{const id=++seq;pending.set(id,{resolve,reject});ws.send(JSON.stringify({id,method,params}));});
+ const ev=async expression=>{const r=await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
+ const image=async name=>{const r=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});fs.writeFileSync(path.join(review,tag+'-'+name+'.png'),Buffer.from(r.data,'base64'));};
+ const center=id=>ev('(()=>{const r=document.getElementById('+JSON.stringify(id)+').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()');
+ const click=async id=>{const a=await center(id);await send('Input.dispatchMouseEvent',{type:'mousePressed',...a,button:'left',clickCount:1});await send('Input.dispatchMouseEvent',{type:'mouseReleased',...a,button:'left',clickCount:1});};
+ const touch=async (type,points)=>send('Input.dispatchTouchEvent',{type,touchPoints:points});
+ const tap=async id=>{const a=await center(id);await touch('touchStart',[a]);await touch('touchEnd',[]);};
+ const key=async (type,k,code)=>send('Input.dispatchKeyEvent',{type,key:k,code});
+ await send('Page.enable');await send('Runtime.enable');await send('Network.enable');
+ const load=async (w,h,mobile)=>{await send('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile,screenOrientation:{type:w>h?'landscapePrimary':'portraitPrimary',angle:w>h?90:0}});await send('Emulation.setTouchEmulationEnabled',{enabled:mobile,maxTouchPoints:mobile?5:1});await send('Page.navigate',{url:pathToFileURL(path.join(root,'index.html')).href});for(let i=0;i<80;i++){try{if(await ev('document.readyState==="complete" && typeof atlasReady!=="undefined" && atlasReady'))break}catch{}await sleep(100)}assert(await ev('atlasReady'));await ev('document.fonts.ready.then(()=>true)');await sleep(250);};
+ await load(1280,800,false);await image('desktop-title');
+ assert(await ev('document.getElementById("action").textContent==="あそぶ"'));
+ assert(await ev('document.fonts.check("20px RushDisplay") && document.fonts.check("20px RushText")'));
+ await click('debugToggle');assert(await ev('!document.getElementById("debugPanel").hidden'));await click('debugToggle');
+ await click('action');assert.equal(await ev('mode'),'playing');await sleep(450);const x0=await ev('player.x');
+ await key('keyDown','d','KeyD');await sleep(240);await key('keyUp','d','KeyD');assert(await ev('player.x>'+x0));
+ await key('keyDown',' ','Space');await sleep(100);assert(await ev('player.vy<0'));await key('keyUp',' ','Space');
+ await click('pause');assert.equal(await ev('mode'),'paused');await click('pause');assert.equal(await ev('mode'),'playing');
+ for(let stage=1;stage<=10;stage++){await ev('debugMode=true;debugStartStage('+stage+',true);mode="visual-snapshot";player.y=FLOOR_Y;player.onGround=true;player.x='+(stage===5?4620:stage===10?4500:stage===1?280:580)+'; cameraX=Math.min(WORLD_W-W,Math.max(0,player.x-W*.36));render();');assert.equal(await ev('stageIndex'),stage-1);await sleep(80);await image('stage-'+String(stage).padStart(2,'0'))}
+ await ev('setMode("clear")');assert(await ev('document.getElementById("heading").textContent.includes("コンプリート")'));await image('desktop-clear');
+ await ev('setMode("dead")');assert(await ev('!document.getElementById("overlay").hidden'));await image('desktop-dead');
+ await load(932,430,true);await image('mobile-title');assert(await ev('matchMedia("(pointer: coarse)").matches'));
+ await tap('debugToggle');assert(await ev('!document.getElementById("debugPanel").hidden'));assert(await ev('document.getElementById("debugPanel").getBoundingClientRect().bottom <= document.getElementById("screen").getBoundingClientRect().bottom'));await image('mobile-debug-panel');await tap('debugToggle');
+ await tap('action');assert.equal(await ev('mode'),'playing');await sleep(450);
+ const x1=await ev('player.x'),stick=await center('stick');await touch('touchStart',[stick]);await touch('touchMove',[{x:stick.x+42,y:stick.y}]);await sleep(230);await touch('touchEnd',[]);assert(await ev('player.x>'+x1));
+ const j=await center('jump');await touch('touchStart',[j]);await sleep(100);assert(await ev('player.vy<0'));await touch('touchEnd',[]);
+ await image('mobile-stage-01');assert(await ev('getComputedStyle(document.getElementById("mobile")).display!=="none"'));assert(await ev('document.getElementById("jump").getBoundingClientRect().right <= innerWidth+1'));
+ await ev('debugMode=true;debugStartStage(10,true);mode="visual-snapshot";player.x=4500;player.y=FLOOR_Y;player.onGround=true;cameraX=Math.min(WORLD_W-W,Math.max(0,player.x-W*.36));render()');assert.equal(await ev('stageIndex'),9);await image('mobile-stage-10');
+ await load(430,932,true);assert(await ev('getComputedStyle(document.getElementById("rotate")).display==="grid"'));await image('mobile-portrait');
+ assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
+ console.log('PASS Chrome: desktop real click/key movement/jump/pause; all 10 stages; clear/dead; mobile real touch movement/jump, debug panel bounds, boss, portrait orientation; fonts; 0 JS errors and 0 external requests');
+}finally{if(ws)ws.close();p.kill();}
