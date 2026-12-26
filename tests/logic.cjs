@@ -154,6 +154,47 @@ run('mode="playing";player.facing=1;voiceEnergy=VOICE_ENERGY_MAX;voiceAttacks=[]
 run('voiceAttacks=[];fireVoiceAttack("v");var longVoice=voiceAttacks[0]');assert.equal(run('longVoice.text'),'ヴリヴリブー');assert(run('Math.abs(longVoice.vx)<Math.abs(shortVoice.vx)'));assert.equal(run('longVoice.range'),run('W*.70'));
 run('mode="playing";koeItemState="collected";voiceEnergy=7;voiceAttacks=[];voiceFog=[];fireVoiceAttack("p")');assert.equal(run('voiceAttacks.length'),0);assert.equal(run('voiceFog.length'),4);assert.equal(run('voiceFog[0].color'),'#ffffff');assert.equal(el('voice').disabled,false);
 run('voiceAttacks=[];level.platforms=[{x:0,y:300,w:5200,h:85}];player.x=500;player.y=307;player.facing=1;voiceEnergy=VOICE_ENERGY_MAX;fireVoiceAttack("p");update(0)');assert.equal(run('voiceAttacks.length'),1);
+// Ground voice paths: rising and descending slopes, 90-degree walls,
+ // flat gap crossing, excessive downward slopes, obstruction, and airborne collision.
+const voicePathChecks=run(`(()=>{
+ const flat={x:0,y:455,w:1200,h:85},ramp={...flat,profile:[[0,455],[120,455],[320,415],[520,455],[1200,455]]};
+ const paths={ramp:buildVoicePath([ramp],80,455,1,700,ramp),rampLeft:buildVoicePath([ramp],650,455,-1,600,ramp)};
+ if(Object.values(paths).some(p=>p.blocked||!p.points.some(q=>q.y<390)))return "ramp";
+ const sample=paths.ramp.points.find(p=>p.x>=319&&p.x<=324);
+ if(!sample||Math.abs(sample.y-(surfaceY(ramp,sample.x)-VOICE_HEIGHT))>.01)return "surface mismatch";
+ const wall={x:300,y:370,w:180,h:22},right=buildVoicePath([flat,wall],100,455,1,700,flat),left=buildVoicePath([flat,wall],700,455,-1,600,flat);
+ for(const [p,dir,edge] of [[right,1,272],[left,-1,508]]){
+   if(p.blocked||!p.points.some((q,i)=>i&&Math.abs(q.x-edge)<.01&&Math.abs(p.points[i-1].x-q.x)<.01&&q.y<p.points[i-1].y))return "vertical climb";
+   if(!p.points.some(q=>q.y===wall.y-VOICE_HEIGHT&&q.x>wall.x&&q.x<wall.x+wall.w))return "wall top";
+   const vertical=p.points.find(q=>Math.abs(q.x-edge)<.01&&q.y<390&&q.y>350);
+   const glyph=voiceGlyphs({text:"プ",direction:dir,travel:vertical.d-26,path:p})[0];
+   if(!glyph||Math.abs(glyph.angle+dir*Math.PI/2)>.03)return "glyph angle";
+ }
+ const a={x:0,y:455,w:250,h:85},b={x:390,y:455,w:810,h:85},gap=buildVoicePath([a,b],150,455,1,550,a);
+ if(gap.blocked||gap.points.some(q=>Math.abs(q.y-413)>.001))return "gap";
+ const downhill=(angle)=>({...flat,profile:[[0,455],[100,455],[200,455+100*Math.tan(angle*Math.PI/180)],[500,455+100*Math.tan(angle*Math.PI/180)],[1200,455]]});
+ const down19=downhill(19),down21=downhill(21),p19=buildVoicePath([down19],80,455,1,330,down19),p21=buildVoicePath([down21],80,455,1,330,down21);
+ if(p19.blocked||!p19.points.some(q=>q.y>440)||p21.blocked||p21.points.some(q=>q.y>413.01))return "20 degree limit";
+ const ceiling={x:220,y:270,w:260,h:88},blocked=buildVoicePath([flat,wall,ceiling],100,455,1,700,flat);
+ if(!blocked.blocked||blocked.length>=700)return "blocked underside";
+ for(let stage=0;stage<10;stage++){
+   const l=buildLevel(stage);
+   for(const p of l.platforms.filter(p=>p.profile))for(const [x,y] of p.profile.filter(q=>q[1]!==FLOOR_Y))for(const dir of [-1,1]){
+     const path=buildVoicePath(l.platforms,x,y,dir,900,p);
+     if(path.points.some((q,i)=>!Number.isFinite(q.x)||!Number.isFinite(q.y)||!Number.isFinite(q.d)||i&&(q.d<=path.points[i-1].d||q.y-path.points[i-1].y>Math.abs(q.x-path.points[i-1].x)*VOICE_MAX_DOWN+.01)))return "bad path "+stage;
+   }
+ }
+ return "PASS";
+})()`);
+assert.equal(voicePathChecks,"PASS");
+run('stageIndex=0;resetLevel();mode="playing";enemies=[];level.platforms=[{x:0,y:455,w:1200,h:85},{x:400,y:330,w:120,h:120}];level.coins=[];level.hearts=[];player.x=200;player.y=400;player.onGround=false;player.inv=100000;player.facing=-1;koeItemState="collected";voiceEnergy=100;fireVoiceAttack("p");var airborneVoice=voiceAttacks[0],airY=airborneVoice.y;');
+assert.equal(run('airborneVoice.grounded'),false);
+run('for(let n=0;n<60&&airborneVoice.alive;n++)update(16.6667)');
+assert.equal(run('airborneVoice.y'),run('airY'));assert.equal(run('airborneVoice.alive'),false);
+run('resetLevel();mode="playing";level.platforms=[{x:0,y:455,w:1200,h:85}];player.x=200;player.y=455;player.onGround=true;player.facing=-1;koeItemState="collected";voiceEnergy=100;enemies=[makeEnemy({x:330,y:455,type:"walker"}),makeEnemy({x:380,y:455,type:"walker"})];fireVoiceAttack("v");var snake=voiceAttacks[0];');
+assert.equal(run('snake.grounded'),true);assert.equal(run('voiceGlyphs(snake).length'),6);assert.equal(run('voiceEnergy'),70);
+run('updateGroundVoice(snake,1);render()');assert.equal(run('snake.alive'),false);assert.equal(run('enemies.filter(e=>!e.alive).length'),1);
+console.log("PASS: ground voice ramp, both wall directions, individual glyph angle, gap, -20deg limit, obstructed climb, airborne collision, single hit");
 run('impactFx=[];fxImpact("landing",400,455,1.8);fxImpact("defeat",430,410,1);fxImpact("hurt",500,400,1.15);render()');
 assert(run('impactFx.some(f=>f.kind==="ground")&&impactFx.some(f=>f.kind==="dust")&&impactFx.some(f=>f.kind==="spark")&&impactFx.some(f=>f.kind==="pulse")'));
 assert.equal(run('impactFreeze'),42);assert.equal(run('damageVignette'),250);

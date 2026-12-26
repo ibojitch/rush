@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#17152e">
-<title>いぼ次元ラッシュ v0.71 · COLOR TRAIL</title>
+<title>いぼ次元ラッシュ v0.72 · COLOR TRAIL</title>
 <style>
   *{box-sizing:border-box} html,body{margin:0;background:#141225;color:#faf5ff;font-family:system-ui,"Yu Gothic",sans-serif;min-height:100%;overscroll-behavior:none}
   body{display:grid;place-items:center;min-height:100dvh;background:radial-gradient(ellipse at top,#35305c,#141225 70%)}
@@ -26,7 +26,7 @@
 </head>
 <body>
 <div id="wrap">
-  <header class="mast"><div class="brand">いぼ次元ラッシュ　v0.71<small>© BOJIGEN</small></div><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div></header>
+  <header class="mast"><div class="brand">いぼ次元ラッシュ　v0.72<small>© BOJIGEN</small></div><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div></header>
   <div id="screen">
     <canvas id="game" width="960" height="540" aria-label="いぼ次元ラッシュ ゲーム画面"></canvas>
     <div id="mobile"><div class="pad"><div id="stick" role="slider" aria-label="移動スティック" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div id="stickKnob"></div></div></div><div class="pad"><button id="voice" aria-label="声攻撃" hidden>声</button><button id="shot" aria-label="ミサイル" hidden>SHOT</button><button id="jump" aria-label="ジャンプ">↑</button></div></div>
@@ -89,7 +89,7 @@
         <button id="debugLaunch">ここから開始</button>
       </div></div></div>
   </div>
-  <div id="hud"><span class="help" id="controlsHelp"></span><span id="status">v0.71 · COLOR TRAIL</span></div>
+  <div id="hud"><span class="help" id="controlsHelp"></span><span id="status">v0.72 · COLOR TRAIL</span></div>
 </div><div id="rotate">↻<br>横向きにして遊んでね</div>
 
 <script src="audio.js?v=0.69.1"></script>
@@ -556,6 +556,97 @@ function syncControlsHelp(){
  controls.push("Esc 一時停止","R ステージ1へ","C コンティニュー（GAME OVER時）");
  document.getElementById("controlsHelp").textContent=controls.join("　");
 }
+// Ground calls follow a static, arc-length path. Their letters are sampled
+// independently, so the word bends around a slope or the side of a platform.
+// Keep a 16px clearance below the original 52px-high glyph on flat ground.
+const VOICE_SPACING=52,VOICE_HEIGHT=42,VOICE_HALF=26,VOICE_WALL_CLEAR=28,VOICE_STEP=4,VOICE_MAX_DOWN=Math.tan(20*Math.PI/180);
+function buildVoicePath(platforms,originX,footY,direction,required,support=null){
+  let x=originX,y=footY-VOICE_HEIGHT,distance=0,blocked=false;
+  const points=[{x,y,d:0}];
+  const collides=(nx,ny)=>platforms.some(p=>intersectsTerrain({x:nx-VOICE_HALF,y:ny-VOICE_HALF,w:VOICE_HALF*2,h:VOICE_HALF*2},p));
+  const add=(nx,ny)=>{
+    if(collides(nx,ny)){blocked=true;return false;}
+    const delta=Math.hypot(nx-x,ny-y);if(delta>1e-6){distance+=delta;x=nx;y=ny;points.push({x,y,d:distance});}
+    return true;
+  };
+  if(collides(x,y))return {points,length:0,blocked:true};
+  // Bound the number of iterations even for unusual or degenerate geometry.
+  for(let count=0;distance<required&&!blocked&&count<1200;count++){
+    const dx=Math.min(VOICE_STEP,required-distance),nx=x+direction*dx;
+    const wall=platforms.filter(p=>p!==support).map(p=>{
+      const edge=direction>0?p.x:p.x+p.w,at=edge-direction*VOICE_WALL_CLEAR,along=(at-x)*direction;
+      return {p,edge,at,along,top:surfaceY(p,edge)};
+    }).filter(w=>w.along>=-1e-6&&w.along<=dx+1e-6&&w.top<y+VOICE_HEIGHT&&y+VOICE_HALF>w.top&&y-VOICE_HALF<w.p.y+w.p.h)
+      .sort((a,b)=>a.along-b.along||a.top-b.top)[0];
+    if(wall){
+      if(!add(wall.at,y))break;
+      const target=wall.top-VOICE_HEIGHT;
+      while(y>target+1e-6&&!blocked){if(!add(x,Math.max(target,y-VOICE_STEP)))break;}
+      if(blocked)break;
+      support=wall.p;
+      continue;
+    }
+    // Across a gap or a sharp downward step, keep absolute height.
+    // Rejoin a surface only when it meets the current path, never jump downward.
+    if(support){
+      const inSupport=direction>0?nx>=support.x-VOICE_WALL_CLEAR-1e-6&&nx<=support.x+support.w:nx>=support.x&&nx<=support.x+support.w+VOICE_WALL_CLEAR+1e-6;
+      if(!inSupport)support=null;
+    }
+    if(!support){
+      support=platforms.filter(p=>nx>=p.x&&nx<=p.x+p.w&&Math.abs(surfaceY(p,nx)-(y+VOICE_HEIGHT))<=VOICE_MAX_DOWN*dx+1)
+        .sort((a,b)=>Math.abs(surfaceY(a,nx)-(y+VOICE_HEIGHT))-Math.abs(surfaceY(b,nx)-(y+VOICE_HEIGHT)))[0]||null;
+    }
+    let ny=y;
+    if(support){
+      const desired=surfaceY(support,nx)-VOICE_HEIGHT;
+      if(desired-y>VOICE_MAX_DOWN*dx+1e-6)support=null;
+      else ny=desired;
+    }
+    if(!add(nx,ny))break;
+  }
+  return {points,length:distance,blocked};
+}
+function sampleVoicePath(path,d){
+  const points=path.points;d=clamp(d,0,path.length);
+  if(points.length===1)return {...points[0]};
+  let lo=0,hi=points.length-1;
+  while(hi-lo>1){const mid=(lo+hi)>>1;if(points[mid].d<=d)lo=mid;else hi=mid;}
+  const a=points[lo],b=points[hi],t=(d-a.d)/(b.d-a.d);
+  return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,d};
+}
+function voiceGlyphs(voice){
+  const letters=Array.from(voice.text),result=[];
+  for(let i=0;i<letters.length;i++){
+    const j=voice.direction>0?i:letters.length-1-i,d=voice.travel+(j+.5)*VOICE_SPACING;
+    if(d>voice.path.length+1e-6)continue;
+    const point=sampleVoicePath(voice.path,d),a=sampleVoicePath(voice.path,d-9),b=sampleVoicePath(voice.path,d+9);
+    const angle=Math.atan2((b.y-a.y)*voice.direction,(b.x-a.x)*voice.direction);
+    result.push({...point,text:letters[i],angle:Number.isFinite(angle)?angle:0});
+  }
+  return result;
+}
+function voiceImpact(voice,x,y,hitEnemy=false){
+  voice.alive=false;spawnVoiceFog(x,y,voice.direction,true);if(hitEnemy)sfx.hit();
+  spawnBurst(x,y,"#d5ed84",16,1.2);spawnRing(x,y,"#d5ed84",22);
+}
+function updateGroundVoice(voice,f){
+  voice.travel=Math.min(voice.range,voice.travel+Math.abs(voice.vx)*f);
+  const anchor=sampleVoicePath(voice.path,voice.travel);
+  voice.x=anchor.x;voice.y=anchor.y+26;
+  if(voice.travel-(voice.fxTrail||0)>=38){voice.fxTrail=voice.travel;spawnVoiceFog(anchor.x,anchor.y,voice.direction,false,"#b9d94f",.35);}
+  const glyphs=voiceGlyphs(voice);
+  // Test the leading letters first. An attack still damages at most one enemy.
+  for(const glyph of glyphs.sort((a,b)=>b.d-a.d)){
+    const box={x:glyph.x-VOICE_HALF,y:glyph.y-VOICE_HALF,w:VOICE_HALF*2,h:VOICE_HALF*2};
+    const enemy=enemies.find(e=>e.alive&&intersect(box,standingRect(e)));
+    if(enemy){const point=overlapCenter(box,standingRect(enemy));damageEnemy(enemy);voiceImpact(voice,point.x,point.y,true);return;}
+  }
+  if(voice.path.blocked&&voice.travel+voice.w>=voice.path.length){
+    const end=sampleVoicePath(voice.path,voice.path.length);voiceImpact(voice,end.x,end.y);return;
+  }
+  if(voice.travel>=voice.range){voiceImpact(voice,anchor.x,anchor.y);return;}
+  const screenX=voice.x-cameraX;if(voice.direction<0?screenX<-20:screenX>W+20)voice.alive=false;
+}
 function fireVoiceAttack(key){
   if(mode!=="playing"||awakening||koeItemState!=="collected"||voiceAttacks.length)return;
   const voice=VOICE_WORDS[key]||VOICE_WORDS[["p","s","b","v"][Math.floor(Math.random()*4)]];
@@ -563,11 +654,19 @@ function fireVoiceAttack(key){
   const launchY=player.y-16;
   if(voiceEnergy<cost){spawnVoiceFog(player.x+direction*28,launchY-22,direction,false,"#ffffff",.14);sfx.voiceFail();return;}
   voiceEnergy-=cost;syncVoiceUI();
-  // Longer calls linger in the world; all travel straight behind the hero.
+  // Longer calls retain the existing speed, cost and range.
   const speed=7.4/(1+(letters-1)*.16);
   // Keep the voice hitbox clearly above the feet so it does not immediately hit the platform being stood on.
   // `x` is the rear edge next to the hero: right edge when flying left, left edge when flying right.
-  voiceAttacks.push({text:word,x:player.x+direction*38,y:launchY,vx:direction*speed,direction,w:letters*52,h:52,range:W*range,travel:0,alive:true});
+  const attack={text:word,x:player.x+direction*38,y:launchY,vx:direction*speed,direction,w:letters*VOICE_SPACING,h:52,range:W*range,travel:0,alive:true,grounded:!!player.onGround};
+  if(attack.grounded){
+    const support=level.platforms.find(p=>player.x+player.w/2>p.x&&player.x-player.w/2<p.x+p.w&&Math.abs(surfaceY(p,player.x)-player.y)<1)||null;
+    const originSupported=support&&attack.x>=support.x&&attack.x<=support.x+support.w;
+    const footY=originSupported?surfaceY(support,attack.x):player.y;
+    attack.path=buildVoicePath(level.platforms,attack.x,footY,direction,attack.range+attack.w+VOICE_SPACING,originSupported?support:null);
+    attack.y=footY-16;
+  }
+  voiceAttacks.push(attack);
   sfx.voiceAttack(key);
   spawnVoiceFog(player.x+direction*28,launchY-22,direction);
   spawnBurst(player.x+direction*30,launchY,"#cce880",8,.75);
@@ -1003,6 +1102,7 @@ function update(dt) {
   for(const voice of voiceAttacks){
     if(awakening)break;
     if(!voice.alive)continue;
+    if(voice.grounded&&voice.path){updateGroundVoice(voice,f);continue;}
     const stepX=voice.vx*f,remaining=voice.range-voice.travel,moveX=Math.sign(stepX)*Math.min(Math.abs(stepX),remaining);
     voice.x+=moveX;voice.travel+=Math.abs(moveX);
     if(voice.travel-(voice.fxTrail||0)>=38){voice.fxTrail=voice.travel;spawnVoiceFog(voice.x,voice.y-23,voice.direction,false,"#b9d94f",.35);}
@@ -1789,6 +1889,16 @@ function drawGasPuff(x,y,r,alpha,seed=0,neutral=false){
 }
 function drawVoiceAttacks(){
   for(const voice of voiceAttacks){
+    if(voice.grounded&&voice.path){
+      const glyphs=voiceGlyphs(voice),t=voice.travel/24;
+      for(let i=0;i<glyphs.length;i++){const g=glyphs[i];drawGasPuff(g.x-cameraX,g.y,34+4*Math.sin(t+i*2),.91,t+i);drawGasPuff(g.x-cameraX,g.y+10,23,.55,t+i*1.8);}
+      for(const g of glyphs){
+        if(g.x-cameraX<-60||g.x-cameraX>W+60)continue;
+        ctx.save();ctx.translate(g.x-cameraX,g.y);ctx.rotate(g.angle);ctx.font="48px RushDisplay, sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.lineJoin="round";ctx.lineWidth=7;ctx.strokeStyle="#3e5024";ctx.fillStyle="#eaff9b";ctx.shadowColor="#cce879";ctx.shadowBlur=9;
+        ctx.strokeText(g.text,0,0);ctx.fillText(g.text,0,0);ctx.restore();
+      }
+      continue;
+    }
     const x=voice.x-cameraX,t=voice.travel/24,dir=voice.direction,y=voice.y-26;
     const cells=Math.min(10,Math.max(2,Math.ceil(voice.w/34)));
     // Layered gas lobes move with the attack, without modifying the hit box.

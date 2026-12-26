@@ -76,6 +76,22 @@ try{
  await click('pause');assert.equal(await ev('mode'),'paused');await click('pause');assert.equal(await ev('mode'),'playing');
  for(let stage=1;stage<=10;stage++){await ev('debugMode=true;debugStartStage('+stage+',true);mode="visual-snapshot";player.y=FLOOR_Y;player.onGround=true;player.x='+(stage===5?4620:stage===10?4500:stage===1?280:580)+'; player.y=groundSurfaceAt(level.platforms,player.x);cameraX=Math.min(WORLD_W-W,Math.max(0,player.x-W*.36));render();');assert.equal(await ev('stageIndex'),stage-1);await sleep(80);await image('stage-'+String(stage).padStart(2,'0'))}
  await seeSlope('desktop',false);
+ // Use actual game entry and the voice launch method on a representative vertical ledge.
+ const seeSnake=async(prefix)=>{
+   await ev('debugMode=true;debugStartStage(1,true);level.platforms=[{x:0,y:455,w:5200,h:85},{x:600,y:375,w:260,h:22}];enemies=[];level.coins=[];level.hearts=[];player.x=325;player.y=455;player.onGround=true;player.facing=-1;cameraX=0;');
+   if(prefix==='mobile'){const a=await center('voice');await touch('touchStart',[a]);await sleep(620);await touch('touchEnd',[]);}
+   else{await key('keyDown','v','KeyV');await key('keyUp','v','KeyV');}
+   await sleep(40);
+   assert(await ev('voiceAttacks.length===1 && voiceAttacks[0].grounded && voiceAttacks[0].text==="ヴリヴリブー" && voiceGlyphs(voiceAttacks[0]).some(g=>Math.abs(g.angle)>1)'));
+   await image(prefix+'-snake-wall');
+   const before=await ev('voiceAttacks[0].travel');await sleep(250);
+   assert(await ev('voiceAttacks.length===1 && voiceAttacks[0].travel>'+before));
+   await image(prefix+'-snake-after-wall');
+   await ev('debugMode=true;debugStartStage(1,true);enemies=[];var sp=level.platforms.find(p=>p.profile);player.x=sp.profile[1][0]-25;player.y=surfaceY(sp,player.x);player.onGround=true;player.facing=-1;cameraX=0;fireVoiceAttack("v");mode="visual-snapshot";render();');
+   assert(await ev('voiceAttacks[0].grounded && voiceGlyphs(voiceAttacks[0]).some(g=>Math.abs(g.angle)>.12)'));
+   await image(prefix+'-snake-slope');
+ };
+ await seeSnake('desktop');
  await seeFX('desktop',false);
  await seeAwakening('desktop',false);
  for(let stage=1;stage<=10;stage++){await ev('debugMode=true;debugStartStage('+stage+',true);mode="visual-snapshot";var slopeP=level.platforms.find(p=>p.profile);player.x=slopeP.profile.reduce((a,b)=>Math.abs(b[1]-FLOOR_Y)>Math.abs(a[1]-FLOOR_Y)?b:a)[0];player.y=surfaceY(slopeP,player.x);player.onGround=true;cameraX=Math.max(0,Math.min(WORLD_W-W,player.x-W*.48));render()');assert(await ev('Math.abs(player.y-FLOOR_Y)>10'));await image('slope-stage-'+String(stage).padStart(2,'0'));}
@@ -89,9 +105,10 @@ try{
  await image('mobile-stage-01');assert(await ev('getComputedStyle(document.getElementById("mobile")).display!=="none"'));assert(await ev('document.getElementById("jump").getBoundingClientRect().right <= innerWidth+1'));
  await ev('debugMode=true;debugStartStage(10,true);mode="visual-snapshot";player.x=4500;player.y=FLOOR_Y;player.onGround=true;cameraX=Math.min(WORLD_W-W,Math.max(0,player.x-W*.36));render()');assert.equal(await ev('stageIndex'),9);await image('mobile-stage-10');
  await seeSlope('mobile',true);
+ await seeSnake('mobile');
  await seeFX('mobile',true);
  await seeAwakening('mobile',true);
  await load(430,932,true);assert(await ev('getComputedStyle(document.getElementById("rotate")).display==="grid"'));await image('mobile-portrait');
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
- console.log('PASS Chrome: desktop real click/key movement/jump/pause; all 10 stages; clear/dead; mobile real touch movement/jump, debug panel bounds, boss awakening (actual collision, freeze and phase II; legacy audio API on mobile), portrait orientation; gas/landing/defeat/hurt, RAF hit-stop recovery, desktop/mobile slope traversal, 10 slope snapshots; fonts; 0 JS errors and 0 external requests');
+ console.log('PASS Chrome: desktop real click/key movement/jump/pause; all 10 stages; clear/dead; mobile real touch movement/jump, debug panel bounds, boss awakening (actual collision, freeze and phase II; legacy audio API on mobile), portrait orientation; gas/landing/defeat/hurt, RAF hit-stop recovery, desktop/mobile slope traversal, 10 slope snapshots, terrain voice wall glyphs; fonts; 0 JS errors and 0 external requests');
 }finally{if(ws)ws.close();p.kill();}
