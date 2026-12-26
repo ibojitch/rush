@@ -60,6 +60,8 @@
     maxHp:()=>{[392,523.25,659.25,783.99].forEach((f,i)=>voice(f,f*1.015,.34,"triangle",.085,{delay:i*.075,attack:.025}));},
     star:()=>{[523.25,659.25,783.99,1046.5,1318.5].forEach((f,i)=>voice(f,f*1.02,.28,"square",.065,{delay:i*.055,cutoff:4800}));},
     enemyShot:()=>{voice(360,115,.16,"sawtooth",.055,{cutoff:1800,cutoffEnd:350});noise(.055,.025,{cutoff:2100});},
+    awakenStart:()=>{voice(115,42,.43,"sine",.12,{cutoff:700,cutoffEnd:260});noise(.32,.055,{filterType:"lowpass",cutoff:1300});},
+    awakenReveal:()=>{voice(450,1900,.38,"sine",.075,{attack:.025,cutoff:3400});voice(1730,2350,.28,"triangle",.045,{delay:.14,cutoff:5000});noise(.23,.035,{cutoff:5200});},
     clear:()=>{
       [523.25,659.25,783.99,1046.5].forEach((f,i)=>{voice(f,f,.28,"triangle",.10,{delay:i*.105,bus:sfxBus});voice(f/2,f/2,.34,"sine",.055,{delay:i*.105,bus:sfxBus});});
       [523.25,659.25,783.99].forEach(f=>voice(f,f,.75,"sine",.035,{delay:.48,bus:sfxBus}));

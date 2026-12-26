@@ -20,6 +20,21 @@ try{
  const key=async (type,k,code)=>send('Input.dispatchKeyEvent',{type,key:k,code});
  await send('Page.enable');await send('Runtime.enable');await send('Network.enable');
  const load=async (w,h,mobile)=>{await send('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile,screenOrientation:{type:w>h?'landscapePrimary':'portraitPrimary',angle:w>h?90:0}});await send('Emulation.setTouchEmulationEnabled',{enabled:mobile,maxTouchPoints:mobile?5:1});await send('Page.navigate',{url:pathToFileURL(path.join(root,'index.html')).href});for(let i=0;i<80;i++){try{if(await ev('document.readyState==="complete" && typeof atlasReady!=="undefined" && atlasReady'))break}catch{}await sleep(100)}assert(await ev('atlasReady'));await ev('document.fonts.ready.then(()=>true)');await sleep(250);};
+ const startAwakening=async()=>{
+   await ev('debugMode=true;debugStartStage(10,true);player.x=4460;player.y=FLOOR_Y;player.onGround=true;player.inv=100000;cameraX=Math.min(WORLD_W-W,Math.max(0,player.x-W*.36));const b=enemies.find(e=>e.dounkos);b.hp=4;b.onGround=true;b.hitCooldown=0;b.damageInv=0;shots=[{x:b.x,y:b.y-65,vx:0,vy:0,r:7,alive:true,travelX:0}];update(0);');
+   assert(await ev('awakeningAtlas.complete && awakeningAtlas.naturalWidth===1920 && awakening && awakening.boss.hp===3 && awakening.boss.awakened'));
+ };
+ const seeAwakening=async(prefix,mobile)=>{
+   await startAwakening();
+   const frozen=await ev('player.x');
+   await sleep(900);assert(await ev('awakening && awakening.revealed'));
+   if(mobile){const a=await center('stick');await touch('touchStart',[a]);await touch('touchMove',[{x:a.x+40,y:a.y}]);await sleep(100);await touch('touchEnd',[]);}
+   else{await key('keyDown','d','KeyD');await sleep(100);await key('keyUp','d','KeyD');}
+   assert.equal(await ev('player.x'),frozen);await image(prefix+'-awakening');
+   for(let i=0;i<60&&await ev('!!awakening');i++)await sleep(100);
+   assert(await ev('!awakening && enemies.find(e=>e.dounkos).awakened && enemies.find(e=>e.dounkos).hp===3'));
+   await image(prefix+'-phase2');
+ };
  await load(1280,800,false);await image('desktop-title');
  assert(await ev('document.getElementById("action").textContent==="あそぶ"'));
  assert(await ev('document.fonts.check("20px RushDisplay") && document.fonts.check("20px RushText")'));
@@ -29,6 +44,7 @@ try{
  await key('keyDown',' ','Space');await sleep(100);assert(await ev('player.vy<0'));await key('keyUp',' ','Space');
  await click('pause');assert.equal(await ev('mode'),'paused');await click('pause');assert.equal(await ev('mode'),'playing');
  for(let stage=1;stage<=10;stage++){await ev('debugMode=true;debugStartStage('+stage+',true);mode="visual-snapshot";player.y=FLOOR_Y;player.onGround=true;player.x='+(stage===5?4620:stage===10?4500:stage===1?280:580)+'; cameraX=Math.min(WORLD_W-W,Math.max(0,player.x-W*.36));render();');assert.equal(await ev('stageIndex'),stage-1);await sleep(80);await image('stage-'+String(stage).padStart(2,'0'))}
+ await seeAwakening('desktop',false);
  await ev('setMode("clear")');assert(await ev('document.getElementById("heading").textContent.includes("コンプリート")'));await image('desktop-clear');
  await ev('setMode("dead")');assert(await ev('!document.getElementById("overlay").hidden'));await image('desktop-dead');
  await load(932,430,true);await image('mobile-title');assert(await ev('matchMedia("(pointer: coarse)").matches'));
@@ -38,7 +54,8 @@ try{
  const j=await center('jump');await touch('touchStart',[j]);await sleep(100);assert(await ev('player.vy<0'));await touch('touchEnd',[]);
  await image('mobile-stage-01');assert(await ev('getComputedStyle(document.getElementById("mobile")).display!=="none"'));assert(await ev('document.getElementById("jump").getBoundingClientRect().right <= innerWidth+1'));
  await ev('debugMode=true;debugStartStage(10,true);mode="visual-snapshot";player.x=4500;player.y=FLOOR_Y;player.onGround=true;cameraX=Math.min(WORLD_W-W,Math.max(0,player.x-W*.36));render()');assert.equal(await ev('stageIndex'),9);await image('mobile-stage-10');
+ await seeAwakening('mobile',true);
  await load(430,932,true);assert(await ev('getComputedStyle(document.getElementById("rotate")).display==="grid"'));await image('mobile-portrait');
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
- console.log('PASS Chrome: desktop real click/key movement/jump/pause; all 10 stages; clear/dead; mobile real touch movement/jump, debug panel bounds, boss, portrait orientation; fonts; 0 JS errors and 0 external requests');
+ console.log('PASS Chrome: desktop real click/key movement/jump/pause; all 10 stages; clear/dead; mobile real touch movement/jump, debug panel bounds, boss awakening (actual collision, freeze and phase II), portrait orientation; fonts; 0 JS errors and 0 external requests');
 }finally{if(ws)ws.close();p.kill();}

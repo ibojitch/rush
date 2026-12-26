@@ -218,7 +218,14 @@ for(const [side,height,expected] of [[-1,455,1],[1,455,1],[-1,300,-1],[1,300,-1]
 }
 run('magicShots=[];dou.castTime=null');
 run('player.x=level.goalX+1;player.y=FLOOR_Y;update(16.6667)');assert.equal(run('mode'),'playing');
-run('magicShots.push({});for(let i=0;i<6;i++){dou.hitCooldown=0;dou.damageInv=0;damageEnemy(dou)}');
+run('magicShots.push({});for(let i=0;i<3;i++){dou.hitCooldown=0;dou.damageInv=0;damageEnemy(dou)}');
+assert.equal(run('dou.hp'),3);assert.equal(run('dou.awakened'),true);assert(run('awakening&&awakening.boss===dou'));assert.equal(run('magicShots.length'),0);
+run('var frozenX=player.x,frozenHp=player.hp,frozenStar=player.starTime,frozenEnergy=voiceEnergy;dou.hitCooldown=0;dou.damageInv=0;damageEnemy(dou);hurtPlayer(false);fireVoiceAttack("p");keys.arrowright=true;update(400);render()');
+assert.equal(run('dou.hp'),3);assert.equal(run('player.x'),run('frozenX'));assert.equal(run('player.hp'),run('frozenHp'));assert.equal(run('player.starTime'),run('frozenStar'));assert.equal(run('voiceEnergy'),run('frozenEnergy'));
+run('togglePause();update(800)');assert.equal(run('awakening.elapsed'),400);
+run('togglePause();update(100);render()');assert.equal(run('awakening.revealed'),true);
+run('update(AWAKE_MS-500);clearKeys();render()');assert.equal(run('awakening'),null);assert.equal(run('dou.castCd'),1050);assert(run('player.inv>=650'));
+run('for(let i=0;i<3;i++){dou.hitCooldown=0;dou.damageInv=0;damageEnemy(dou)}');assert.equal(run('awakening'),null);
 assert.equal(run('bossAlive()'),false);assert.equal(run('magicShots.length'),0);
 run('player.x=level.goalX+1;player.y=FLOOR_Y;update(16.6667)');assert.equal(run('mode'),'clear');assert.equal(el('heading').textContent,'冒険、コンプリート！');
 el('action').click();assert.equal(run('stageIndex'),0);assert.equal(run('debugRun'),false);

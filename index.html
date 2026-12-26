@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#17152e">
-<title>いぼ次元ラッシュ v0.68 · COLOR TRAIL</title>
+<title>いぼ次元ラッシュ v0.69 · COLOR TRAIL</title>
 <style>
   *{box-sizing:border-box} html,body{margin:0;background:#141225;color:#faf5ff;font-family:system-ui,"Yu Gothic",sans-serif;min-height:100%;overscroll-behavior:none}
   body{display:grid;place-items:center;min-height:100dvh;background:radial-gradient(ellipse at top,#35305c,#141225 70%)}
@@ -26,7 +26,7 @@
 </head>
 <body>
 <div id="wrap">
-  <header class="mast"><div class="brand">いぼ次元ラッシュ　v0.68<small>© BOJIGEN</small></div><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div></header>
+  <header class="mast"><div class="brand">いぼ次元ラッシュ　v0.69<small>© BOJIGEN</small></div><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div></header>
   <div id="screen">
     <canvas id="game" width="960" height="540" aria-label="いぼ次元ラッシュ ゲーム画面"></canvas>
     <div id="mobile"><div class="pad"><div id="stick" role="slider" aria-label="移動スティック" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div id="stickKnob"></div></div></div><div class="pad"><button id="voice" aria-label="声攻撃" hidden>声</button><button id="shot" aria-label="ミサイル" hidden>SHOT</button><button id="jump" aria-label="ジャンプ">↑</button></div></div>
@@ -89,7 +89,7 @@
         <button id="debugLaunch">ここから開始</button>
       </div></div></div>
   </div>
-  <div id="hud"><span class="help" id="controlsHelp"></span><span id="status">v0.68 · COLOR TRAIL</span></div>
+  <div id="hud"><span class="help" id="controlsHelp"></span><span id="status">v0.69 · COLOR TRAIL</span></div>
 </div><div id="rotate">↻<br>横向きにして遊んでね</div>
 
 <script src="audio.js"></script>
@@ -181,6 +181,9 @@ unpoAtlas.src="assets/unpo-crystal.png";
 const shieldAtlas=new Image();
 shieldAtlas.src="assets/shield-robot-sprites.png";
 const DOUNKOS_CAST_MS=1875,DOUNKOS_RELEASE_MS=875,DOUNKOS_AIM_LOCK_MS=625;
+const AWAKE_MS=2600;
+const awakeningAtlas=new Image();
+awakeningAtlas.src="assets/awakening-crystal.png";
 
 const keys = Object.create(null);
 addEventListener("keydown", e => {
@@ -435,6 +438,7 @@ const player = {
 };
 
 let enemies=[], shots=[], voiceAttacks=[], enemyShots=[], bossLasers=[], magicShots=[], powerups=[], particles=[], rings=[], voiceFog=[], cameraX=0, last=0, clearPlayed=false, screenShake=0, goalPulse=0;
+let awakening=null;
 // This state belongs to one run, not one stage: a continue must never remove an item already earned.
 let koeItemState="pending", koeDropPosition=null, koeDropStage=null, shotItemState="pending", shotDropPosition=null, shotDropStage=null;
 let shotRangeItemState="pending", shotRangeDropPosition=null, shotRangeDropStage=null, jumpUpItemState="pending", jumpUpDropPosition=null, jumpUpDropStage=null;
@@ -500,7 +504,7 @@ function syncControlsHelp(){
  document.getElementById("controlsHelp").textContent=controls.join("　");
 }
 function fireVoiceAttack(key){
-  if(mode!=="playing"||koeItemState!=="collected"||voiceAttacks.length)return;
+  if(mode!=="playing"||awakening||koeItemState!=="collected"||voiceAttacks.length)return;
   const voice=VOICE_WORDS[key]||VOICE_WORDS[["p","s","b","v"][Math.floor(Math.random()*4)]];
   const {text:word,cost,range}=voice,letters=Array.from(word).length,direction=-player.facing;
   const launchY=player.y-16;
@@ -543,7 +547,7 @@ function makeEnemy(s) {
   const shield=s.type==="shieldRobot",diver=s.type==="diver";
   const hp=dounkos?6:isBoss?3:shield?2:1;
   return {
-    type:dounkos?"boss":s.type||"walker",dounkos,castTime:null,castCd:1300,castFacing:-1,castFired:false,castTarget:null,walkTime:0, phase:s.x*.01, hopTimer:900+s.x%500,
+    type:dounkos?"boss":s.type||"walker",dounkos,awakened:false,awakeClock:0,castTime:null,castCd:1300,castFacing:-1,castFired:false,castTarget:null,walkTime:0, phase:s.x*.01, hopTimer:900+s.x%500,
     beamCd:Number.isFinite(beam.cooldown)?beam.cooldown*.75+s.x%beam.variance:Infinity,
     x:s.x,y:diver?FLOOR_Y-170:s.type==="flyer"?s.y-105:s.y,w:isBoss?78:shield?56:diver?48:42,h:isBoss?118:shield?83:diver?47:72,vx:isBoss?-.55:-1.0,vy:0,onGround:false,
     id:nextEnemyId++,facing:-1, alive:true,hp,maxHp:hp,hitCooldown:0,damageInv:0,laserCd:isBoss&&!dounkos?2500:Infinity,minX:s.x-(dounkos?100:isBoss?45:120),maxX:s.x+(dounkos?100:isBoss?45:120),
@@ -554,7 +558,7 @@ function resetLevel() {
   totalScore=stageStartScore;totalIbo=stageStartIbo;
   level=buildLevel(stageIndex);resetMusic();
   Object.assign(player,{x:120,y:380,vx:0,vy:0,jump:currentPlayerJump(),onGround:false,facing:1,hp:runMaxHp,maxHp:runMaxHp,inv:0,starTime:0,shotCd:0,dead:false,clear:false,_jumpLatch:false,_shotLatch:false,coyote:0,jumpBuffer:0,airPeakY:380,safeX:120,safeY:FLOOR_Y,recoil:0});
-  nextEnemyId=1;
+  nextEnemyId=1;awakening=null;
   enemies=level.enemySpawns.map(makeEnemy);
   shots=[];voiceAttacks=[];enemyShots=[];bossLasers=[];magicShots=[];powerups=[];particles=[];rings=[];voiceFog=[];cameraX=0;clearPlayed=false;screenShake=0;goalPulse=0;
   if(koeItemState==="dropped"&&koeDropStage===stageIndex&&koeDropPosition)powerups.push({type:"koe",x:koeDropPosition.x,y:koeDropPosition.y,alive:true});
@@ -650,11 +654,30 @@ function defeatEnemy(enemy,cause=""){
   if(koeItemState==="collected"){voiceEnergy=Math.min(VOICE_ENERGY_MAX,voiceEnergy+1);syncVoiceUI();}
 }
 function damageEnemy(enemy,cause=""){
-  if(!enemy.alive||enemy.hitCooldown>0||(enemy.type==="boss"&&enemy.damageInv>0))return false;
+  if(awakening||!enemy.alive||enemy.hitCooldown>0||(enemy.type==="boss"&&enemy.damageInv>0))return false;
   enemy.hp--;enemy.hitCooldown=150;if(enemy.type==="boss")enemy.damageInv=900;
   if(enemy.hp<=0){defeatEnemy(enemy,cause);return true;}
   spawnBurst(enemy.x,enemy.y-enemy.h*.58,"#70d8ff",12,1);spawnRing(enemy.x,enemy.y-enemy.h*.58,"#8ee8ff",24);screenShake=Math.max(screenShake,3);
+  if(enemy.dounkos&&!enemy.awakened&&enemy.hp<=enemy.maxHp/2)beginAwakening(enemy);
   return false;
+}
+function beginAwakening(boss){
+  boss.awakened=true;boss.awakeClock=0;
+  boss.castTime=null;boss.castTarget=null;boss.castFired=false;boss.walkTime=0;
+  magicShots=[];screenShake=0;
+  awakening={boss,elapsed:0,revealed:false};
+  sfx.awakenStart();
+}
+function updateAwakening(dt){
+  const scene=awakening;
+  scene.elapsed=Math.min(AWAKE_MS,scene.elapsed+dt);
+  scene.boss.awakeClock=scene.elapsed;
+  if(!scene.revealed&&scene.elapsed>=500){scene.revealed=true;sfx.awakenReveal();}
+  if(scene.elapsed>=AWAKE_MS){
+    scene.boss.castCd=1050;
+    player.inv=Math.max(player.inv,650);
+    awakening=null;
+  }
 }
 function blocksIboShot(enemy,shot){
   return enemy.type==="shieldRobot"&&Math.sign(shot.vx)===-enemy.facing;
@@ -689,6 +712,7 @@ function updateDiver(e,dt){
 }
 function bossAlive(){return enemies.some(e=>e.type==="boss"&&e.alive);}
 function knockBackFromBoss(enemy){
+  if(awakening)return;
   const direction=Math.sign(player.x-enemy.x)||-enemy.facing;
   hurtPlayer(false);player.x=clamp(player.x+direction*82,30,WORLD_W-30);player.vx=direction*9;player.vy=-8;player.onGround=false;
   spawnBurst(player.x-direction*18,player.y-38,"#ff8aa4",16,1.25);screenShake=Math.max(screenShake,8);
@@ -705,6 +729,7 @@ function update(dt) {
     return;
   }
 
+  if(awakening){updateAwakening(dt);return;}
   const hadStar=player.starTime>0;
   player.starTime=Math.max(0,player.starTime-dt);
   if(hadStar&&player.starTime===0)resetMusic();
@@ -804,6 +829,7 @@ function update(dt) {
     if(!e.alive) continue;
     e.hitCooldown=Math.max(0,e.hitCooldown-dt);e.blockFlash=Math.max(0,e.blockFlash-dt);
     e.damageInv=Math.max(0,e.damageInv-dt);
+    if(e.awakened)e.awakeClock+=dt;
     updateBossCast(e,dt);
     if(e.onGround){
       if(e.x<e.minX) e.vx=Math.abs(e.vx);
@@ -853,10 +879,12 @@ function update(dt) {
         } else hurtPlayer(false);
       }
     }
+    if(awakening)return;
   }
 
   // shots
   for(const s of shots){
+    if(awakening)break;
     if(!s.alive) continue;
     const previousY=s.y,moveX=s.vx*f;
     s.x+=moveX;s.travelX+=Math.abs(moveX);s.y+=s.vy*f;s.vy+=currentShotGravity()*f;
@@ -875,9 +903,11 @@ function update(dt) {
     }
   }
   shots=shots.filter(s=>s.alive);
+  if(awakening)return;
 
   // Voice attacks have no world-range cap. They clear only after leaving the camera view or on impact.
   for(const voice of voiceAttacks){
+    if(awakening)break;
     if(!voice.alive)continue;
     const stepX=voice.vx*f,remaining=voice.range-voice.travel,moveX=Math.sign(stepX)*Math.min(Math.abs(stepX),remaining);
     voice.x+=moveX;voice.travel+=Math.abs(moveX);
@@ -894,6 +924,7 @@ function update(dt) {
     if(voice.direction<0?screenX<-20:screenX>W+20)voice.alive=false;
   }
   voiceAttacks=voiceAttacks.filter(voice=>voice.alive);
+  if(awakening)return;
 
   // Enemy head beams start in stage 3 and become faster/more frequent later.
   for(const beam of enemyShots){
@@ -934,7 +965,7 @@ function update(dt) {
 }
 
 function hurtPlayer(fall){
-  if(player.dead)return;
+  if(awakening||player.dead)return;
   if(player.starTime>0){if(fall){player.x=player.safeX;player.y=player.safeY;player.vx=0;player.vy=0;}return;}
   if(!fall&&player.inv>0)return;
   player.hp--;sfx.hit();spawnBurst(player.x,player.y-40,"#ff89a4",20,1.3);spawnRing(player.x,player.y-40,"#ffb0bf",26);screenShake=Math.max(screenShake,7);
@@ -1077,8 +1108,8 @@ function drawDiver(e){
   ctx.fillStyle=e.diveState==="warn"?"#fff1b8":"#ffc284";ctx.fillRect(3,-8,11,6);
   ctx.fillStyle="#b796d4";ctx.fillRect(-8,7,8,5);ctx.restore();
 }
-function drawDounkos(e){
-  const scale=1.46,blink=e.damageInv>0&&Math.floor(performance.now()/70)%2===0;
+function drawDounkos(e,cinematic=false){
+  const scale=1.46,blink=!cinematic&&e.damageInv>0&&Math.floor(performance.now()/70)%2===0;
   ctx.save();ctx.translate(e.x-cameraX,e.y);
   ctx.fillStyle="#21112977";ctx.beginPath();ctx.ellipse(0,0,37,7,0,0,Math.PI*2);ctx.fill();
   if(!blink){
@@ -1104,9 +1135,57 @@ function drawDounkos(e){
     }
     ctx.globalAlpha=1;
   }
+  if(e.awakened&&!cinematic&&!awakening)drawAwakeningCrystal(0,-238,e.awakeClock,110,1);
+  if(!cinematic){
   ctx.fillStyle="#261630";ctx.fillRect(-50,-172,100,8);ctx.fillStyle="#ffcc73";ctx.fillRect(-49,-171,98*e.hp/e.maxHp,6);
   ctx.strokeStyle="#ffedba";ctx.strokeRect(-50,-172,100,8);
-  ctx.font="bold 15px system-ui";ctx.textAlign="center";ctx.fillStyle="#fff3ce";ctx.fillText("ドウンコス",0,-179);
+  ctx.font="bold 15px system-ui";ctx.textAlign="center";ctx.fillStyle="#fff3ce";ctx.fillText(e.awakened?"ドウンコス・覚醒":"ドウンコス",0,-179);
+  }
+  ctx.restore();
+}
+function drawAwakeningCrystal(x,y,time,size,opacity){
+  if(opacity<=0)return;
+  ctx.save();ctx.translate(x,y+Math.sin(time/530)*4);
+  ctx.globalAlpha=opacity;
+  const halo=ctx.createRadialGradient(0,0,1,0,0,size*.71);
+  halo.addColorStop(0,"#fff0a554");halo.addColorStop(.48,"#ffd35125");halo.addColorStop(1,"#ffd35100");
+  ctx.fillStyle=halo;ctx.fillRect(-size,-size,2*size,2*size);
+  ctx.strokeStyle="#ffdb72a0";ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(0,size*.35,size*.35,size*.068,0,0,Math.PI*2);ctx.stroke();
+  if(awakeningAtlas.complete&&awakeningAtlas.naturalWidth===1920){
+    const frame=Math.floor(time/100)%12;
+    ctx.drawImage(awakeningAtlas,frame*160,0,160,160,-size/2,-size/2,size,size);
+  }else{
+    // Asset load fallback: a three-tier golden spiral silhouette.
+    ctx.fillStyle="#eeb64f";for(let i=0;i<3;i++){ctx.beginPath();ctx.ellipse(0,size*(.23-i*.16),size*(.30-i*.08),size*.10,0,0,Math.PI*2);ctx.fill();}
+  }
+  for(let i=0;i<7;i++){
+    const t=time/650+i*2.399,rad=size*(.31+.13*Math.sin(i*3.1));
+    const sx=Math.cos(t)*rad,sy=Math.sin(t)*rad*.85;
+    const a=.20+.80*Math.pow(.5+.5*Math.sin(time/180+i*1.8),3);
+    const r=2+5*a;
+    ctx.globalAlpha=opacity*a;ctx.fillStyle="#fffce4";ctx.beginPath();
+    ctx.moveTo(sx,sy-r*1.7);ctx.lineTo(sx+r*.24,sy-r*.24);ctx.lineTo(sx+r,sy);ctx.lineTo(sx+r*.24,sy+r*.24);ctx.lineTo(sx,sy+r*1.7);ctx.lineTo(sx-r*.24,sy+r*.24);ctx.lineTo(sx-r,sy);ctx.lineTo(sx-r*.24,sy-r*.24);ctx.closePath();ctx.fill();
+  }
+  ctx.restore();
+}
+function drawAwakeningScene(){
+  if(!awakening)return;
+  const {boss,elapsed:t}=awakening;
+  const fade=Math.min(clamp(t/280,0,1),clamp((AWAKE_MS-t)/350,0,1));
+  const reveal=clamp((t-320)/450,0,1);
+  ctx.save();ctx.fillStyle="rgba(12,8,25,"+(fade*.92)+")";ctx.fillRect(0,0,W,H);
+  ctx.globalAlpha=fade;
+  const cx=clamp(boss.x-cameraX,200,W-200),cy=boss.y;
+  const spot=ctx.createRadialGradient(cx,cy-130,10,cx,cy-130,240);
+  spot.addColorStop(0,"#a06a3255");spot.addColorStop(1,"#a06a3200");ctx.fillStyle=spot;ctx.fillRect(0,0,W,H);
+  ctx.save();ctx.translate(cx-(boss.x-cameraX),0);drawDounkos(boss,true);ctx.restore();
+  drawAwakeningCrystal(cx,cy-232,t,156*(.55+.45*reveal),fade*reveal);
+  if(t>=500){
+    ctx.globalAlpha=fade*clamp((t-500)/260,0,1);
+    ctx.textAlign="center";ctx.font="bold 17px RushText, sans-serif";ctx.fillStyle="#ffe5a0";ctx.fillText("PHASE II  /  DOUNKOS",W/2,70);
+    ctx.font="42px RushDisplay, sans-serif";ctx.lineWidth=7;ctx.strokeStyle="#24162c";ctx.strokeText("ウンコ覚醒",W/2,122);ctx.fillStyle="#fff1b0";ctx.fillText("ウンコ覚醒",W/2,122);
+    ctx.font="21px RushText, sans-serif";ctx.fillText("TYPE：うんこ",W/2,154);
+  }
   ctx.restore();
 }
 function drawMagicShots(){
@@ -1636,7 +1715,7 @@ function drawUI(){
  if(player.starTime>0){ctx.textAlign="right";ctx.font="16px RushDisplay, sans-serif";ctx.fillStyle="#ffec8c";ctx.strokeStyle="#292039";ctx.lineWidth=3;ctx.strokeText("★ "+Math.ceil(player.starTime/1000)+"s",W-20,92);ctx.fillText("★ "+Math.ceil(player.starTime/1000)+"s",W-20,92);ctx.textAlign="left";}
  if(debugMode||debugRun){ctx.textAlign="right";ctx.fillStyle="#fff2a5";ctx.font="12px RushText, sans-serif";ctx.strokeStyle="#251839";ctx.lineWidth=3;ctx.strokeText("[DEBUG]",W-20,player.starTime>0?112:89);ctx.fillText("[DEBUG]",W-20,player.starTime>0?112:89);ctx.textAlign="left";}
  const boss=enemies.find(e=>e.alive&&(e.type==="boss"||e.dounkos||e.type==="dounkos")&&e.x>cameraX-70&&e.x<cameraX+W+70);
- if(boss){hudPanel(330,78,298,43,"#ff909e");ctx.font="12px RushDisplay, sans-serif";ctx.fillStyle="#ffdbe3";ctx.fillText(boss.dounkos?"ドウンコス":"BOSS",344,99);ctx.fillStyle="#43273c";ctx.fillRect(344,105,270,7);ctx.fillStyle="#ff7d9d";ctx.fillRect(344,105,270*clamp(boss.hp/boss.maxHp,0,1),7);}
+ if(boss){hudPanel(330,78,298,43,"#ff909e");ctx.font="12px RushDisplay, sans-serif";ctx.fillStyle="#ffdbe3";ctx.fillText(boss.dounkos?(boss.awakened?"ドウンコス / PHASE II":"ドウンコス"):"BOSS",344,99);ctx.fillStyle="#43273c";ctx.fillRect(344,105,270,7);ctx.fillStyle="#ff7d9d";ctx.fillRect(344,105,270*clamp(boss.hp/boss.maxHp,0,1),7);}
  ctx.restore();
 }
 function render(){
@@ -1659,6 +1738,7 @@ function render(){
   drawParticles();
   ctx.restore();
   drawUI();
+  drawAwakeningScene();
 }
 
 let accumulator=0;

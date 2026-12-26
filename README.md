@@ -1,4 +1,4 @@
-# いぼ次元ラッシュ — v0.68
+# いぼ次元ラッシュ — v0.69
 
 スマートフォン横持ちとPC向けの、ブラウザ2Dアクションゲームです。
 `index.html` と `ibojigen_sprite_atlas.png` を同じフォルダに置いて開きます。外部ライブラリは不要で、GitHub Pagesでも動作します。
@@ -134,3 +134,11 @@ node tests/logic.cjs
 - 両ゲームキャラクターの実行時スプライト、操作体系、当たり判定、物理、ステージ配置、ゲームバランス、音源はv0.67から維持。
 - タイトル／見出しには [Dela Gothic One](https://github.com/syakuzen/DelaGothic)（SIL OFL）、操作・説明には [ラノベPOP](https://www.fontna.com/blog/1706.html)（M+ FONTSライセンス準拠）。同一作者の \`rush-quarter-play\` に収録済みのWOFF2と許諾文を同梱。ゲーム実行時に外部CDNへ接続しない。
 - 回帰テスト：\`node tests/logic.cjs\`。ブラウザテスト：Node.js 22以降、Chromeを利用し \`node tests/visual-smoke.mjs <出力フォルダ>\`（必要に応じて環境変数 \`RUSH_CHROME\` でChrome実行ファイルを指定）。テストはPC入力、スマホ相当タッチ、デバッグ画面、10面描画、クリア・ゲームオーバー、縦持ち案内、フォント、外部通信・JSエラーを検査する。
+
+
+## v0.69 — ドウンコス覚醒
+
+- 10面ドウンコスのHPが6のうち3に達すると一度だけ「ウンコ覚醒」。2.6秒間、戦闘時間・操作・ダメージを停止。既存の第2段階の詠唱間隔への切替を維持する。
+- 頭上オブジェはSHOOTの既存 `crystal_unpo_projectile.glb` の形状を正立させ、金色の多面体として12方向（160px）に再レンダリング。元のGLBと従来の攻撃用スプライトは変更しない。接続部品は追加せず、浮遊リングと星形のきらめきを描画。
+- 再生成: `python tools/render-awakening-crystal.py <SHOOTのGLB> assets/awakening-crystal.png`（Python標準ライブラリのみ）。
+- 覚醒専用SEあり。BGMは既存のまま。
