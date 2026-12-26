@@ -253,7 +253,7 @@ for(let stage=1;stage<10;stage++){
   run(`keys[' ']=${jump};update(16.6667)`);
   if(run('player.clear')){reached=true;break;}if(run('player.dead'))break;
  }
- assert(reached,`stage ${stage+1} ground route is not reachable`);run('clearKeys()');
+ assert.equal(run('currentSpell'),null,'primary route unexpectedly picked up a spell');assert(reached,`stage ${stage+1} ground route is not reachable`);run('clearKeys()');
 }
 // The extended campaign keeps its original boss, adds one final boss and no mid-bosses.
 for(let i=0;i<10;i++){
@@ -342,3 +342,54 @@ console.log('PASS: syntax, controls, stage-1 retry, C/button continue, 10 distin
 
 
 
+
+// Optional spell pickups, persistence, exclusive swapping, no ground requirement.
+for(let stage=0;stage<10;stage++){
+ const expected=[2,5,8].includes(stage)?3:0;
+ assert.equal(run('stageSpellItems('+stage+',buildLevel('+stage+').platforms).length'),expected);
+ assert(run('(()=>{const l=buildLevel('+stage+');return stageSpellItems('+stage+',l.platforms).every(i=>l.platforms.some(p=>p.y===FLOOR_Y&&i.x>p.x+40&&i.x<p.x+p.w-40&&Math.abs(surfaceY(p,i.x)-i.y-110)<.001)&&!l.platforms.some(p=>intersectsTerrain({x:i.x-25,y:i.y-25,w:50,h:50},p)))})()'));
+}
+run('debugMode=true;debugStartStage(3,false);player.x=spellItems[0].x;player.y=spellItems[0].y+player.h/2;updateSpellItems()');
+assert.equal(run('currentSpell'),'barrier');assert.equal(run('spellNotice'),1500);assert.equal(run('mode'),'playing');assert.equal(run('spellItems.length'),2);assert.equal(el('voice').hidden,false);
+run('player.x=spellItems[0].x;player.y=spellItems[0].y+player.h/2;updateSpellItems()');
+assert.equal(run('currentSpell'),'unko');assert.equal(el('voice').textContent,'うん◯');assert(run('spellItems.some(i=>i.type==="barrier"&&i.locked)'));
+run('updateSpellItems()');assert.equal(run('currentSpell'),'unko');
+run('player.x=125;updateSpellItems();player.x=spellItems[0].x;player.y=spellItems[0].y+player.h/2;updateSpellItems()');assert.equal(run('currentSpell'),'barrier');
+run('stageIndex=3;resetLevel()');assert.equal(run('currentSpell'),'barrier');
+run('restartCurrentStage()');assert.equal(run('currentSpell'),'barrier');
+run('startFromStageOne()');assert.equal(run('currentSpell'),null);
+assert(run('gameOverHintCandidates().filter(h=>h.includes("くそまほう")).length===4'));
+// Barrier: all damage sources use hurtPlayer; sustained hold drains, locks input, releases.
+run('debugMode=true;debugStartStage(1,false);equipSpell("barrier");enemies=[];level.platforms=[{x:0,y:455,w:5200,h:85}];player.x=300;player.y=455;player.onGround=true;voiceEnergy=100;beginSpellVoice();hurtPlayer(false)');
+assert.equal(run('player.hp'),3);assert(run('barrierActive&&!barrierLocked'));
+run('tickSpellVoice(550)');assert(run('barrierLocked&&voiceEnergy<100'));
+run('shotItemState="collected";keys.d=true;keys.i=true;keys[" "]=true;update(16.6667)');assert.equal(run('player.x'),300);assert.equal(run('player.vy'),0);assert.equal(run('shots.length'),0);
+run('endSpellVoice(true);keys[" "]=false;update(16.6667)');assert(run('!barrierActive&&!barrierLocked&&player.x>300&&shots.length===1'));
+run('clearKeys();voiceEnergy=7;beginSpellVoice();endSpellVoice(true)');assert.equal(run('voiceEnergy'),0);
+run('beginSpellVoice()');assert(!run('barrierActive'));
+run('voiceEnergy=1;beginSpellVoice();tickSpellVoice(100)');assert(run('!barrierActive&&voiceEnergy===0'));
+run('voiceEnergy=100;beginSpellVoice();setMode("paused")');assert(!run('barrierActive||spellHold'));
+run('setMode("playing");voiceEnergy=100;beginSpellVoice();player.safeX=300;player.safeY=455;player.x=800;player.y=660;hurtPlayer(true)');assert.equal(run('player.x'),300);assert.equal(run('player.hp'),3);run('endSpellVoice(false)');
+// Dash: no shot unlock required to perform it; cap speed/jump, release is normal.
+run('debugMode=true;debugStartStage(1,false);equipSpell("dash");enemies=[];level.platforms=[{x:0,y:455,w:5200,h:85}];player.x=300;player.y=455;player.onGround=true;keys.d=true;keys.i=true;for(let i=0;i<40;i++)update(16.6667)');
+assert.equal(el('shot').hidden,false);assert(Math.abs(run('player.vx')-9.6)<.001);assert.equal(run('shots.length'),0);
+run('keys[" "]=true;update(16.6667)');assert(run('player.vy<BASE_PLAYER_JUMP'));run('keys.i=false;keys[" "]=false;update(16.6667)');assert.equal(run('player.vx'),4.8);run('clearKeys()');
+// Homing spell selects the nearest living enemy, detours around the actual ledge,
+// spends distance on the detour and never passes through a platform.
+run('debugMode=true;debugStartStage(1,false);equipSpell("unko");level.platforms=[{x:0,y:455,w:5200,h:85},{x:400,y:370,w:160,h:22}];player.x=320;player.y=430;player.onGround=false;voiceEnergy=100;enemies=[makeEnemy({x:680,y:430,type:"walker"}),makeEnemy({x:1100,y:455,type:"walker"})];beginSpellVoice();tickSpellVoice(550);endSpellVoice(true)');
+assert.equal(run('voiceEnergy'),70);assert.equal(run('spellShots.length'),1);assert(run('spellShots[0].target===enemies[0]'));
+run('var ss=spellShots[0];var route=planSpellRoute(ss,{x:ss.target.x,y:ss.target.y-ss.target.h/2},level.platforms,ss.range);');
+assert(run('route.length>1'));assert(run('!spellLineClear(ss,{x:ss.target.x,y:ss.target.y-ss.target.h/2},level.platforms)'));
+assert(run('route.every((p,i)=>spellLineClear(i?route[i-1]:ss,p,level.platforms))'));
+assert(run('(()=>{for(let i=0;i<150&&ss.alive;i++){updateSpellShots(16.6667,1);if(!spellPointClear(ss.x,ss.y,level.platforms))return false;}return !ss.alive&&ss.travel<=ss.range&&ss.travel>330&&!enemies[0].alive})()'));
+run('debugMode=true;debugStartStage(1,false);equipSpell("unko");enemies=[];level.platforms=[{x:0,y:455,w:5200,h:85}];player.x=320;player.y=455;player.facing=1;voiceEnergy=100;fireSpellUnko("p");var rangeShot=spellShots[0];for(let i=0;i<100&&rangeShot.alive;i++)updateSpellShots(16.6667,1)');
+assert.equal(run('rangeShot.range'),288);assert(Math.abs(run('rangeShot.travel')-288)<.001);assert.equal(run('spellShots.length'),0);
+console.log("PASS: three optional spell pickups; swap, stage/continue/reset, hints; barrier energy/damage/lock/release; dash speed and jump; homing detour, target, collision and range");
+
+// Each optional item can actually be collected with the base jump, no permanent upgrade.
+for(const stage of [3,6,9])for(const name of ["barrier","unko","dash"]){
+ run('debugMode=true;debugStartStage('+stage+',false);enemies=[];var pickup=spellItems.find(i=>i.type==="'+name+'");player.x=pickup.x;player.y=groundSurfaceAt(level.platforms,player.x);player.onGround=true;player.vy=0;keys[" "]=true;for(let i=0;i<22&&!currentSpell;i++)update(16.6667);clearKeys()');
+ assert.equal(run('currentSpell'),name,'pickup must be reachable with base jump stage '+stage);
+}
+run('equipSpell("barrier");voiceEnergy=90;beginSpellVoice();startFromStageOne()');assert.equal(run('voiceEnergy'),100);assert.equal(run('currentSpell'),null);
+console.log("PASS: normal route without equipment, all nine optional pickups via actual jump, held barrier reset");

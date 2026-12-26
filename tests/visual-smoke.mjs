@@ -91,7 +91,34 @@ try{
    assert(await ev('voiceAttacks[0].grounded && voiceGlyphs(voiceAttacks[0]).some(g=>Math.abs(g.angle)>.12)'));
    await image(prefix+'-snake-slope');
  };
+ const seeSpells=async(prefix,mobile)=>{
+   await ev('debugMode=true;debugStartStage(3,false);enemies=[];mode="visual-snapshot";player.x=120;player.y=455;player.onGround=true;cameraX=0;render()');
+   assert(await ev('Object.values(spellImages).every(i=>i.complete&&i.naturalWidth>0)&&spellItems.length===3'));await image(prefix+'-spell-pickups');
+   await ev('mode="playing";player.x=spellItems[0].x;player.y=spellItems[0].y+player.h/2;updateSpellItems();render()');
+   assert(await ev('currentSpell==="barrier"&&spellNotice>0&&mode==="playing"'));await image(prefix+'-spell-cutin');
+   await ev('level.platforms=[{x:0,y:455,w:WORLD_W,h:85}];player.x=320;player.y=455;player.onGround=true;player.vy=0;voiceEnergy=100;');
+   const hp=await ev('player.hp');
+   if(mobile){const a=await center('voice');await touch('touchStart',[{...a,id:1}]);await sleep(720);
+     assert(await ev('barrierLocked&&barrierActive&&voiceEnergy<100'));const x=await ev('player.x'),b=await center('stick');
+     await touch('touchStart',[{...a,id:1},{x:b.x+40,y:b.y,id:2}]);await sleep(160);assert.equal(await ev('player.x'),x);
+     await ev('hurtPlayer(false)');assert.equal(await ev('player.hp'),hp);await image(prefix+'-spell-barrier');await touch('touchEnd',[]);
+   }else{await key('keyDown','v','KeyV');await sleep(720);assert(await ev('barrierLocked&&barrierActive&&voiceEnergy<100'));const x=await ev('player.x');
+     await key('keyDown','d','KeyD');await sleep(160);assert.equal(await ev('player.x'),x);await ev('hurtPlayer(false)');assert.equal(await ev('player.hp'),hp);await image(prefix+'-spell-barrier');
+     await key('keyUp','v','KeyV');await sleep(140);assert(await ev('player.x>'+x));await key('keyUp','d','KeyD');
+   }
+   assert(await ev('!barrierActive&&!barrierLocked'));
+   await ev('equipSpell("unko");player.x=320;player.y=455;player.onGround=true;player.vy=0;voiceEnergy=100;spellItems=[];enemies=[makeEnemy({x:700,y:455,type:"walker"})];');
+   assert.equal(await ev('document.getElementById("voice").textContent'),'うん◯');
+   if(mobile){const a=await center('voice');await touch('touchStart',[a]);await sleep(680);await image(prefix+'-spell-charge');await touch('touchEnd',[]);}
+   else{await key('keyDown','v','KeyV');await sleep(680);await image(prefix+'-spell-charge');await key('keyUp','v','KeyV');}
+   await sleep(80);assert(await ev('spellShots.length===1&&voiceEnergy===70'));await image(prefix+'-spell-shot');
+   await ev('equipSpell("dash");player.x=320;player.y=455;player.onGround=true;player.vy=0;enemies=[];spellShots=[];');
+   if(mobile){const a=await center('shot'),b=await center('stick');await touch('touchStart',[{...a,id:1},{x:b.x+40,y:b.y,id:2}]);await sleep(700);assert(await ev('Math.abs(player.vx)>9.4'));await image(prefix+'-spell-dash');await touch('touchEnd',[]);}
+   else{await key('keyDown','i','KeyI');await key('keyDown','d','KeyD');await sleep(700);assert(await ev('Math.abs(player.vx)>9.4'));await image(prefix+'-spell-dash');await key('keyUp','i','KeyI');await key('keyUp','d','KeyD');}
+   await sleep(100);assert(await ev('Math.abs(player.vx)<=player.speed'));
+ };
  await seeSnake('desktop');
+ await seeSpells('desktop',false);
  await seeFX('desktop',false);
  await seeAwakening('desktop',false);
  for(let stage=1;stage<=10;stage++){await ev('debugMode=true;debugStartStage('+stage+',true);mode="visual-snapshot";var slopeP=level.platforms.find(p=>p.profile);player.x=slopeP.profile.reduce((a,b)=>Math.abs(b[1]-FLOOR_Y)>Math.abs(a[1]-FLOOR_Y)?b:a)[0];player.y=surfaceY(slopeP,player.x);player.onGround=true;cameraX=Math.max(0,Math.min(WORLD_W-W,player.x-W*.48));render()');assert(await ev('Math.abs(player.y-FLOOR_Y)>10'));await image('slope-stage-'+String(stage).padStart(2,'0'));}
@@ -106,9 +133,10 @@ try{
  await ev('debugMode=true;debugStartStage(10,true);mode="visual-snapshot";player.x=4500;player.y=FLOOR_Y;player.onGround=true;cameraX=Math.min(WORLD_W-W,Math.max(0,player.x-W*.36));render()');assert.equal(await ev('stageIndex'),9);await image('mobile-stage-10');
  await seeSlope('mobile',true);
  await seeSnake('mobile');
+ await seeSpells('mobile',true);
  await seeFX('mobile',true);
  await seeAwakening('mobile',true);
  await load(430,932,true);assert(await ev('getComputedStyle(document.getElementById("rotate")).display==="grid"'));await image('mobile-portrait');
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
- console.log('PASS Chrome: desktop real click/key movement/jump/pause; all 10 stages; clear/dead; mobile real touch movement/jump, debug panel bounds, boss awakening (actual collision, freeze and phase II; legacy audio API on mobile), portrait orientation; gas/landing/defeat/hurt, RAF hit-stop recovery, desktop/mobile slope traversal, 10 slope snapshots, terrain voice wall glyphs; fonts; 0 JS errors and 0 external requests');
+ console.log('PASS Chrome: desktop real click/key movement/jump/pause; all 10 stages; clear/dead; mobile real touch movement/jump, debug panel bounds, boss awakening (actual collision, freeze and phase II; legacy audio API on mobile), portrait orientation; gas/landing/defeat/hurt, RAF hit-stop recovery, desktop/mobile slope traversal, 10 slope snapshots, terrain voice wall glyphs; three spell pickups, cut-in, keyboard/touch barrier/charge/dash; fonts; 0 JS errors and 0 external requests');
 }finally{if(ws)ws.close();p.kill();}
