@@ -25,6 +25,8 @@ try{
    assert(await ev('awakeningAtlas.complete && awakeningAtlas.naturalWidth===1920 && awakening && awakening.boss.hp===3 && awakening.boss.awakened'));
  };
  const seeAwakening=async(prefix,mobile)=>{
+   // Mobile case intentionally mimics a stale cached audio.js exposing the old API.
+   if(mobile)await ev('delete RushSound.sfx.awakenStart;delete RushSound.sfx.awakenReveal');
    await startAwakening();
    const frozen=await ev('player.x');
    await sleep(900);assert(await ev('awakening && awakening.revealed'));
@@ -57,5 +59,5 @@ try{
  await seeAwakening('mobile',true);
  await load(430,932,true);assert(await ev('getComputedStyle(document.getElementById("rotate")).display==="grid"'));await image('mobile-portrait');
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
- console.log('PASS Chrome: desktop real click/key movement/jump/pause; all 10 stages; clear/dead; mobile real touch movement/jump, debug panel bounds, boss awakening (actual collision, freeze and phase II), portrait orientation; fonts; 0 JS errors and 0 external requests');
+ console.log('PASS Chrome: desktop real click/key movement/jump/pause; all 10 stages; clear/dead; mobile real touch movement/jump, debug panel bounds, boss awakening (actual collision, freeze and phase II; legacy audio API on mobile), portrait orientation; fonts; 0 JS errors and 0 external requests');
 }finally{if(ws)ws.close();p.kill();}

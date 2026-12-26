@@ -1,4 +1,4 @@
-# いぼ次元ラッシュ — v0.69
+# いぼ次元ラッシュ — v0.69.1
 
 スマートフォン横持ちとPC向けの、ブラウザ2Dアクションゲームです。
 `index.html` と `ibojigen_sprite_atlas.png` を同じフォルダに置いて開きます。外部ライブラリは不要で、GitHub Pagesでも動作します。
@@ -135,6 +135,11 @@ node tests/logic.cjs
 - タイトル／見出しには [Dela Gothic One](https://github.com/syakuzen/DelaGothic)（SIL OFL）、操作・説明には [ラノベPOP](https://www.fontna.com/blog/1706.html)（M+ FONTSライセンス準拠）。同一作者の \`rush-quarter-play\` に収録済みのWOFF2と許諾文を同梱。ゲーム実行時に外部CDNへ接続しない。
 - 回帰テスト：\`node tests/logic.cjs\`。ブラウザテスト：Node.js 22以降、Chromeを利用し \`node tests/visual-smoke.mjs <出力フォルダ>\`（必要に応じて環境変数 \`RUSH_CHROME\` でChrome実行ファイルを指定）。テストはPC入力、スマホ相当タッチ、デバッグ画面、10面描画、クリア・ゲームオーバー、縦持ち案内、フォント、外部通信・JSエラーを検査する。
 
+
+## v0.69.1 — 音声キャッシュの互換性修正
+
+- v0.69のHTMLとv0.68の音声スクリプトが混在したとき、覚醒時に未定義SEを呼び出してゲームループが停止する問題を再現。音声URLをバージョン化し、覚醒SEが未定義・失敗でも演出を継続するよう修正。
+- ロジックとChromeで旧API相当（覚醒SE未実装）、新API、音声例外時の再開を検証。
 
 ## v0.69 — ドウンコス覚醒
 

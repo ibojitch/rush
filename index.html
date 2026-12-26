@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#17152e">
-<title>いぼ次元ラッシュ v0.69 · COLOR TRAIL</title>
+<title>いぼ次元ラッシュ v0.69.1 · COLOR TRAIL</title>
 <style>
   *{box-sizing:border-box} html,body{margin:0;background:#141225;color:#faf5ff;font-family:system-ui,"Yu Gothic",sans-serif;min-height:100%;overscroll-behavior:none}
   body{display:grid;place-items:center;min-height:100dvh;background:radial-gradient(ellipse at top,#35305c,#141225 70%)}
@@ -26,7 +26,7 @@
 </head>
 <body>
 <div id="wrap">
-  <header class="mast"><div class="brand">いぼ次元ラッシュ　v0.69<small>© BOJIGEN</small></div><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div></header>
+  <header class="mast"><div class="brand">いぼ次元ラッシュ　v0.69.1<small>© BOJIGEN</small></div><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div></header>
   <div id="screen">
     <canvas id="game" width="960" height="540" aria-label="いぼ次元ラッシュ ゲーム画面"></canvas>
     <div id="mobile"><div class="pad"><div id="stick" role="slider" aria-label="移動スティック" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div id="stickKnob"></div></div></div><div class="pad"><button id="voice" aria-label="声攻撃" hidden>声</button><button id="shot" aria-label="ミサイル" hidden>SHOT</button><button id="jump" aria-label="ジャンプ">↑</button></div></div>
@@ -89,10 +89,10 @@
         <button id="debugLaunch">ここから開始</button>
       </div></div></div>
   </div>
-  <div id="hud"><span class="help" id="controlsHelp"></span><span id="status">v0.69 · COLOR TRAIL</span></div>
+  <div id="hud"><span class="help" id="controlsHelp"></span><span id="status">v0.69.1 · COLOR TRAIL</span></div>
 </div><div id="rotate">↻<br>横向きにして遊んでね</div>
 
-<script src="audio.js"></script>
+<script src="audio.js?v=0.69.1"></script>
 <script>
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
@@ -661,18 +661,24 @@ function damageEnemy(enemy,cause=""){
   if(enemy.dounkos&&!enemy.awakened&&enemy.hp<=enemy.maxHp/2)beginAwakening(enemy);
   return false;
 }
+// Audio is optional to the scene: an old cached audio.js or a Web Audio
+// failure must not prevent the game from progressing.
+function playAwakeningSound(name){
+  try{if(typeof sfx[name]==="function")sfx[name]();}
+  catch(err){console.warn("Awakening sound skipped:",err);}
+}
 function beginAwakening(boss){
   boss.awakened=true;boss.awakeClock=0;
   boss.castTime=null;boss.castTarget=null;boss.castFired=false;boss.walkTime=0;
   magicShots=[];screenShake=0;
   awakening={boss,elapsed:0,revealed:false};
-  sfx.awakenStart();
+  playAwakeningSound("awakenStart");
 }
 function updateAwakening(dt){
   const scene=awakening;
   scene.elapsed=Math.min(AWAKE_MS,scene.elapsed+dt);
   scene.boss.awakeClock=scene.elapsed;
-  if(!scene.revealed&&scene.elapsed>=500){scene.revealed=true;sfx.awakenReveal();}
+  if(!scene.revealed&&scene.elapsed>=500){scene.revealed=true;playAwakeningSound("awakenReveal");}
   if(scene.elapsed>=AWAKE_MS){
     scene.boss.castCd=1050;
     player.inv=Math.max(player.inv,650);

@@ -1,6 +1,6 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const html=fs.readFileSync(require('path').join(__dirname,'..','index.html'),'utf8');
-const audioCode=fs.readFileSync(require('path').join(__dirname,'..','audio.js'),'utf8');
+const audioCode=fs.readFileSync(process.env.RUSH_LEGACY_AUDIO||require('path').join(__dirname,'..','audio.js'),'utf8');
 const atlasPng=fs.readFileSync(require('path').join(__dirname,'..','ibojigen_sprite_atlas.png'));
 const gameCode=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const code=audioCode+"\n"+gameCode;
@@ -33,7 +33,7 @@ assert.equal(run('shotItemState'),'pending');run('resetLevel();mode="playing";ke
 assert.equal(run('typeof sfx.shotUnlock'),'function');
 assert.equal(run('typeof sfx.voiceAttack'),'function');
 assert.equal(run('typeof RushSound.resetMusic'),'function');
-assert(html.includes('<script src="audio.js"></script>'));assert(!gameCode.includes('createOscillator'));assert(!gameCode.includes('createBufferSource'));
+assert(html.includes('<script src="audio.js?v=0.69.1"></script>'));assert(!gameCode.includes('createOscillator'));assert(!gameCode.includes('createBufferSource'));
 run('audio();sfx.shot();RushSound.updateMusic({dt:200,player:{starTime:0},theme:{notes:[261.63,329.63,392,523.25,440]},stageIndex:0})');assert(audioStats.oscillators>0);const audioCount=audioStats.oscillators;run('RushSound.setMuted(true);sfx.jump()');assert.equal(audioStats.oscillators,audioCount);run('RushSound.setMuted(false)');
 run('stompKills=0;koeItemState="pending";shotItemState="pending"');assert(run('gameOverHintCandidates(false)').includes('敵は 上からふみつけて たおすことができるぞ'));assert(!run('gameOverHintCandidates(false)').some(h=>h.includes('ボタンをおす長さ')));assert(run('gameOverHintCandidates(false)').some(h=>h.includes('干し芋')));
 run('stompKills=1;koeItemState="collected";shotItemState="collected"');assert(!run('gameOverHintCandidates(true)').some(h=>h.includes('ふみつけて')));assert(run('gameOverHintCandidates(true)').some(h=>h.includes('ボタンをおす長さ')));assert(run('gameOverHintCandidates(true)').some(h=>h.includes('強い声')));
@@ -218,6 +218,8 @@ for(const [side,height,expected] of [[-1,455,1],[1,455,1],[-1,300,-1],[1,300,-1]
 }
 run('magicShots=[];dou.castTime=null');
 run('player.x=level.goalX+1;player.y=FLOOR_Y;update(16.6667)');assert.equal(run('mode'),'playing');
+// Missing methods reproduce a cached pre-awakening audio.js.
+run('var awakeStartOriginal=sfx.awakenStart,awakeRevealOriginal=sfx.awakenReveal;delete sfx.awakenStart;delete sfx.awakenReveal');
 run('magicShots.push({});for(let i=0;i<3;i++){dou.hitCooldown=0;dou.damageInv=0;damageEnemy(dou)}');
 assert.equal(run('dou.hp'),3);assert.equal(run('dou.awakened'),true);assert(run('awakening&&awakening.boss===dou'));assert.equal(run('magicShots.length'),0);
 run('var frozenX=player.x,frozenHp=player.hp,frozenStar=player.starTime,frozenEnergy=voiceEnergy;dou.hitCooldown=0;dou.damageInv=0;damageEnemy(dou);hurtPlayer(false);fireVoiceAttack("p");keys.arrowright=true;update(400);render()');
@@ -225,6 +227,10 @@ assert.equal(run('dou.hp'),3);assert.equal(run('player.x'),run('frozenX'));asser
 run('togglePause();update(800)');assert.equal(run('awakening.elapsed'),400);
 run('togglePause();update(100);render()');assert.equal(run('awakening.revealed'),true);
 run('update(AWAKE_MS-500);clearKeys();render()');assert.equal(run('awakening'),null);assert.equal(run('dou.castCd'),1050);assert(run('player.inv>=650'));
+// The optional sound handlers may also fail on a particular audio device.
+run('sfx.awakenStart=()=>{throw Error("simulated audio failure")};sfx.awakenReveal=()=>{throw Error("simulated audio failure")};var savedDou=dou;var audioFailBoss=makeEnemy({type:"dounkos",x:4740,y:FLOOR_Y});audioFailBoss.hp=4;damageEnemy(audioFailBoss);update(500);update(AWAKE_MS-500);render()');
+assert.equal(run('awakening'),null);assert.equal(run('audioFailBoss.awakened'),true);
+run('sfx.awakenStart=awakeStartOriginal;sfx.awakenReveal=awakeRevealOriginal;dou=savedDou');
 run('for(let i=0;i<3;i++){dou.hitCooldown=0;dou.damageInv=0;damageEnemy(dou)}');assert.equal(run('awakening'),null);
 assert.equal(run('bossAlive()'),false);assert.equal(run('magicShots.length'),0);
 run('player.x=level.goalX+1;player.y=FLOOR_Y;update(16.6667)');assert.equal(run('mode'),'clear');assert.equal(el('heading').textContent,'冒険、コンプリート！');
