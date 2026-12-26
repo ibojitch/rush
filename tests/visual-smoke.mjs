@@ -55,6 +55,17 @@ try{
    else{await key('keyDown','d','KeyD');await sleep(150);await key('keyUp','d','KeyD');}
    assert(await ev('player.x>'+before));
  };
+ const seeSlope=async(prefix,mobile)=>{
+   await ev('debugMode=true;debugStartStage(1,true);enemies=[];var slopeP=level.platforms.find(p=>p.profile);player.x=slopeP.profile[1][0]+8;player.y=surfaceY(slopeP,player.x);player.onGround=true;player.vy=0;cameraX=Math.max(0,player.x-W*.36);');
+   const x0=await ev('player.x'),y0=await ev('player.y');
+   if(mobile){const a=await center('stick');await touch('touchStart',[a]);await touch('touchMove',[{x:a.x+42,y:a.y}]);await sleep(620);await touch('touchEnd',[]);}
+   else{await key('keyDown','d','KeyD');await sleep(620);await key('keyUp','d','KeyD');}
+   assert(await ev('player.x>'+x0+'+35 && player.y<'+y0+'-6 && player.onGround && Math.abs(player.y-groundSurfaceAt(level.platforms,player.x))<1'));
+   await image(prefix+'-slope-walk');
+   if(mobile){const a=await center('stick');await touch('touchStart',[a]);await touch('touchMove',[{x:a.x-42,y:a.y}]);await sleep(280);await touch('touchEnd',[]);}
+   else{await key('keyDown','a','KeyA');await sleep(280);await key('keyUp','a','KeyA');}
+   assert(await ev('player.onGround && Math.abs(player.y-groundSurfaceAt(level.platforms,player.x))<1'));
+ };
  await load(1280,800,false);await image('desktop-title');
  assert(await ev('document.getElementById("action").textContent==="あそぶ"'));
  assert(await ev('document.fonts.check("20px RushDisplay") && document.fonts.check("20px RushText")'));
@@ -63,9 +74,11 @@ try{
  await key('keyDown','d','KeyD');await sleep(240);await key('keyUp','d','KeyD');assert(await ev('player.x>'+x0));
  await key('keyDown',' ','Space');await sleep(100);assert(await ev('player.vy<0'));await key('keyUp',' ','Space');
  await click('pause');assert.equal(await ev('mode'),'paused');await click('pause');assert.equal(await ev('mode'),'playing');
- for(let stage=1;stage<=10;stage++){await ev('debugMode=true;debugStartStage('+stage+',true);mode="visual-snapshot";player.y=FLOOR_Y;player.onGround=true;player.x='+(stage===5?4620:stage===10?4500:stage===1?280:580)+'; cameraX=Math.min(WORLD_W-W,Math.max(0,player.x-W*.36));render();');assert.equal(await ev('stageIndex'),stage-1);await sleep(80);await image('stage-'+String(stage).padStart(2,'0'))}
+ for(let stage=1;stage<=10;stage++){await ev('debugMode=true;debugStartStage('+stage+',true);mode="visual-snapshot";player.y=FLOOR_Y;player.onGround=true;player.x='+(stage===5?4620:stage===10?4500:stage===1?280:580)+'; player.y=groundSurfaceAt(level.platforms,player.x);cameraX=Math.min(WORLD_W-W,Math.max(0,player.x-W*.36));render();');assert.equal(await ev('stageIndex'),stage-1);await sleep(80);await image('stage-'+String(stage).padStart(2,'0'))}
+ await seeSlope('desktop',false);
  await seeFX('desktop',false);
  await seeAwakening('desktop',false);
+ for(let stage=1;stage<=10;stage++){await ev('debugMode=true;debugStartStage('+stage+',true);mode="visual-snapshot";var slopeP=level.platforms.find(p=>p.profile);player.x=slopeP.profile.reduce((a,b)=>Math.abs(b[1]-FLOOR_Y)>Math.abs(a[1]-FLOOR_Y)?b:a)[0];player.y=surfaceY(slopeP,player.x);player.onGround=true;cameraX=Math.max(0,Math.min(WORLD_W-W,player.x-W*.48));render()');assert(await ev('Math.abs(player.y-FLOOR_Y)>10'));await image('slope-stage-'+String(stage).padStart(2,'0'));}
  await ev('setMode("clear")');assert(await ev('document.getElementById("heading").textContent.includes("コンプリート")'));await image('desktop-clear');
  await ev('setMode("dead")');assert(await ev('!document.getElementById("overlay").hidden'));await image('desktop-dead');
  await load(932,430,true);await image('mobile-title');assert(await ev('matchMedia("(pointer: coarse)").matches'));
@@ -75,9 +88,10 @@ try{
  const j=await center('jump');await touch('touchStart',[j]);await sleep(100);assert(await ev('player.vy<0'));await touch('touchEnd',[]);
  await image('mobile-stage-01');assert(await ev('getComputedStyle(document.getElementById("mobile")).display!=="none"'));assert(await ev('document.getElementById("jump").getBoundingClientRect().right <= innerWidth+1'));
  await ev('debugMode=true;debugStartStage(10,true);mode="visual-snapshot";player.x=4500;player.y=FLOOR_Y;player.onGround=true;cameraX=Math.min(WORLD_W-W,Math.max(0,player.x-W*.36));render()');assert.equal(await ev('stageIndex'),9);await image('mobile-stage-10');
+ await seeSlope('mobile',true);
  await seeFX('mobile',true);
  await seeAwakening('mobile',true);
  await load(430,932,true);assert(await ev('getComputedStyle(document.getElementById("rotate")).display==="grid"'));await image('mobile-portrait');
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
- console.log('PASS Chrome: desktop real click/key movement/jump/pause; all 10 stages; clear/dead; mobile real touch movement/jump, debug panel bounds, boss awakening (actual collision, freeze and phase II; legacy audio API on mobile), portrait orientation; gas/landing/defeat/hurt, RAF hit-stop recovery; fonts; 0 JS errors and 0 external requests');
+ console.log('PASS Chrome: desktop real click/key movement/jump/pause; all 10 stages; clear/dead; mobile real touch movement/jump, debug panel bounds, boss awakening (actual collision, freeze and phase II; legacy audio API on mobile), portrait orientation; gas/landing/defeat/hurt, RAF hit-stop recovery, desktop/mobile slope traversal, 10 slope snapshots; fonts; 0 JS errors and 0 external requests');
 }finally{if(ws)ws.close();p.kill();}

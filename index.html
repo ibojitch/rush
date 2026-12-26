@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#17152e">
-<title>いぼ次元ラッシュ v0.70 · COLOR TRAIL</title>
+<title>いぼ次元ラッシュ v0.71 · COLOR TRAIL</title>
 <style>
   *{box-sizing:border-box} html,body{margin:0;background:#141225;color:#faf5ff;font-family:system-ui,"Yu Gothic",sans-serif;min-height:100%;overscroll-behavior:none}
   body{display:grid;place-items:center;min-height:100dvh;background:radial-gradient(ellipse at top,#35305c,#141225 70%)}
@@ -26,7 +26,7 @@
 </head>
 <body>
 <div id="wrap">
-  <header class="mast"><div class="brand">いぼ次元ラッシュ　v0.70<small>© BOJIGEN</small></div><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div></header>
+  <header class="mast"><div class="brand">いぼ次元ラッシュ　v0.71<small>© BOJIGEN</small></div><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div></header>
   <div id="screen">
     <canvas id="game" width="960" height="540" aria-label="いぼ次元ラッシュ ゲーム画面"></canvas>
     <div id="mobile"><div class="pad"><div id="stick" role="slider" aria-label="移動スティック" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div id="stickKnob"></div></div></div><div class="pad"><button id="voice" aria-label="声攻撃" hidden>声</button><button id="shot" aria-label="ミサイル" hidden>SHOT</button><button id="jump" aria-label="ジャンプ">↑</button></div></div>
@@ -89,7 +89,7 @@
         <button id="debugLaunch">ここから開始</button>
       </div></div></div>
   </div>
-  <div id="hud"><span class="help" id="controlsHelp"></span><span id="status">v0.70 · COLOR TRAIL</span></div>
+  <div id="hud"><span class="help" id="controlsHelp"></span><span id="status">v0.71 · COLOR TRAIL</span></div>
 </div><div id="rotate">↻<br>横向きにして遊んでね</div>
 
 <script src="audio.js?v=0.69.1"></script>
@@ -376,13 +376,63 @@ const themes=[
  {name:"雷雲の境界",sky:["#101a32","#363a58","#b1848c"],mountains:["#484b69","#302c4b"],grass:"#aaa4cd",dirt:"#514b65",accent:"#ffe875",mist:"#eee1fd",notes:[246.94,293.66,369.99,493.88,440,369.99,329.63,277.18]},
  {name:"ドウンコスの魔術塔",sky:["#211124","#49223f","#9f596c"],mountains:["#653e59","#403047"],grass:"#c2918c",dirt:"#754b52",accent:"#f9bf6f",mist:"#ffead1",notes:[220,261.63,329.63,440,392,329.63,293.66,246.94]}
 ];
+// The surface polylines are the single source of truth for ground art and collision.
+// Keep the original floor intervals, gap approaches, elevated ledges and boss arenas.
+function makeTerrain(platforms,index){
+ const floors=platforms.filter(p=>p.y===FLOOR_Y),ledges=platforms.filter(p=>p.y<FLOOR_Y),candidates=[];
+ for(const p of floors){
+   let intervals=[[Math.max(p.x+75,p.x===0?195:p.x+75),Math.min(p.x+p.w-75,4200)]];
+   for(const l of ledges){
+     const lo=l.x-28,hi=l.x+l.w+28;
+     intervals=intervals.flatMap(([a,b])=>hi<=a||lo>=b?[[a,b]]:[[a,Math.min(b,lo)],[Math.max(a,hi),b]].filter(([x,z])=>z>x));
+   }
+   for(const [a,b] of intervals)if(b-a>=190)candidates.push({p,a,b});
+ }
+ // Give every stage an early rise, plus the widest safe stretches farther in.
+ const chosen=candidates.length?[candidates[0],...candidates.slice(1).sort((a,b)=>(b.b-b.a)-(a.b-a.a)).slice(0,2)]:[];
+ for(const p of floors){
+   const hills=chosen.filter(c=>c.p===p).sort((a,b)=>a.a-b.a);
+   if(!hills.length)continue;
+   p.profile=[[p.x,FLOOR_Y]];
+   hills.forEach(({a,b},j)=>{
+     const w=b-a,mid=(a+b)/2,depth=(index+j)%3===1;
+     const dy=depth?Math.min(26,Math.round(w*.09)):-Math.min(50,Math.round(w*.108));
+     p.profile.push([a,FLOOR_Y],[a+w*.12,FLOOR_Y+dy*.18],[mid,FLOOR_Y+dy],[b-w*.12,FLOOR_Y+dy*.18],[b,FLOOR_Y]);
+   });
+   p.profile.push([p.x+p.w,FLOOR_Y]);
+ }
+ return platforms;
+}
+function surfaceY(p,x){
+ if(!p.profile)return p.y;
+ x=clamp(x,p.x,p.x+p.w);
+ for(let i=1;i<p.profile.length;i++){
+   const [a,y1]=p.profile[i-1],[b,y2]=p.profile[i];
+   if(x<=b)return b===a?y2:y1+(y2-y1)*(x-a)/(b-a);
+ }
+ return p.profile.at(-1)[1];
+}
+function groundSurfaceAt(platforms,x){
+ const p=platforms.find(p=>p.y===FLOOR_Y&&x>=p.x&&x<=p.x+p.w);
+ return p?surfaceY(p,x):FLOOR_Y;
+}
+function intersectsTerrain(r,p){
+ if(!p.profile)return intersect(r,p);
+ const a=Math.max(r.x,p.x),b=Math.min(r.x+r.w,p.x+p.w);
+ if(a>=b||r.y>=p.y+p.h)return false;
+ let top=Math.min(surfaceY(p,a),surfaceY(p,b));
+ for(const [x,y] of p.profile)if(x>a&&x<b)top=Math.min(top,y);
+ return r.y+r.h>top;
+}
 function buildLevel(index){
  const source=index===0?{...baseLevel,hearts:[{x:2780,y:410,taken:false}]}:stageLayouts[index];
+ const platforms=makeTerrain(source.platforms.map(p=>({...p})),index);
+ const shift=(x,y)=>Math.abs(y-(FLOOR_Y-40))<=8?y+groundSurfaceAt(platforms,x)-FLOOR_Y:y;
  return {
-   platforms:source.platforms.map(p=>({...p})),
-   coins:source.coins.map(c=>({...c,taken:false})),
-   hearts:source.hearts.map(heart=>({...heart,taken:false})),
-   enemySpawns:source.enemySpawns.map(enemy=>({...enemy})),
+   platforms,
+   coins:source.coins.map(c=>({...c,y:shift(c.x,c.y),taken:false})),
+   hearts:source.hearts.map(heart=>({...heart,y:shift(heart.x,heart.y),taken:false})),
+   enemySpawns:source.enemySpawns.map(enemy=>({...enemy,y:enemy.y===FLOOR_Y&&enemy.type!=="flyer"&&enemy.type!=="diver"?groundSurfaceAt(platforms,enemy.x):enemy.y})),
    goalX:source.goalX,
    bossGate:source.enemySpawns.some(e=>e.type==="boss"||e.type==="dounkos")?source.goalX-70:null
  };
@@ -576,25 +626,33 @@ resetLevel();
 function standingRect(o){return {x:o.x-o.w/2,y:o.y-o.h,w:o.w,h:o.h};}
 
 function moveAndCollide(o, dtScale, platforms) {
-  // horizontal
-  o.x += o.vx*dtScale;
+  const oldX=o.x,oldY=o.y,wasGrounded=o.onGround,half=o.w/2;
+  o.x+=o.vx*dtScale;
   let r=standingRect(o);
-  for (const p of platforms) if (p.y>=FLOOR_Y && intersect(r,p)) {
-    if (o.vx>0) o.x=p.x-o.w/2;
-    else if (o.vx<0) o.x=p.x+p.w+o.w/2;
+  for(const p of platforms){
+    if(p.y<FLOOR_Y)continue;
+    // Slopes have solid vertical sides only at the island edges, not at each facet.
+    const side=p.profile?(oldX+half<=p.x||oldX-half>=p.x+p.w)&&intersectsTerrain(r,p):intersect(r,p);
+    if(!side)continue;
+    if(o.vx>0)o.x=p.x-half;else if(o.vx<0)o.x=p.x+p.w+half;
     r=standingRect(o);
   }
-
-  // vertical
-  o.vy += GRAVITY*dtScale;
-  o.y += o.vy*dtScale;
-  o.onGround=false;
-  r=standingRect(o);
-  for (const p of platforms) if (intersect(r,p)) {
-    if (o.vy>0 && (r.y+r.h-o.vy*dtScale)<=p.y+8) {
-      o.y=p.y; o.vy=0; o.onGround=true;
-    } else if (o.vy<0 && p.y>=FLOOR_Y) {
-      o.y=p.y+p.h+o.h; o.vy=0;
+  // Follow a connected slope under the feet in either direction; never snap a jump downward.
+  if(wasGrounded&&o.vy>=0){
+    const support=platforms.find(p=>p.profile&&oldX+half>p.x&&oldX-half<p.x+p.w&&o.x+half>p.x&&o.x-half<p.x+p.w&&Math.abs(oldY-surfaceY(p,oldX))<1);
+    if(support){o.y=surfaceY(support,o.x);o.vy=0;o.onGround=true;return;}
+  }
+  // Existing one-way ledges and rectangular-island collision behavior remain intact.
+  o.vy+=GRAVITY*dtScale;o.y+=o.vy*dtScale;o.onGround=false;r=standingRect(o);
+  for(const p of platforms){
+    if(p.profile){
+      if(o.x+half<=p.x||o.x-half>=p.x+p.w)continue;
+      const top=surfaceY(p,o.x),prevTop=surfaceY(p,oldX);
+      if(o.vy>=0&&oldY<=prevTop+8&&o.y>=top){o.y=top;o.vy=0;o.onGround=true;}
+      else if(o.vy<0&&oldY-o.h>=p.y+p.h-8&&intersectsTerrain(r,p)){o.y=p.y+p.h+o.h;o.vy=0;}
+    }else if(intersect(r,p)){
+      if(o.vy>0&&(r.y+r.h-o.vy*dtScale)<=p.y+8){o.y=p.y;o.vy=0;o.onGround=true;}
+      else if(o.vy<0&&p.y>=FLOOR_Y){o.y=p.y+p.h+o.h;o.vy=0;}
     }
     r=standingRect(o);
   }
@@ -725,7 +783,7 @@ function updateDiver(e,dt){
     if(e.diveCooldown===0&&Math.abs(player.x-e.x)<305){
       e.diveState="warn";e.diveClock=0;
       e.diveFromX=e.x;e.diveFromY=e.y;
-      e.diveX=clamp(player.x,e.homeX-190,e.homeX+190);
+      e.diveX=clamp(player.x,e.homeX-190,e.homeX+190);e.diveGround=groundSurfaceAt(level.platforms,e.diveX);
     }
     return;
   }
@@ -735,13 +793,13 @@ function updateDiver(e,dt){
   }else if(e.diveState==="fall"){
     const t=clamp(e.diveClock/DIVER_FALL_MS,0,1),ease=t*t;
     e.x=e.diveFromX+(e.diveX-e.diveFromX)*ease;
-    e.y=e.diveFromY+(FLOOR_Y-14-e.diveFromY)*ease;
+    e.y=e.diveFromY+((e.diveGround??FLOOR_Y)-14-e.diveFromY)*ease;
     if(t===1){e.diveState="rest";e.diveClock=0;spawnBurst(e.x,e.y,"#dbc2ef",10,.6);}
   }else if(e.diveState==="rest"){
     if(e.diveClock>=DIVER_REST_MS){e.diveState="rise";e.diveClock=0;}
   }else{
     const t=clamp(e.diveClock/DIVER_RISE_MS,0,1);
-    e.x=e.diveX+(e.homeX-e.diveX)*t;e.y=FLOOR_Y-14-152*t;
+    e.x=e.diveX+(e.homeX-e.diveX)*t;e.y=(e.diveGround??FLOOR_Y)-14-152*t;
     if(t===1){e.diveState="hover";e.diveClock=0;e.diveCooldown=1050;}
   }
 }
@@ -813,7 +871,7 @@ function update(dt) {
   player.x=clamp(player.x,30,WORLD_W-30);
   if(level.bossGate!==null&&bossAlive()&&player.x>level.bossGate)player.x=level.bossGate;
 
-  if(player.onGround && level.platforms.some(p=>player.y===p.y&&player.x>p.x+35&&player.x<p.x+p.w-35)){player.safeX=player.x;player.safeY=player.y;}
+  if(player.onGround && level.platforms.some(p=>Math.abs(player.y-surfaceY(p,player.x))<1&&player.x>p.x+35&&player.x<p.x+p.w-35)){player.safeX=player.x;player.safeY=player.y;}
   // fall
   if (player.y>H+100) hurtPlayer(true);
   if(player.dead)return;
@@ -879,7 +937,7 @@ function update(dt) {
       e.y=FLOOR_Y-95+Math.sin(e.phase)*28;e.onGround=false;e.vy=0;
     }else{
       if(e.type==="hopper"){e.hopTimer-=dt;if(e.onGround&&e.hopTimer<=0){e.vy=-10;e.hopTimer=1400;}}
-      if(e.onGround&&!level.platforms.some(p=>Math.abs(p.y-e.y)<3&&e.x+Math.sign(e.vx)*28>=p.x&&e.x+Math.sign(e.vx)*28<=p.x+p.w))e.vx*=-1;
+      if(e.onGround&&!level.platforms.some(p=>Math.abs(surfaceY(p,e.x)-e.y)<3&&e.x+Math.sign(e.vx)*28>=p.x&&e.x+Math.sign(e.vx)*28<=p.x+p.w))e.vx*=-1;
       if(e.castTime===null)moveAndCollide(e,f,level.platforms);
       if((e.dounkos||e.type==="shieldRobot")&&e.castTime===null&&e.onGround)e.walkTime+=dt;
     }
@@ -925,7 +983,7 @@ function update(dt) {
     const previousY=s.y,moveX=s.vx*f;
     s.x+=moveX;s.travelX+=Math.abs(moveX);s.y+=s.vy*f;s.vy+=currentShotGravity()*f;
     const shotRect={x:s.x-s.r,y:s.y-s.r,w:s.r*2,h:s.r*2};
-    const hitPlatform=level.platforms.some(p=>intersect(shotRect,p)||(s.vy>0&&previousY+s.r<=p.y&&s.y+s.r>=p.y&&s.x+s.r>p.x&&s.x-s.r<p.x+p.w));
+    const hitPlatform=level.platforms.some(p=>intersectsTerrain(shotRect,p)||(s.vy>0&&previousY+s.r<=surfaceY(p,s.x-moveX)&&s.y+s.r>=surfaceY(p,s.x)&&s.x+s.r>p.x&&s.x-s.r<p.x+p.w));
     if(hitPlatform){s.alive=false;spawnBurst(s.x,s.y,"#cdb3ff",4);continue;}
     const sr={x:s.x-s.r,y:s.y-s.r,w:s.r*2,h:s.r*2};
     for(const e of enemies){
@@ -949,7 +1007,7 @@ function update(dt) {
     voice.x+=moveX;voice.travel+=Math.abs(moveX);
     if(voice.travel-(voice.fxTrail||0)>=38){voice.fxTrail=voice.travel;spawnVoiceFog(voice.x,voice.y-23,voice.direction,false,"#b9d94f",.35);}
     const vr={x:voice.direction<0?voice.x-voice.w:voice.x,y:voice.y-voice.h,w:voice.w,h:voice.h};
-    const hitPlatform=level.platforms.some(p=>intersect(vr,p));
+    const hitPlatform=level.platforms.some(p=>intersectsTerrain(vr,p));
     let hitEnemy=false,hitPoint=null;
     for(const e of enemies){
       const enemyRect=standingRect(e);
@@ -968,7 +1026,7 @@ function update(dt) {
     if(!beam.alive)continue;
     beam.x+=beam.vx*f;beam.y+=beam.vy*f;beam.distance+=Math.hypot(beam.vx*f,beam.vy*f);
     const br={x:beam.x-beam.r,y:beam.y-beam.r,w:beam.r*2,h:beam.r*2};
-    if(beam.distance>720||level.platforms.some(p=>intersect(br,p))){beam.alive=false;continue;}
+    if(beam.distance>720||level.platforms.some(p=>intersectsTerrain(br,p))){beam.alive=false;continue;}
     if(intersect(br,standingRect(player))){beam.alive=false;hurtPlayer(false);}
   }
   enemyShots=enemyShots.filter(beam=>beam.alive);
@@ -1053,7 +1111,7 @@ function updateMagicShots(dt,f){
     shot.y+=shot.vy*f;
     const box={x:shot.x-shot.r,y:shot.y-shot.r,w:2*shot.r,h:2*shot.r};
     const hitsPlayer=intersect(box,standingRect(player));
-    if(hitsPlayer||level.platforms.some(p=>intersect(p,box))||shot.age>=2350||shot.x<-40||shot.x>WORLD_W+40||shot.y<-40||shot.y>H+40){
+    if(hitsPlayer||level.platforms.some(p=>intersectsTerrain(box,p))||shot.age>=2350||shot.x<-40||shot.x>WORLD_W+40||shot.y<-40||shot.y>H+40){
       shot.alive=false;
       spawnBurst(shot.x,shot.y,"#b97846",10,.9);
       if(hitsPlayer)hurtPlayer(false);
@@ -1134,7 +1192,7 @@ function drawShieldRobot(e){
 }
 function drawDiver(e){
   if(e.diveState==="warn"||e.diveState==="fall"){
-    const x=e.diveX-cameraX,y=FLOOR_Y-3;
+    const x=e.diveX-cameraX,y=(e.diveGround??FLOOR_Y)-3;
     ctx.save();ctx.fillStyle="#30142dcc";ctx.strokeStyle="#ffd687";ctx.lineWidth=2;ctx.beginPath();
     ctx.ellipse(x,y,27+Math.sin(e.diveClock*.025)*2,7,0,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();
   }
@@ -1559,10 +1617,38 @@ function drawMountainLayer(color, factor, baseY, amp, step){
   ctx.restore();
 }
 
+function drawProfilePlatform(p,look){
+  const x=p.x-cameraX,base=p.y+p.h,top=Math.min(...p.profile.map(q=>q[1])),
+    left=Math.max(0,Math.floor((cameraX-p.x)/34)-1),right=Math.min(Math.ceil(p.w/34),Math.ceil((cameraX+W-p.x)/34)+1);
+  ctx.save();ctx.beginPath();
+  p.profile.forEach(([wx,y],i)=>i===0?ctx.moveTo(wx-cameraX,y):ctx.lineTo(wx-cameraX,y));
+  ctx.lineTo(x+p.w,base);ctx.lineTo(x,base);ctx.closePath();ctx.clip();
+  const dirt=ctx.createLinearGradient(0,top,0,base);dirt.addColorStop(0,look.floor[2]);dirt.addColorStop(.6,look.floor[3]);dirt.addColorStop(1,"#16162d");ctx.fillStyle=dirt;ctx.fillRect(x,top,p.w,base-top);
+  const brick=[1,6,7,9].includes(stageIndex);
+  for(let row=0;row<Math.ceil((base-top)/21);row++)for(let col=left;col<right;col++){
+    const n=sceneryNoise(p.x*.13+row*71+col*13),xx=x+col*34+(row%2)*12,yy=top+row*21+5;
+    if(brick){ctx.fillStyle=n>.5?"#ffffff15":"#0b0b241e";ctx.fillRect(xx+2,yy+2,30,18);ctx.strokeStyle="#1b153e66";ctx.lineWidth=1;ctx.strokeRect(xx+1,yy+1,31,19);ctx.fillStyle="#fff1df22";ctx.fillRect(xx+3,yy+2,28,1);}
+    else{ctx.fillStyle=n>.55?"#e9dace22":"#0d132c37";ctx.beginPath();ctx.moveTo(xx+3,yy+5);ctx.lineTo(xx+12+n*8,yy+1);ctx.lineTo(xx+30,yy+8);ctx.lineTo(xx+23,yy+17);ctx.lineTo(xx+7,yy+14);ctx.closePath();ctx.fill();}
+  }
+  // Layered bevel follows exactly the same vertices as the physical surface.
+  const trace=dy=>{ctx.beginPath();p.profile.forEach(([wx,y],i)=>i===0?ctx.moveTo(wx-cameraX,y+dy):ctx.lineTo(wx-cameraX,y+dy));};
+  trace(9);ctx.strokeStyle="#0f102e88";ctx.lineWidth=10;ctx.stroke();
+  trace(5);ctx.strokeStyle=look.floor[1];ctx.lineWidth=10;ctx.stroke();
+  trace(1);ctx.strokeStyle=look.floor[0];ctx.lineWidth=3;ctx.stroke();
+  ctx.restore();
+  if([0,2,5].includes(stageIndex)){
+    ctx.strokeStyle=look.floor[0];ctx.lineWidth=1.2;
+    for(let i=Math.max(1,Math.floor((cameraX-p.x)/17));i<Math.min(p.w/17-1,Math.ceil((cameraX+W-p.x)/17));i++){
+      const wx=p.x+i*17,yy=surfaceY(p,wx),xx=wx-cameraX,n=sceneryNoise(p.x+i*19);if(n<.4)continue;
+      ctx.beginPath();ctx.moveTo(xx,yy);ctx.quadraticCurveTo(xx-2,yy-4,xx-4,yy-4-n*4);ctx.moveTo(xx,yy);ctx.quadraticCurveTo(xx+1,yy-5,xx+5,yy-4-n*3);ctx.stroke();
+    }
+  }
+}
 function drawPlatforms(){
   const look=RUSH_LOOK[stageIndex],theme=themes[stageIndex];
   for(const p of level.platforms){
     const x=p.x-cameraX;if(x+p.w<0||x>W)continue;
+    if(p.profile){drawProfilePlatform(p,look);continue;}
     ctx.save();ctx.beginPath();ctx.rect(x,p.y,p.w,p.h);ctx.clip();
     const dirt=ctx.createLinearGradient(0,p.y,0,p.y+p.h);
     dirt.addColorStop(0,look.floor[2]);dirt.addColorStop(.60,look.floor[3]);dirt.addColorStop(1,"#16162d");

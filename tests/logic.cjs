@@ -60,10 +60,45 @@ for(let stage=1;stage<10;stage++){
  const gaps=run(`buildLevel(${stage}).platforms.filter(p=>p.y===FLOOR_Y).sort((a,b)=>a.x-b.x).slice(1).map((p,i)=>p.x-buildLevel(${stage}).platforms.filter(q=>q.y===FLOOR_Y).sort((a,b)=>a.x-b.x)[i].x-buildLevel(${stage}).platforms.filter(q=>q.y===FLOOR_Y).sort((a,b)=>a.x-b.x)[i].w)`);
  assert(gaps.every(gap=>gap<=150),`stage ${stage+1} has an overlong required floor gap`);
  assert(run(`buildLevel(${stage}).platforms.every(p=>p.w>=140)`));
- assert(run(`(()=>{const l=buildLevel(${stage});return l.coins.every(c=>l.platforms.some(p=>c.x>=p.x&&c.x<=p.x+p.w&&Math.abs(p.y-player.h/2-c.y)<28))})()`),`stage ${stage+1} has an unsupported dried-potato pickup`);
- assert(run(`(()=>{const l=buildLevel(${stage});return l.hearts.every(h=>l.platforms.some(p=>h.x>=p.x&&h.x<=p.x+p.w&&Math.abs(p.y-player.h/2-h.y)<28))})()`),`stage ${stage+1} has an unsupported heart`);
- assert(run(`(()=>{const l=buildLevel(${stage});return l.enemySpawns.filter(e=>e.type!=="flyer").every(e=>l.platforms.some(p=>e.x>=p.x&&e.x<=p.x+p.w&&p.y===e.y))})()`),`stage ${stage+1} has an unsupported ground enemy`);
+ assert(run(`(()=>{const l=buildLevel(${stage});return l.coins.every(c=>l.platforms.some(p=>c.x>=p.x&&c.x<=p.x+p.w&&Math.abs(surfaceY(p,c.x)-player.h/2-c.y)<28))})()`),`stage ${stage+1} has an unsupported dried-potato pickup`);
+ assert(run(`(()=>{const l=buildLevel(${stage});return l.hearts.every(h=>l.platforms.some(p=>h.x>=p.x&&h.x<=p.x+p.w&&Math.abs(surfaceY(p,h.x)-player.h/2-h.y)<28))})()`),`stage ${stage+1} has an unsupported heart`);
+ assert(run(`(()=>{const l=buildLevel(${stage});return l.enemySpawns.filter(e=>e.type!=="flyer").every(e=>l.platforms.some(p=>e.x>=p.x&&e.x<=p.x+p.w&&Math.abs(surfaceY(p,e.x)-e.y)<.001))})()`),`stage ${stage+1} has an unsupported ground enemy`);
 }
+// Verify the actual shared terrain on every stage: slopes must stay shallow,
+ // continuous, clear of ledges, and passable in both directions for walkers.
+for(let stage=0;stage<10;stage++){
+  const result=run(`(()=>{const l=buildLevel(${stage}),src=${stage}===0?baseLevel:stageLayouts[${stage}],pf=l.platforms.filter(p=>p.profile),slopes=pf.flatMap(p=>p.profile.slice(1).map((b,i)=>(b[1]-p.profile[i][1])/(b[0]-p.profile[i][0])));
+    if(!pf.length||!slopes.some(s=>s>0)||!slopes.some(s=>s<0)||slopes.some(s=>!Number.isFinite(s)||Math.abs(s)>Math.tan(Math.PI/12)))return "invalid gradient";
+    if(l.platforms.length!==src.platforms.length||l.platforms.some((p,i)=>p.x!==src.platforms[i].x||p.y!==src.platforms[i].y||p.w!==src.platforms[i].w))return "changed layout";
+    for(const p of pf){
+      if(surfaceY(p,p.x)!==FLOOR_Y||surfaceY(p,p.x+p.w)!==FLOOR_Y||surfaceY(p,p.x+50)!==FLOOR_Y||surfaceY(p,p.x+p.w-50)!==FLOOR_Y)return "nonflat gap approach";
+      for(const [x,y] of p.profile){if(y!==FLOOR_Y&&l.platforms.some(q=>q.y<FLOOR_Y&&x>=q.x-25&&x<=q.x+q.w+25))return "ledge overlap";}
+      for(const direction of [1,-1])for(const speed of [1,4.8]){
+        const x=direction>0?p.x+32:p.x+p.w-32;
+        const obj={x,y:surfaceY(p,x),w:42,h:78,vx:direction*speed,vy:0,onGround:true};
+        for(let n=0;n<3000;n++){
+          moveAndCollide(obj,1,l.platforms);
+          if(!obj.onGround||Math.abs(obj.y-surfaceY(p,obj.x))>.001)return "walk lost contact";
+          if(direction>0?obj.x>=p.x+p.w-32:obj.x<=p.x+32)break;
+          if(n===2999)return "walk stalled";
+        }
+      }
+      const peak=p.profile.find(q=>q[1]!==FLOOR_Y),x=peak[0],y=surfaceY(p,x);
+      let obj={x,y:y-95,w:42,h:78,vx:0,vy:0,onGround:false};
+      for(let n=0;n<90&&!obj.onGround;n++)moveAndCollide(obj,1,l.platforms);
+      if(!obj.onGround||Math.abs(obj.y-y)>.001)return "landing";
+      obj.vy=-14.5;obj.onGround=false;moveAndCollide(obj,1,l.platforms);
+      if(obj.onGround||obj.y>=y)return "jump";
+      for(let n=0;n<100&&!obj.onGround;n++)moveAndCollide(obj,1,l.platforms);
+      if(!obj.onGround||Math.abs(obj.y-y)>.001)return "jump landing";
+      if(intersectsTerrain({x:x-1,y:y-7,w:2,h:3},p)||!intersectsTerrain({x:x-1,y:y-1,w:2,h:5},p))return "projectile boundary";
+    }
+    if(!l.coins.every(c=>l.platforms.some(p=>c.x>=p.x&&c.x<=p.x+p.w&&Math.abs(surfaceY(p,c.x)-player.h/2-c.y)<28)))return "coin unsupported";
+    return "PASS";
+  })()`);
+  assert.equal(result,"PASS",`stage ${stage+1} slope regression: ${result}`);
+}
+console.log("PASS: all 10 stages, both directions, two walking speeds, slope landing/jump, projectile boundaries, gap/ledge/item geometry");
 assert.equal(run('enemyAttackOriginY({y:500,h:100})'),415);
 run('debugMode=false;stageIndex=2;resetLevel();mode="playing";player.hp=1;voiceEnergy=4;shotItemState="pending";koeItemState="pending";shotRangeItemState="pending";jumpUpItemState="pending";syncShotUI();syncVoiceUI()');
 handlers.keydown.forEach(fn=>fn({key:'d',ctrlKey:true,repeat:false,preventDefault(){}}));assert.equal(run('debugMode'),true);
@@ -260,7 +295,7 @@ run('stageIndex=7;resetLevel();mode="playing";var moth=enemies.find(e=>e.type===
 assert.equal(run('enemyCanShoot("diver")'),false);
 assert.equal(run('moth.diveState'),'warn');assert.equal(run('moth.diveX'),run('player.x'));
 run('player.x=moth.homeX-120;updateDiver(moth,719)');assert.equal(run('moth.diveState'),'warn');
-run('updateDiver(moth,1);updateDiver(moth,430)');assert.equal(run('moth.diveState'),'rest');assert.equal(run('moth.x'),run('moth.homeX+120'));assert.equal(run('moth.y'),run('FLOOR_Y-14'));
+run('updateDiver(moth,1);updateDiver(moth,430)');assert.equal(run('moth.diveState'),'rest');assert.equal(run('moth.x'),run('moth.homeX+120'));assert.equal(run('moth.y'),run('(moth.diveGround??FLOOR_Y)-14'));
 run('updateDiver(moth,530);updateDiver(moth,440)');assert.equal(run('moth.diveState'),'hover');
 console.log('PASS: syntax, controls, stage-1 retry, C/button continue, 10 distinct reachable stages, unlock fallback, scoring, beams, hearts, star power, pause');
 
