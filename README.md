@@ -1,7 +1,7 @@
-# いぼ次元ラッシュ — v0.72
+# いぼ次元ラッシュ — v0.79
 
 スマートフォン横持ちとPC向けの、ブラウザ2Dアクションゲームです。
-`index.html` と `ibojigen_sprite_atlas.png` を同じフォルダに置いて開きます。外部ライブラリは不要で、GitHub Pagesでも動作します。
+リポジトリ一式を配置して `index.html` を開きます。主アトラスは `ibojigen_sprite_atlas.webp`。外部ライブラリは不要で、Cloudflare Pages・GitHub Pages・ローカルでも動作します。
 
 ## 操作
 
@@ -195,3 +195,10 @@ node tests/logic.cjs
 ## v0.78 — 3面中ボス強化
 - うんこ中ボスHP3→10。ジャンプ間隔1〜2秒、声攻撃間隔1〜3秒（初回・以降ともランダム、ゲーム進行時間基準）。
 - 声攻撃を茶色・半サイズの「ｳﾝｺｰ」に変更。既存ヴリヴリブーと同じ速度・最大射程・地形追従。文字データは半角のまま、描画時は既存の日本語グリフを横方向に縮め、OS依存の半角フォント代替を回避。声エネルギーは無制限。
+
+## v0.79 — 素材整理と小規模リファクタ
+- v0.78の未参照旧画像3枚を現行ツリーから除去。Git履歴に残す。PNG主アトラスは完全可逆再圧縮を中間コミットに保存した上で、現役PNG5枚をロスレスWebPへ変換し、配信ツリーに二重保持しない。
+- FFmpeg復号RGBA比較では全てのαとα>0のRGBが一致。Chrome Canvasではα一致・不透明元画素一致。背景合成・縮小・反転時の8bit各色差は最大1（半透明画素の丸め差）。寸法・タイル座標・アニメーション・ゲームロジック・BGM・フォントは維持。
+- 声ボタン長押し分類、弾の衝突矩形、2面/3面報酬処理の重複だけを共通化。ゲームバランス変更なし。
+- PNG原本は v0.78（ecab494）から復元可能。主アトラスを更新する場合は `powershell -File tools/repack_sprite_atlas.ps1 -Source <original.png>` で検証し、`ffmpeg -i <original.png> -frames:v 1 -c:v libwebp -lossless 1 -compression_level 6 -quality 100 -pix_fmt bgra <new.webp>` で別名出力、画素比較・実ブラウザテスト後に差し替える。覚醒素材などの既存PNG生成ツールは入力素材作成用として維持。
+- v0.78との素材比較: `node tests/asset-equivalence.mjs`（ローカルGit履歴・Chromeを使用。このセットの作画を変更する場合は意図した更新として新基準を設定する）。

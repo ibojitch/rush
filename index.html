@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#17152e">
-<title>いぼ次元ラッシュ v0.78 · COLOR TRAIL</title>
+<title>いぼ次元ラッシュ v0.79 · COLOR TRAIL</title>
 <style>
   *{box-sizing:border-box} html,body{margin:0;background:#141225;color:#faf5ff;font-family:system-ui,"Yu Gothic",sans-serif;min-height:100%;overscroll-behavior:none}
   body{display:grid;place-items:center;min-height:100dvh;background:radial-gradient(ellipse at top,#35305c,#141225 70%)}
@@ -26,7 +26,7 @@
 </head>
 <body>
 <div id="wrap">
-  <header class="mast"><div class="brand">いぼ次元ラッシュ　v0.78<small>© BOJIGEN</small></div><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div></header>
+  <header class="mast"><div class="brand">いぼ次元ラッシュ　v0.79<small>© BOJIGEN</small></div><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div></header>
   <div id="screen">
     <canvas id="game" width="960" height="540" aria-label="いぼ次元ラッシュ ゲーム画面"></canvas>
     <div id="mobile"><div class="pad"><div id="stick" role="slider" aria-label="移動スティック" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div id="stickKnob"></div></div></div><div class="pad"><button id="voice" aria-label="声攻撃" hidden>声</button><button id="shot" aria-label="ミサイル" hidden>SHOT</button><button id="jump" aria-label="ジャンプ">↑</button></div></div>
@@ -90,7 +90,7 @@
         <button id="debugLaunch">ここから開始</button>
       </div></div></div>
   </div>
-  <div id="hud"><span class="help" id="controlsHelp"></span><span id="status">v0.78 · COLOR TRAIL</span></div>
+  <div id="hud"><span class="help" id="controlsHelp"></span><span id="status">v0.79 · COLOR TRAIL</span></div>
 </div><div id="rotate">↻<br>横向きにして遊んでね</div>
 
 <script src="audio.js?v=0.76"></script>
@@ -110,14 +110,14 @@ let WORLD_W = 5200;
 const STAGE_COUNT = 10;
 /*
  * SPRITE ATLAS SPECIFICATION
- * File: ibojigen_sprite_atlas.png (actual size: 1024 x 576 px)
+ * File: ibojigen_sprite_atlas.webp (actual size: 1024 x 576 px)
  * Grid: 8 columns x 3 rows; cell size = pitch = 128 x 192 px; gutter = 0 px.
  * Origin: top-left. Tiles are stored bottom-centre in each cell.
  * Rows: 0 = player (native facing right), 1 = enemy (native facing left).
  * Columns/animation: 0 idle A, 1 idle B, 2-5 run A-D, 6 jump/up, 7 fall/down.
  * `x/y/w/h` below are the tight opaque-art bounds used by drawImage, so changing
  * cell alignment or artwork requires updating these bounds as well.
- * Rebuild command: powershell -File tools/repack_sprite_atlas.ps1
+ * Validate source PNG with tools/repack_sprite_atlas.ps1 -Source <atlas.png>; see README for WebP encoding.
  */
 const SPRITE_ATLAS = Object.freeze({width:1024,height:576,columns:8,rows:3,cellWidth:128,cellHeight:192,pitchX:128,pitchY:192,gutter:0});
 const KOE_TILE = Object.freeze({x:2,y:401.77777777777777,w:124,h:172.22222222222223});
@@ -174,17 +174,17 @@ const atlas = new Image();
 let atlasReady = false;
 atlas.onload = () => { atlasReady = true; };
 atlas.onerror = () => { document.getElementById("status").textContent="キャラ画像を読み込めません。再読み込みしてください。"; };
-atlas.src = "ibojigen_sprite_atlas.png";
+atlas.src = "ibojigen_sprite_atlas.webp";
 const dounkosAtlas=new Image();
-dounkosAtlas.src="assets/dounkos-sprites.png";
+dounkosAtlas.src="assets/dounkos-sprites.webp";
 const unpoAtlas=new Image();
-unpoAtlas.src="assets/unpo-crystal.png";
+unpoAtlas.src="assets/unpo-crystal.webp";
 const shieldAtlas=new Image();
-shieldAtlas.src="assets/shield-robot-sprites.png";
+shieldAtlas.src="assets/shield-robot-sprites.webp";
 const DOUNKOS_CAST_MS=1875,DOUNKOS_RELEASE_MS=875,DOUNKOS_AIM_LOCK_MS=625;
 const AWAKE_MS=2600;
 const awakeningAtlas=new Image();
-awakeningAtlas.src="assets/awakening-crystal.png";
+awakeningAtlas.src="assets/awakening-crystal.webp";
 
 const keys = Object.create(null);
 addEventListener("keydown", e => {
@@ -224,7 +224,7 @@ bindStick();
 function bindVoiceButton(){
  const el=document.getElementById("voice");let pointer=null,start=0,spellPress=false;
  el.addEventListener("pointerdown",e=>{e.preventDefault();if(pointer!==null)return;pointer=e.pointerId;start=performance.now();spellPress=isVoiceSpell();if(spellPress)beginSpellVoice();el.setPointerCapture(pointer);el.classList.add("pressed");});
- const release=e=>{if(e.pointerId!==pointer)return;const held=performance.now()-start;pointer=null;el.classList.remove("pressed");if(spellPress)endSpellVoice(e.type==="pointerup");else if(e.type==="pointerup"&&mode==="playing"&&!isVoiceSpell())fireVoiceAttack(held<=100?"p":held<=250?"s":held<=500?"b":"v");spellPress=false;};
+ const release=e=>{if(e.pointerId!==pointer)return;const held=performance.now()-start;pointer=null;el.classList.remove("pressed");if(spellPress)endSpellVoice(e.type==="pointerup");else if(e.type==="pointerup"&&mode==="playing"&&!isVoiceSpell())fireVoiceAttack(chargeKey(held));spellPress=false;};
  el.addEventListener("pointerup",release);el.addEventListener("pointercancel",release);el.addEventListener("lostpointercapture",release);
 }
 bindVoiceButton();
@@ -1044,21 +1044,23 @@ function dropEnemyPotato(enemy){
   level.coins.push(coin);
   spawnBurst(coin.x,coin.y,"#ffd84d",10,.8);spawnRing(coin.x,coin.y,"#ffe5a1",18);
 }
+function dropBossSpell(type){
+  const x=4970,y=groundSurfaceAt(level.platforms,x)-player.h/2;
+  spellItems.push({type,x,y,locked:false});
+  const color=SPELLS[type].color;
+  spawnBurst(x,y,color,26,1.3);spawnRing(x,y,color,35);sfx.shotUnlock();
+}
 function defeatEnemy(enemy,cause=""){
   if(!enemy.alive)return;
   const itemCount=powerups.length+spellItems.length;
   enemy.alive=false;fxImpact("defeat",enemy.x,enemy.y-enemy.h*.55,enemy.dounkos?1.9:1);if(enemy.dounkos){magicShots=[];spawnBurst(enemy.x,enemy.y-72,"#ffd48a",34,1.6);spawnRing(enemy.x,enemy.y-72,"#ffe3a8",32);screenShake=Math.max(screenShake,8);}
   if(enemy.type==="flower"&&stageIndex===1&&!enemies.some(e=>e.alive&&e.type==="flower")){
-    const x=4970,y=groundSurfaceAt(level.platforms,x)-player.h/2;
-    spellItems.push({type:"dash",x,y,locked:false});
-    spawnBurst(x,y,SPELLS.dash.color,26,1.3);spawnRing(x,y,SPELLS.dash.color,35);sfx.shotUnlock();
+    dropBossSpell("dash");
   }
   if(enemy.type==="unkoBoss"&&stageIndex===2){
     // No hostile voice remains after the encounter; the reward is reachable on foot.
     for(const voice of voiceAttacks)if(voice.hostile)voice.alive=false;
-    const x=4970,y=groundSurfaceAt(level.platforms,x)-player.h/2;
-    spellItems.push({type:"unko",x,y,locked:false});
-    spawnBurst(x,y,SPELLS.unko.color,26,1.3);spawnRing(x,y,SPELLS.unko.color,35);sfx.shotUnlock();
+    dropBossSpell("unko");
   }
   if(cause==="stomp")stompKills++;dropKoeItem(enemy);dropShotItem(enemy);dropShotRangeItem(enemy);dropJumpUpItem(enemy);
   if(powerups.length+spellItems.length===itemCount)dropEnemyPotato(enemy);
@@ -1320,10 +1322,9 @@ function update(dt) {
     const shotRect={x:s.x-s.r,y:s.y-s.r,w:s.r*2,h:s.r*2};
     const hitPlatform=level.platforms.some(p=>intersectsTerrain(shotRect,p)||(s.vy>0&&previousY+s.r<=surfaceY(p,s.x-moveX)&&s.y+s.r>=surfaceY(p,s.x)&&s.x+s.r>p.x&&s.x-s.r<p.x+p.w));
     if(hitPlatform){s.alive=false;spawnBurst(s.x,s.y,"#cdb3ff",4);continue;}
-    const sr={x:s.x-s.r,y:s.y-s.r,w:s.r*2,h:s.r*2};
     for(const e of enemies){
       if(!e.alive) continue;
-      if(intersect(sr,standingRect(e))){
+      if(intersect(shotRect,standingRect(e))){
         if(blocksIboShot(e,s)){
           s.alive=false;e.blockFlash=180;spawnBurst(s.x,s.y,"#afe7ff",10,1);spawnRing(s.x,s.y,"#d8f9ff",16);sfx.hit();break;
         }

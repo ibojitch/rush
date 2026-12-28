@@ -1,12 +1,13 @@
 param(
-  [string]$Source = (Join-Path $PSScriptRoot "..\ibojigen_sprite_atlas.png"),
-  [string]$Output = (Join-Path $PSScriptRoot "..\ibojigen_sprite_atlas.png")
+  [Parameter(Mandatory=$true)][string]$Source,
+  [string]$Output = ""
 )
 
 # Revised atlases are prepared externally. Validate their fixed layout before
-# copying an explicitly supplied source to the stable runtime filename.
+# copying an explicitly supplied PNG to an optional staging PNG. Runtime is WebP.
 $sourcePath = [IO.Path]::GetFullPath($Source)
-$outputPath = [IO.Path]::GetFullPath($Output)
+$outputPath = if ($Output) { [IO.Path]::GetFullPath($Output) } else { $sourcePath }
+if ([IO.Path]::GetExtension($sourcePath) -ne ".png" -or [IO.Path]::GetExtension($outputPath) -ne ".png") { throw "Source and optional staging output must be PNG; encode the validated PNG to WebP separately." }
 $cellWidth = 128
 $cellHeight = 192
 $expectedPopulatedCells = @(

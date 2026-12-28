@@ -1,7 +1,11 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const html=fs.readFileSync(require('path').join(__dirname,'..','index.html'),'utf8');
 const audioCode=fs.readFileSync(process.env.RUSH_LEGACY_AUDIO||require('path').join(__dirname,'..','audio.js'),'utf8');
-const atlasPng=fs.readFileSync(require('path').join(__dirname,'..','ibojigen_sprite_atlas.png'));
+function losslessWebpSize(file){
+  const b=fs.readFileSync(file);assert.equal(b.toString('ascii',0,4),'RIFF');assert.equal(b.toString('ascii',8,16),'WEBPVP8L');assert.equal(b[20],0x2f);
+  const bits=b.readUInt32LE(21);assert.equal((bits>>>28)&1,1);assert.equal(bits>>>29,0);return [1+(bits&0x3fff),1+((bits>>>14)&0x3fff)];
+}
+const atlasSize=losslessWebpSize(require('path').join(__dirname,'..','ibojigen_sprite_atlas.webp'));
 const gameCode=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const code=audioCode+"\n"+gameCode;
 const elements=new Map(),handlers={},storage=new Map();const gradient={addColorStop(){}};
@@ -21,7 +25,8 @@ function run(code){return vm.runInContext(code,sandbox)}
 run('atlasReady=true;atlas.naturalWidth=1024;atlas.naturalHeight=576;mode="playing";');
 assert.equal(run('SPRITE_TILES.flat().length'),16);
 assert.equal(run('new Set(SPRITE_TILES.flat().map(f=>f.name)).size'),16);
-assert.equal(atlasPng.readUInt32BE(16),1024);assert.equal(atlasPng.readUInt32BE(20),576);
+assert.deepEqual(atlasSize,[1024,576]);
+for(const [ms,key] of [[0,'p'],[100,'p'],[100.01,'s'],[250,'s'],[250.01,'b'],[500,'b'],[500.01,'v']])assert.equal(run('chargeKey('+ms+')'),key);
 assert.equal(run('SPRITE_ATLAS.width'),1024);assert.equal(run('SPRITE_ATLAS.height'),576);run('render()');
 assert.deepEqual(run('({...SHOT_RANGE_TILE})'),{x:134,y:386,w:116,h:188});assert.deepEqual(run('({...JUMP_UP_TILE})'),{x:258,y:487,w:124,h:87});
 assert.deepEqual(run('({...DRIED_POTATO_TILE})'),{x:386,y:476,w:124,h:89});
@@ -261,9 +266,8 @@ for(let i=0;i<10;i++){
   assert.equal(run(`buildLevel(${i}).enemySpawns.filter(e=>e.type==="boss"||e.type==="dounkos").length`),i===4||i===9?1:0);
 }
 const path=require('path');
-for(const [name,w,h] of [['dounkos-sprites.png',1536,384],['unpo-crystal.png',512,64],['shield-robot-sprites.png',768,256]]){
-  const png=fs.readFileSync(path.join(__dirname,'../assets',name));
-  assert.equal(png.readUInt32BE(16),w);assert.equal(png.readUInt32BE(20),h);assert.equal(png[25],6);
+for(const [name,w,h] of [['dounkos-sprites.webp',1536,384],['unpo-crystal.webp',512,64],['shield-robot-sprites.webp',768,256],['awakening-crystal.webp',1920,160]]){
+  assert.deepEqual(losslessWebpSize(path.join(__dirname,'../assets',name)),[w,h]);
 }
 run('setMode("title");debugMode=false;debugRun=false;debugPanelOpen=false;syncDebugPanel()');
 assert.equal(el('debugPanel').hidden,true);
