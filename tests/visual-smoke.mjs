@@ -66,6 +66,37 @@ try{
    else{await key('keyDown','a','KeyA');await sleep(280);await key('keyUp','a','KeyA');}
    assert(await ev('player.onGround && Math.abs(player.y-groundSurfaceAt(level.platforms,player.x))<1'));
  };
+
+ const seeFlowers=async(prefix,mobile)=>{
+   // Enter stage one through the actual debug UI; keep the toggle independent of full loadout.
+   await load(mobile?932:1280,mobile?430:800,mobile);
+   const press=mobile?tap:click;
+   await press('debugToggle');
+   await ev('document.getElementById("debugStage").value="1";document.getElementById("debugLoadout").checked=false;');
+   await press('debugSpells');
+   assert(await ev('document.getElementById("debugSpells").checked'));
+   await image(prefix+'-debug-spells');
+   await press('debugLaunch');
+   assert(await ev('stageIndex===0&&debugRun&&spellItems.length===3&&shotItemState==="pending"'));
+   await image(prefix+'-debug-stage1-spells');
+   await ev('debugStartStage(2,false);player.x=4415;player.y=FLOOR_Y;player.onGround=true;player.inv=0;cameraX=4200;mode="visual-snapshot";render()');
+   assert(await ev('flowerAtlas.complete&&flowerAtlas.naturalWidth===576&&enemies.filter(e=>e.type==="flower"&&e.alive).length===6&&bossAlive()'));
+   await image(prefix+'-flower-field');
+   await ev('mode="playing";enemies=enemies.filter(e=>e.type==="flower");player.x=4500;player.y=FLOOR_Y;player.onGround=true;player.inv=0;player.hp=3;');
+   // Real keyboard or touch movement causes horizontal contact damage (no attack from flowers).
+   if(mobile){const b=await center('stick');await touch('touchStart',[b]);await touch('touchMove',[{x:b.x+42,y:b.y}]);await sleep(660);await touch('touchEnd',[]);}
+   else{await key('keyDown','d','KeyD');await sleep(660);await key('keyUp','d','KeyD');}
+   assert(await ev('player.hp<3&&enemyShots.length===0&&bossLasers.length===0&&bossAlive()'));
+   // Hit every flower from above without using equipment. Fixed-step simulation verifies the actual collision pathway.
+   await ev('debugStartStage(2,false);enemies=enemies.filter(e=>e.type==="flower");for(const e of enemies){player.x=e.x;player.y=e.y-e.h-5;player.vy=8;player.onGround=false;player.inv=0;update(16.6667);}mode="visual-snapshot";cameraX=4200;for(let n=0;n<30;n++)updateParticles(1,16.6667);player.x=4845;player.y=FLOOR_Y;player.vy=0;player.onGround=true;render()');
+   assert(await ev('!bossAlive()&&player.hp===3&&spellItems.length===1&&spellItems[0].type==="dash"'));
+   await image(prefix+'-flower-reward');
+   await ev('mode="playing";player.x=spellItems[0].x;player.y=FLOOR_Y;player.vy=0;updateSpellItems();render()');
+   assert(await ev('currentSpell==="dash"&&spellNotice>0'));
+   await image(prefix+'-flower-dash');
+   await ev('player.x=level.goalX+5;player.y=FLOOR_Y;update(0)');
+   assert.equal(await ev('mode'),'clear');
+ };
  await load(1280,800,false);await image('desktop-title');
  assert(await ev('document.getElementById("action").textContent==="あそぶ"'));
  assert(await ev('document.fonts.check("20px RushDisplay") && document.fonts.check("20px RushText")'));
@@ -136,6 +167,7 @@ try{
  await seeSpells('mobile',true);
  await seeFX('mobile',true);
  await seeAwakening('mobile',true);
+ await seeFlowers('desktop',false);await seeFlowers('mobile',true);
  await load(430,932,true);assert(await ev('getComputedStyle(document.getElementById("rotate")).display==="grid"'));await image('mobile-portrait');
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  console.log('PASS Chrome: desktop real click/key movement/jump/pause; all 10 stages; clear/dead; mobile real touch movement/jump, debug panel bounds, boss awakening (actual collision, freeze and phase II; legacy audio API on mobile), portrait orientation; gas/landing/defeat/hurt, RAF hit-stop recovery, desktop/mobile slope traversal, 10 slope snapshots, terrain voice wall glyphs; three spell pickups, cut-in, keyboard/touch barrier/charge/dash; fonts; 0 JS errors and 0 external requests');

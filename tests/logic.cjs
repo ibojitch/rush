@@ -117,7 +117,7 @@ run('stageIndex=4;resetLevel();mode="playing";var contactBoss=enemies.find(e=>e.
 run('stageIndex=4;resetLevel();mode="playing";var starBoss=enemies.find(e=>e.type==="boss");player.x=starBoss.x;player.y=starBoss.y;player.starTime=8000;const hpBeforeBossContact=player.hp;update(0)');assert.equal(run('starBoss.hp'),3);assert.equal(run('player.hp'),run('hpBeforeBossContact'));assert.notEqual(run('player.x'),run('starBoss.x'));
 run('stageIndex=0;resetLevel();mode="playing";player.x=level.goalX+1;player.y=455;update(16.6667)');handlers.keydown.forEach(fn=>fn({key:'Enter',repeat:false,preventDefault(){}}));assert.equal(run('mode'),'clear');assert.equal(run('stageIndex'),0);handlers.keydown.forEach(fn=>fn({key:'x',repeat:false,preventDefault(){}}));assert.equal(run('mode'),'playing');assert.equal(run('stageIndex'),1);
 run('stageIndex=0;totalIbo=0;stageStartIbo=0;resetLevel();mode="playing"');
-for(let i=0;i<10;i++){if(i===4||i===9)run('enemies.find(e=>e.type==="boss").alive=false');run('player.x=level.goalX+1;player.y=455;update(16.6667)');assert.equal(run('mode'),'clear');el('action').click();assert.equal(run('stageIndex'),(i+1)%10);run('render()');}
+for(let i=0;i<10;i++){if(i===1)run('enemies.filter(e=>e.type==="flower").forEach(e=>defeatEnemy(e))');if(i===4||i===9)run('enemies.find(e=>e.type==="boss").alive=false');run('player.x=level.goalX+1;player.y=455;update(16.6667)');assert.equal(run('mode'),'clear');el('action').click();assert.equal(run('stageIndex'),(i+1)%10);run('render()');}
 run('muted=true;stageIndex=0;resetLevel();player.x=level.goalX+1;mode="playing";update(16.6667)');el('action').click();assert.equal(run('muted'),true);
 run('muted=false;stageIndex=0;resetLevel();player.x=level.goalX+1;mode="playing";update(16.6667)');el('action').click();assert.equal(run('muted'),false);
 run('togglePause()');assert.equal(run('mode'),'paused');const x=run('player.x');run('keys.arrowright=true;update(16.6667)');assert.equal(run('player.x'),x);el('action').click();assert.equal(run('mode'),'playing');
@@ -255,9 +255,9 @@ for(let stage=1;stage<10;stage++){
  }
  assert.equal(run('currentSpell'),null,'primary route unexpectedly picked up a spell');assert(reached,`stage ${stage+1} ground route is not reachable`);run('clearKeys()');
 }
-// The extended campaign keeps its original boss, adds one final boss and no mid-bosses.
+// Stage 2 flower field, stage 5 original boss, stage 10 final boss.
 for(let i=0;i<10;i++){
-  assert.equal(run(`buildLevel(${i}).bossGate!==null`),i===4||i===9);
+  assert.equal(run(`buildLevel(${i}).bossGate!==null`),i===1||i===4||i===9);
   assert.equal(run(`buildLevel(${i}).enemySpawns.filter(e=>e.type==="boss"||e.type==="dounkos").length`),i===4||i===9?1:0);
 }
 const path=require('path');
@@ -393,3 +393,49 @@ for(const stage of [3,6,9])for(const name of ["barrier","unko","dash"]){
 }
 run('equipSpell("barrier");voiceEnergy=90;beginSpellVoice();startFromStageOne()');assert.equal(run('voiceEnergy'),100);assert.equal(run('currentSpell'),null);
 console.log("PASS: normal route without equipment, all nine optional pickups via actual jump, held barrier reset");
+
+// Stage 2 flower group: exclusive placement, no active attacks, stationary, gate and one-time drop.
+for(let i=0;i<10;i++){
+ assert.equal(run('buildLevel('+i+').enemySpawns.filter(e=>e.type==="flower").length'),i===1?6:0);
+ assert.equal(run('enemyCanShoot("flower",'+i+')'),false);
+}
+run('debugMode=true;debugStartStage(2,false);enemies=enemies.filter(e=>e.type==="flower");clearKeys();player.x=4500;player.y=455;player.onGround=true;var flowerXs=enemies.map(e=>e.x).join(",");for(let i=0;i<220;i++)update(16.6667)');
+assert.equal(run('enemies.map(e=>e.x).join(",")'),run('flowerXs'));assert.equal(run('enemyShots.length+bossLasers.length+magicShots.length'),0);
+assert(run('enemies.every(e=>e.h===39&&e.w===40&&e.hp===1&&e.onGround)'));assert(run('bossAlive()'));
+run('player.x=level.goalX+30;player.y=455;update(0)');assert(run('player.x<=level.bossGate'));assert.equal(run('mode'),'playing');
+run('player.inv=0;player.starTime=0;player.x=enemies[0].x-20;player.y=enemies[0].y;player.vy=0;player.hp=3;update(0)');
+assert.equal(run('player.hp'),2);assert(run('enemies[0].alive'));
+run('debugMode=true;debugStartStage(2,false);enemies=enemies.filter(e=>e.type==="flower");clearKeys();');
+assert.equal(run('shotItemState'),"pending");assert.equal(run('koeItemState'),"pending");
+for(let i=0;i<6;i++){
+ run('player.x=enemies['+i+'].x;player.y=enemies['+i+'].y-enemies['+i+'].h-5;player.vy=8;player.onGround=false;player.inv=0;update(16.6667)');
+ assert(!run('enemies['+i+'].alive'),"each flower can be stomped without any weapon");
+ assert.equal(run('player.hp'),3);
+ assert.equal(run('spellItems.filter(e=>e.type==="dash").length'),i===5?1:0);
+ assert.equal(run('bossAlive()'),i!==5);
+}
+run('defeatEnemy(enemies[5]);');assert.equal(run('spellItems.filter(e=>e.type==="dash").length'),1);
+run('var flowerReward=spellItems[0];player.x=flowerReward.x;player.y=flowerReward.y+player.h/2;updateSpellItems()');assert.equal(run('currentSpell'),'dash');
+run('player.x=level.goalX+10;player.y=455;player.vy=0;update(0)');assert.equal(run('mode'),'clear');
+run('debugMode=true;debugStartStage(2,false);');assert.equal(run('spellItems.length'),0);assert(run('bossAlive()'));
+// Debug-only early spells: opt-in, normal and unselected starts unaffected.
+run('setMode("title");debugMode=false;debugRun=false;debugPanelOpen=false;syncDebugPanel()');el('debugToggle').click();el('debugStage').value='1';el('debugLoadout').checked=false;el('debugSpells').checked=true;el('debugLaunch').click();
+assert.equal(run('stageIndex'),0);assert.equal(run('spellItems.length'),3);assert(run('debugRun&&debugStageOneSpells'));assert.equal(run('shotItemState'),'pending');
+run('startFromStageOne()');assert.equal(run('spellItems.length'),0);assert(!run('debugRun||debugStageOneSpells'));run('debugMode=true;debugStartStage(1,false)');assert.equal(run('spellItems.length'),0);
+run('debugStartStage(2,false,true)');assert.equal(run('spellItems.length'),0);assert(!run('debugStageOneSpells'));
+console.log('PASS: flower placement/size, stationary/no projectiles, contact damage, gate, all six stompable, one dash drop, retry, debug-only stage-1 spells');
+
+
+ // A normal jump and successive bounce/move inputs can clear the complete field from one approach.
+ run('debugMode=true;debugStartStage(2,false);enemies=enemies.filter(e=>e.type==="flower");clearKeys();player.x=4595;player.y=455;player.onGround=true;player.vy=0;player.hp=3;');
+ let flowerFrames=0;
+ for(;flowerFrames<900&&run('bossAlive()');flowerFrames++){
+   const targetX=run('enemies.find(e=>e.alive).x');
+   const px=run('player.x');
+   run('keys.d='+String(px<targetX-3)+';keys.a='+String(px>targetX+3)+';keys[" "]='+String(run('player.onGround'))+';update(16.6667)');
+   if(run('player.dead'))break;
+ }
+ assert(!run('bossAlive()'),"normal jump and movement should clear flower field without weapons");
+ assert.equal(run('player.hp'),3);assert.equal(run('currentSpell'),null);assert.equal(run('spellItems.length'),1);
+ run('clearKeys()');
+ console.log('PASS: complete six-flower encounter with movement/jump only from a single starting position in '+flowerFrames+' ticks');
