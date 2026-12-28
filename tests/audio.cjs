@@ -1,0 +1,46 @@
+const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict"),{test}=require("node:test");
+const source=fs.readFileSync(require("node:path").join(__dirname,"../audio.js"),"utf8");
+function fixture(capability="probably",playResult="ok"){
+ const count={osc:0,created:0,plays:0},media=[];
+ const param=()=>({value:0,setValueAtTime(){},exponentialRampToValueAtTime(){}}),node=()=>({connect(){}});
+ class AC{
+  constructor(){this.currentTime=0;this.sampleRate=48000;this.state="running";}
+  createGain(){return {...node(),gain:param()}} createDynamicsCompressor(){return node()} createDelay(){return {...node(),delayTime:param()}}
+  createOscillator(){count.osc++;return {...node(),detune:param(),frequency:param(),start(){},stop(){}}}
+  createBiquadFilter(){return {...node(),frequency:param()}}
+  createBuffer(_,n){return {getChannelData:()=>new Float32Array(n)}} createBufferSource(){return {...node(),start(){}}} resume(){}
+ }
+ class Media{
+  constructor(){this.paused=true;this.currentTime=0;this.handlers={};count.created++;media.push(this)}
+  canPlayType(){return capability}
+  addEventListener(k,f){this.handlers[k]=f}
+  play(){count.plays++;this.paused=false;if(playResult==="reject")return Promise.reject(Error("blocked"));if(playResult==="pending")return new Promise(()=>{});return Promise.resolve()}
+  pause(){this.paused=true}
+ }
+ const context={Audio:Media,AudioContext:AC,Math,Promise,addEventListener(){}};
+ vm.createContext(context);vm.runInContext(source,context);
+ const a=context.RushSound,update=(stageIndex=2,starTime=0,dt=200)=>a.updateMusic({dt,stageIndex,player:{starTime},theme:{notes:[261,329,392,523,440]}});
+ return {a,update,count,media};
+}
+const flush=()=>new Promise(r=>setImmediate(r));
+test("stage-specific lazy playback, pause, mute, star, rewind",async()=>{
+ const {a,update,count,media}=fixture();
+ a.setPlaying(true,0);update(0);assert.equal(count.created,0);assert(count.osc>0);
+ a.resetMusic(true);a.setPlaying(true,2);await flush();const m=media[0];assert.equal(count.created,1);assert.equal(m.loop,true);assert.equal(m.preload,"none");assert.match(m.src,/stage03-bgm[.]ogg/);
+ const before=count.osc;update();assert.equal(count.osc,before);m.currentTime=12;
+ a.setPlaying(false,2);assert(m.paused);a.setPlaying(true,2);await flush();assert(!m.paused);assert.equal(m.currentTime,12);
+ a.setMuted(true);assert(m.paused&&m.muted);a.setMuted(false);await flush();assert(!m.paused&&!m.muted);
+ update(2,1000);assert(m.paused);assert(count.osc>before);update();await flush();assert(!m.paused);
+ a.resetMusic(true);assert(m.paused);assert.equal(m.currentTime,0);a.setPlaying(true,3);update(3);assert(m.paused);assert.equal(count.created,1);
+});
+test("unsupported, rejected and timed-out playback fall back without retries",async()=>{
+ for(const [capability,result] of [["","ok"],["probably","reject"],["probably","pending"]]){
+  const {a,update,count,media}=fixture(capability,result);a.setPlaying(true,2);await flush();
+  update(2,0,8100);await flush();update(2,0,200);
+  assert(count.osc>0);assert(count.plays<=1);assert(media.every(m=>m.paused));
+ }
+});
+test("media error falls back to procedural melody and stops broken track",async()=>{
+ const {a,update,count,media}=fixture();a.setPlaying(true,2);await flush();media[0].handlers.error();update();
+ assert(media[0].paused);assert(count.osc>0);assert.equal(count.plays,1);
+});

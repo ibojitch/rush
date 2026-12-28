@@ -19,6 +19,8 @@ try{
  const tap=async id=>{const a=await center(id);await touch('touchStart',[a]);await touch('touchEnd',[]);};
  const key=async (type,k,code)=>send('Input.dispatchKeyEvent',{type,key:k,code});
  await send('Page.enable');await send('Runtime.enable');await send('Network.enable');
+ await send('Page.addScriptToEvaluateOnNewDocument',{source:`(() => {const NativeAudio=window.Audio; window.__tracks=[];window.Audio=function(...args){const a=new NativeAudio(...args);window.__tracks.push(a);return a;};window.Audio.prototype=NativeAudio.prototype;})()`});
+
  const load=async (w,h,mobile)=>{await send('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile,screenOrientation:{type:w>h?'landscapePrimary':'portraitPrimary',angle:w>h?90:0}});await send('Emulation.setTouchEmulationEnabled',{enabled:mobile,maxTouchPoints:mobile?5:1});await send('Page.navigate',{url:pathToFileURL(path.join(root,'index.html')).href});for(let i=0;i<80;i++){try{if(await ev('document.readyState==="complete" && typeof atlasReady!=="undefined" && atlasReady'))break}catch{}await sleep(100)}assert(await ev('atlasReady'));await ev('document.fonts.ready.then(()=>true)');await sleep(250);};
  const startAwakening=async()=>{
    await ev('debugMode=true;debugStartStage(10,true);player.x=4460;player.y=FLOOR_Y;player.onGround=true;player.inv=100000;cameraX=Math.min(WORLD_W-W,Math.max(0,player.x-W*.36));const b=enemies.find(e=>e.dounkos);b.hp=4;b.onGround=true;b.hitCooldown=0;b.damageInv=0;shots=[{x:b.x,y:b.y-65,vx:0,vy:0,r:7,alive:true,travelX:0}];update(0);');
@@ -190,6 +192,35 @@ try{
    await image(prefix+'-unko-equipped');
  };
  await seeUnkoBoss('desktop',false);await seeUnkoBoss('mobile',true);
+ const seeStage3Music=async(prefix,mobile)=>{
+   await load(mobile?932:1280,mobile?430:800,mobile);
+   const press=mobile?tap:click;
+   assert.equal(await ev('__tracks.length'),0);
+   await press('action');await sleep(100);assert.equal(await ev('__tracks.length'),0);
+   await ev('setMode("title");debugPanelOpen=false;syncDebugPanel()');await press('debugToggle');await ev('document.getElementById("debugStage").value="3";document.getElementById("debugLoadout").checked=false;');await press('debugLaunch');
+   for(let i=0;i<80&&!(await ev('__tracks.length===1&&__tracks[0].currentTime>.1'));i++)await sleep(100);
+   assert(await ev('__tracks.length===1&&!__tracks[0].paused&&__tracks[0].loop&&__tracks[0].error===null&&Math.abs(__tracks[0].duration-263.56)<.2'));
+   const a=await ev('__tracks[0].currentTime');await press('pause');await sleep(220);
+   assert(await ev('__tracks[0].paused'));assert(await ev('__tracks[0].currentTime')<a+.15);
+   await press('pause');for(let i=0;i<30&&!(await ev('__tracks[0].currentTime>'+String(a+.05)));i++)await sleep(100);
+   assert(await ev('__tracks[0].currentTime>'+String(a+.05)));
+   await press('sound');assert(await ev('__tracks[0].paused&&__tracks[0].muted'));await press('sound');
+   for(let i=0;i<30&&await ev('__tracks[0].paused');i++)await sleep(100);
+   assert(await ev('!__tracks[0].paused&&!__tracks[0].muted'));
+   await ev('player.starTime=600;update(16.6667)');assert(await ev('__tracks[0].paused'));
+   for(let i=0;i<30&&await ev('__tracks[0].paused');i++)await sleep(100);
+   assert(await ev('!__tracks[0].paused'));
+   await ev('__tracks[0].currentTime=__tracks[0].duration-.15');
+   for(let i=0;i<30&&!(await ev('__tracks[0].currentTime<2&&!__tracks[0].paused'));i++)await sleep(100);
+   assert(await ev('__tracks[0].currentTime<2&&!__tracks[0].paused'));
+   await ev('setMode("clear")');assert(await ev('__tracks[0].paused'));await press('action');assert(await ev('stageIndex===3&&__tracks[0].paused'));
+   await ev('debugStartStage(3,false)');for(let i=0;i<30&&await ev('__tracks[0].paused');i++)await sleep(100);
+   assert(await ev('__tracks.length===1&&!__tracks[0].paused&&__tracks[0].currentTime<2'));
+   await ev('setMode("dead")');assert(await ev('__tracks[0].paused'));
+   console.log('PASS '+prefix+' real Opus playback, loop, lazy load, pause/resume, mute, star, transition, retry');
+ };
+ await seeStage3Music('desktop',false);await seeStage3Music('mobile',true);
+
 
  await load(430,932,true);assert(await ev('getComputedStyle(document.getElementById("rotate")).display==="grid"'));await image('mobile-portrait');
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
