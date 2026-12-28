@@ -51,7 +51,7 @@ run('player.hp=1;hurtPlayer(true)');assert.equal(run('mode'),'dead');el('action'
 assert.equal(run('STAGE_COUNT'),10);assert.equal(run('themes.length'),10);
 assert.equal(run('stageLayouts.length'),10);
 assert.equal(run('buildLevel(0).platforms.length'),14);assert.equal(run('buildLevel(0).enemySpawns.every(e=>!e.type)'),true);
-for(let stage=0;stage<10;stage++)assert.equal(run(`buildLevel(${stage}).coins.length`),14,`stage ${stage+1} must have exactly 14 dried potatoes`);
+for(let stage=0;stage<10;stage++)assert.equal(run(`buildLevel(${stage}).coins.length`),stage===0?14:7,`stage ${stage+1} has incorrect map potato count`);
 assert.equal(run('buildLevel(4).platforms.filter(p=>p.y<FLOOR_Y&&p.x>=4340).length'),1);
 assert(run('buildLevel(4).platforms.some(p=>p.x===4480&&p.y===380&&p.w===210)'),"stage 5 needs a single boss-shot ledge");
 assert(run('buildLevel(4).platforms.filter(p=>p.y<FLOOR_Y).every(p=>p.x+p.w<=4690)'),"stage 5 boss ledges must end before the boss");
@@ -500,3 +500,26 @@ assert(run('!rangedVoice.alive&&Math.abs(rangedVoice.travel-W*VOICE_WORDS.v.rang
 run('level.platforms=[{x:0,y:455,w:220,h:85},{x:400,y:455,w:700,h:85}];var gapVoice=makeVoiceAttack(dummyUnko,VOICE_WORDS.v,1,true)');
 assert(run('gapVoice.path.points.filter(p=>p.x>235&&p.x<385).every(p=>Math.abs(p.y-(455-VOICE_HEIGHT*.5))<1e-6)'));
 console.log('PASS: hostile voice wall climb, gap bridging, exact range');
+
+// Enemy potato rewards must not overlap existing upgrade or spell drops.
+run('debugMode=true;debugStartStage(1,false);var firstDrop=enemies[0];var countMap=level.coins.length;defeatEnemy(firstDrop)');
+assert.equal(run('level.coins.length'),14);assert(run('powerups.some(p=>p.type==="koe")'));
+run('koeItemState="collected";var normalDrop=enemies[1];defeatEnemy(normalDrop);var dropped=level.coins.find(c=>c.dropped);');
+assert.equal(run('level.coins.length'),15);assert(run('dropped&&!dropped.taken'));
+run('defeatEnemy(normalDrop)');assert.equal(run('level.coins.length'),15);
+run('var scoreBefore=totalScore,iboBefore=totalIbo;voiceEnergy=40;enemies=[];level.hearts=[];player.x=dropped.x;player.y=dropped.y+player.h/2;player.vy=0;update(0)');
+assert(run('dropped.taken&&totalScore===scoreBefore+2&&totalIbo===iboBefore+1&&voiceEnergy===45'));
+run('update(0)');assert(run('totalIbo===iboBefore+1'));
+run('debugStartStage(2,false);koeItemState="collected";var shooter2=enemies.find(e=>enemyCanShoot(e.type));defeatEnemy(shooter2)');
+assert(run('powerups.some(p=>p.type==="shot")&&level.coins.length===7'));
+run('var flowers2=enemies.filter(e=>e.type==="flower");for(const f of flowers2.slice(0,-1))defeatEnemy(f)');
+assert.equal(run('level.coins.filter(c=>c.dropped).length'),5);
+run('defeatEnemy(flowers2.at(-1))');assert(run('spellItems.some(i=>i.type==="dash")&&level.coins.filter(c=>c.dropped).length===5'));
+run('debugStartStage(3,false);koeItemState="collected";shotRangeItemState="collected";var boss3=enemies.find(e=>e.type==="unkoBoss");defeatEnemy(boss3)');
+assert(run('spellItems.some(i=>i.type==="unko")&&level.coins.length===7'));
+run('debugStartStage(4,false);koeItemState="collected";var jumper=enemies[0];defeatEnemy(jumper)');assert(run('powerups.some(p=>p.type==="jumpUp")&&level.coins.length===7'));
+run('level.platforms=[{x:0,y:455,w:200,h:85},{x:360,y:455,w:400,h:85},{x:450,y:330,w:180,h:22}];level.coins=[];dropEnemyPotato({x:280,y:350});var gapPotato=level.coins[0];dropEnemyPotato({x:500,y:290});var upperPotato=level.coins[1]');
+assert(run('gapPotato.x<=176||gapPotato.x>=384'));assert.equal(run('upperPotato.y'),run('330-player.h/2'));
+assert(run('level.coins.every(c=>!level.platforms.some(p=>intersectsTerrain(driedPotatoDrawRect(c),p)))'));
+run('resetLevel()');assert(run('level.coins.length===7&&!level.coins.some(c=>c.dropped)'));
+console.log('PASS: 14/7 fixed potatoes, item exclusion, one-time kill drop, normal collection, safe gap and ledge placement, retry');

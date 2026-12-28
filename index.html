@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#17152e">
-<title>いぼ次元ラッシュ v0.76 · COLOR TRAIL</title>
+<title>いぼ次元ラッシュ v0.77 · COLOR TRAIL</title>
 <style>
   *{box-sizing:border-box} html,body{margin:0;background:#141225;color:#faf5ff;font-family:system-ui,"Yu Gothic",sans-serif;min-height:100%;overscroll-behavior:none}
   body{display:grid;place-items:center;min-height:100dvh;background:radial-gradient(ellipse at top,#35305c,#141225 70%)}
@@ -26,7 +26,7 @@
 </head>
 <body>
 <div id="wrap">
-  <header class="mast"><div class="brand">いぼ次元ラッシュ　v0.76<small>© BOJIGEN</small></div><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div></header>
+  <header class="mast"><div class="brand">いぼ次元ラッシュ　v0.77<small>© BOJIGEN</small></div><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div></header>
   <div id="screen">
     <canvas id="game" width="960" height="540" aria-label="いぼ次元ラッシュ ゲーム画面"></canvas>
     <div id="mobile"><div class="pad"><div id="stick" role="slider" aria-label="移動スティック" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div id="stickKnob"></div></div></div><div class="pad"><button id="voice" aria-label="声攻撃" hidden>声</button><button id="shot" aria-label="ミサイル" hidden>SHOT</button><button id="jump" aria-label="ジャンプ">↑</button></div></div>
@@ -90,7 +90,7 @@
         <button id="debugLaunch">ここから開始</button>
       </div></div></div>
   </div>
-  <div id="hud"><span class="help" id="controlsHelp"></span><span id="status">v0.76 · COLOR TRAIL</span></div>
+  <div id="hud"><span class="help" id="controlsHelp"></span><span id="status">v0.77 · COLOR TRAIL</span></div>
 </div><div id="rotate">↻<br>横向きにして遊んでね</div>
 
 <script src="audio.js?v=0.76"></script>
@@ -431,7 +431,7 @@ function buildLevel(index){
  const shift=(x,y)=>Math.abs(y-(FLOOR_Y-40))<=8?y+groundSurfaceAt(platforms,x)-FLOOR_Y:y;
  return {
    platforms,
-   coins:source.coins.map(c=>({...c,y:shift(c.x,c.y),taken:false})),
+   coins:source.coins.filter((c,i)=>index===0||i%2===0).map(c=>({...c,y:shift(c.x,c.y),taken:false})),
    hearts:source.hearts.map(heart=>({...heart,y:shift(heart.x,heart.y),taken:false})),
    enemySpawns:source.enemySpawns.map(enemy=>({...enemy,y:enemy.y===FLOOR_Y&&enemy.type!=="flyer"&&enemy.type!=="diver"?groundSurfaceAt(platforms,enemy.x):enemy.y})),
    goalX:source.goalX,
@@ -1025,8 +1025,25 @@ function enemyScore(enemy){
   const base={walker:1,hopper:2,flyer:3}[enemy.type]||1;
   return base+(enemyCanShoot(enemy.type)?1:0);
 }
+// Default kill reward uses the existing dried-potato collection, scoring,
+ // voice refill, and milestone rules. Pick a safe reachable ledge/floor below
+ // a flying enemy instead of leaving the item suspended over a pit.
+function dropEnemyPotato(enemy){
+  if(!Number.isFinite(enemy.x)||!Number.isFinite(enemy.y))return;
+  const spots=level.platforms.filter(p=>p.w>=48).map(p=>{
+    const x=clamp(enemy.x,p.x+24,p.x+p.w-24),top=surfaceY(p,x);
+    const coin={x,y:top-player.h/2,r:10,taken:false,dropped:true};
+    return {coin,top,cost:Math.abs(x-enemy.x)*3+Math.abs(top-enemy.y)};
+  }).filter(({coin})=>!level.platforms.some(p=>intersectsTerrain(driedPotatoDrawRect(coin),p)));
+  if(!spots.length)return;
+  const below=spots.filter(p=>p.top>=enemy.y-8);
+  const {coin}=(below.length?below:spots).sort((a,b)=>a.cost-b.cost)[0];
+  level.coins.push(coin);
+  spawnBurst(coin.x,coin.y,"#ffd84d",10,.8);spawnRing(coin.x,coin.y,"#ffe5a1",18);
+}
 function defeatEnemy(enemy,cause=""){
   if(!enemy.alive)return;
+  const itemCount=powerups.length+spellItems.length;
   enemy.alive=false;fxImpact("defeat",enemy.x,enemy.y-enemy.h*.55,enemy.dounkos?1.9:1);if(enemy.dounkos){magicShots=[];spawnBurst(enemy.x,enemy.y-72,"#ffd48a",34,1.6);spawnRing(enemy.x,enemy.y-72,"#ffe3a8",32);screenShake=Math.max(screenShake,8);}
   if(enemy.type==="flower"&&stageIndex===1&&!enemies.some(e=>e.alive&&e.type==="flower")){
     const x=4970,y=groundSurfaceAt(level.platforms,x)-player.h/2;
@@ -1040,7 +1057,9 @@ function defeatEnemy(enemy,cause=""){
     spellItems.push({type:"unko",x,y,locked:false});
     spawnBurst(x,y,SPELLS.unko.color,26,1.3);spawnRing(x,y,SPELLS.unko.color,35);sfx.shotUnlock();
   }
-  if(cause==="stomp")stompKills++;dropKoeItem(enemy);dropShotItem(enemy);dropShotRangeItem(enemy);dropJumpUpItem(enemy);awardScore(enemyScore(enemy));
+  if(cause==="stomp")stompKills++;dropKoeItem(enemy);dropShotItem(enemy);dropShotRangeItem(enemy);dropJumpUpItem(enemy);
+  if(powerups.length+spellItems.length===itemCount)dropEnemyPotato(enemy);
+  awardScore(enemyScore(enemy));
   if(koeItemState==="collected"){voiceEnergy=Math.min(VOICE_ENERGY_MAX,voiceEnergy+1);syncVoiceUI();}
 }
 function damageEnemy(enemy,cause=""){

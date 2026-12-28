@@ -220,6 +220,20 @@ try{
    console.log('PASS '+prefix+' real Opus playback, loop, lazy load, pause/resume, mute, star, transition, retry');
  };
  await seeStage3Music('desktop',false);await seeStage3Music('mobile',true);
+ const seePotatoDrop=async(prefix,mobile)=>{
+   await load(mobile?932:1280,mobile?430:800,mobile);
+   const press=mobile?tap:click;
+   await press('debugToggle');await ev('document.getElementById("debugStage").value="2";document.getElementById("debugLoadout").checked=true;');await press('debugLaunch');
+   assert(await ev('level.coins.length===7&&level.coins.every(c=>!c.dropped)'));
+   await ev('enemies=[makeEnemy({x:550,y:groundSurfaceAt(level.platforms,550),type:"walker"})];var potatoEnemy=enemies[0];potatoEnemy.vx=0;player.x=potatoEnemy.x;player.y=potatoEnemy.y-potatoEnemy.h-5;player.vy=8;player.onGround=false;player.inv=0;cameraX=160;voiceEnergy=30;update(16.6667);mode="visual-snapshot";render()');
+   assert(await ev('!potatoEnemy.alive&&level.coins.filter(c=>c.dropped&&!c.taken).length===1'));await image(prefix+'-potato-drop');
+   await ev('var potato=level.coins.find(c=>c.dropped);var oldScore=totalScore,oldIbo=totalIbo,oldVoice=voiceEnergy;mode="playing"');
+   for(let i=0;i<50&&!(await ev('potato.taken'));i++)await sleep(50);
+   assert(await ev('potato.taken&&totalScore===oldScore+2&&totalIbo===oldIbo+1&&voiceEnergy===oldVoice+5'));await image(prefix+'-potato-collected');
+   console.log('PASS '+prefix+' stage 2 seven potatoes, stomp drop and actual falling pickup');
+ };
+ await seePotatoDrop('desktop',false);await seePotatoDrop('mobile',true);
+
 
 
  await load(430,932,true);assert(await ev('getComputedStyle(document.getElementById("rotate")).display==="grid"'));await image('mobile-portrait');
