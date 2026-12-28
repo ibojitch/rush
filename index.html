@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#17152e">
-<title>いぼ次元ラッシュ v0.74 · COLOR TRAIL</title>
+<title>いぼ次元ラッシュ v0.75 · COLOR TRAIL</title>
 <style>
   *{box-sizing:border-box} html,body{margin:0;background:#141225;color:#faf5ff;font-family:system-ui,"Yu Gothic",sans-serif;min-height:100%;overscroll-behavior:none}
   body{display:grid;place-items:center;min-height:100dvh;background:radial-gradient(ellipse at top,#35305c,#141225 70%)}
@@ -26,7 +26,7 @@
 </head>
 <body>
 <div id="wrap">
-  <header class="mast"><div class="brand">いぼ次元ラッシュ　v0.74<small>© BOJIGEN</small></div><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div></header>
+  <header class="mast"><div class="brand">いぼ次元ラッシュ　v0.75<small>© BOJIGEN</small></div><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div></header>
   <div id="screen">
     <canvas id="game" width="960" height="540" aria-label="いぼ次元ラッシュ ゲーム画面"></canvas>
     <div id="mobile"><div class="pad"><div id="stick" role="slider" aria-label="移動スティック" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div id="stickKnob"></div></div></div><div class="pad"><button id="voice" aria-label="声攻撃" hidden>声</button><button id="shot" aria-label="ミサイル" hidden>SHOT</button><button id="jump" aria-label="ジャンプ">↑</button></div></div>
@@ -90,7 +90,7 @@
         <button id="debugLaunch">ここから開始</button>
       </div></div></div>
   </div>
-  <div id="hud"><span class="help" id="controlsHelp"></span><span id="status">v0.74 · COLOR TRAIL</span></div>
+  <div id="hud"><span class="help" id="controlsHelp"></span><span id="status">v0.75 · COLOR TRAIL</span></div>
 </div><div id="rotate">↻<br>横向きにして遊んでね</div>
 
 <script src="audio.js?v=0.69.1"></script>
@@ -304,7 +304,7 @@ const stageLayouts=[
     floors:[[0,780],[910,690],[1740,760],[2640,760],[3530,770],[4430,770]],
     ledges:[[500,370,220],[930,365,260],[1240,295,230],[1530,350,190],[1840,360,230],[2160,285,260],[2530,345,200],[2920,280,240],[3350,350,210],[3790,290,240],[4240,360,210],[4590,300,240]],
     coins:[[540,330],[610,330],[980,325],[1290,255],[1370,255],[1880,320],[2210,245],[2580,305],[2970,240],[3400,310],[3840,250],[3920,250],[4290,320],[4640,260]],
-    enemies:[[620,FLOOR_Y,"walker"],[1300,FLOOR_Y,"flyer"],[1900,360,"hopper"],[2300,FLOOR_Y,"flyer"],[2780,FLOOR_Y,"walker"],[3100,FLOOR_Y,"flyer"],[3880,290,"hopper"],[4520,FLOOR_Y,"flyer"]],
+    enemies:[[620,FLOOR_Y,"walker"],[1300,FLOOR_Y,"flyer"],[1900,360,"hopper"],[2300,FLOOR_Y,"flyer"],[2780,FLOOR_Y,"walker"],[3100,FLOOR_Y,"flyer"],[3880,290,"hopper"],[4520,FLOOR_Y,"flyer"],[4900,FLOOR_Y,"unkoBoss"]],
     heart:[3860,250]
   }),
   stageLayout({
@@ -435,7 +435,7 @@ function buildLevel(index){
    hearts:source.hearts.map(heart=>({...heart,y:shift(heart.x,heart.y),taken:false})),
    enemySpawns:source.enemySpawns.map(enemy=>({...enemy,y:enemy.y===FLOOR_Y&&enemy.type!=="flyer"&&enemy.type!=="diver"?groundSurfaceAt(platforms,enemy.x):enemy.y})),
    goalX:source.goalX,
-   bossGate:source.enemySpawns.some(e=>e.type==="boss"||e.type==="dounkos"||e.type==="flower")?source.goalX-70:null
+   bossGate:source.enemySpawns.some(e=>e.type==="boss"||e.type==="dounkos"||e.type==="flower"||e.type==="unkoBoss")?source.goalX-70:null
  };
 }
 let level=buildLevel(0);
@@ -497,7 +497,7 @@ function fxRandom(){fxSeed=(Math.imul(fxSeed,1664525)+1013904223)>>>0;return fxS
 let koeItemState="pending", koeDropPosition=null, koeDropStage=null, shotItemState="pending", shotDropPosition=null, shotDropStage=null;
 let shotRangeItemState="pending", shotRangeDropPosition=null, shotRangeDropStage=null, jumpUpItemState="pending", jumpUpDropPosition=null, jumpUpDropStage=null;
 let nextEnemyId=1, voiceEnergy=VOICE_ENERGY_MAX, stompKills=0, debugMode=false, debugRun=false, debugPanelOpen=false, debugStageOneSpells=false;
-// Optional, single-slot spell equipment. All three are accessible on stages 3, 6, 9.
+// Optional single-slot spells: stage 2/3 boss rewards, three choices on stages 6/9.
 const SPELLS=Object.freeze({
   barrier:{label:"くそバリア",color:"#78eaff",icon:"barrier"},
   unko:{label:"うん◯チャージ",color:"#ffd16c",icon:"unko"},
@@ -506,6 +506,7 @@ const SPELLS=Object.freeze({
 const SPELL_CHARGE_MAX=550,BARRIER_DRAIN_PER_SECOND=14,SPELL_RADIUS=10,DASH_HOLD_MS=180;
 const spellImages={};
 const flowerAtlas=new Image();flowerAtlas.src="assets/flower-sprites.svg?v=0.74";
+const unkoBossAtlas=new Image();unkoBossAtlas.src="assets/unko-boss.svg?v=0.75";
 for(const [name,data] of Object.entries(SPELLS)){const icon=new Image();icon.src="assets/spell-"+data.icon+".svg";spellImages[name]=icon;}
 let currentSpell=null,spellItems=[],spellHold=null,barrierActive=false,barrierLocked=false,barrierDebt=0,dashHeld=0,spellShots=[],spellNotice=0;
 function isVoiceSpell(){return currentSpell==="barrier"||currentSpell==="unko";}
@@ -540,7 +541,7 @@ function tickSpellVoice(dt){
   }
 }
 function stageSpellItems(index,platforms,debugSpells=false){
-  if(![2,5,8].includes(index)&&!(index===0&&debugSpells))return [];
+  if(![5,8].includes(index)&&!(index===0&&debugSpells))return [];
   return Object.keys(SPELLS).map((type,i)=>{
     const x=205+i*100;
     return {type,x,y:groundSurfaceAt(platforms,x)-110,locked:false};
@@ -634,10 +635,11 @@ function syncControlsHelp(){
 // independently, so the word bends around a slope or the side of a platform.
 // Keep a 16px clearance below the original 52px-high glyph on flat ground.
 const VOICE_SPACING=52,VOICE_HEIGHT=42,VOICE_HALF=26,VOICE_WALL_CLEAR=28,VOICE_STEP=4,VOICE_MAX_DOWN=Math.tan(20*Math.PI/180);
-function buildVoicePath(platforms,originX,footY,direction,required,support=null){
-  let x=originX,y=footY-VOICE_HEIGHT,distance=0,blocked=false;
+function buildVoicePath(platforms,originX,footY,direction,required,support=null,scale=1){
+  const height=VOICE_HEIGHT*scale,half=VOICE_HALF*scale,wallClear=VOICE_WALL_CLEAR*scale;
+  let x=originX,y=footY-height,distance=0,blocked=false;
   const points=[{x,y,d:0}];
-  const collides=(nx,ny)=>platforms.some(p=>intersectsTerrain({x:nx-VOICE_HALF,y:ny-VOICE_HALF,w:VOICE_HALF*2,h:VOICE_HALF*2},p));
+  const collides=(nx,ny)=>platforms.some(p=>intersectsTerrain({x:nx-half,y:ny-half,w:half*2,h:half*2},p));
   const add=(nx,ny)=>{
     if(collides(nx,ny)){blocked=true;return false;}
     const delta=Math.hypot(nx-x,ny-y);if(delta>1e-6){distance+=delta;x=nx;y=ny;points.push({x,y,d:distance});}
@@ -648,13 +650,13 @@ function buildVoicePath(platforms,originX,footY,direction,required,support=null)
   for(let count=0;distance<required&&!blocked&&count<1200;count++){
     const dx=Math.min(VOICE_STEP,required-distance),nx=x+direction*dx;
     const wall=platforms.filter(p=>p!==support).map(p=>{
-      const edge=direction>0?p.x:p.x+p.w,at=edge-direction*VOICE_WALL_CLEAR,along=(at-x)*direction;
+      const edge=direction>0?p.x:p.x+p.w,at=edge-direction*wallClear,along=(at-x)*direction;
       return {p,edge,at,along,top:surfaceY(p,edge)};
-    }).filter(w=>w.along>=-1e-6&&w.along<=dx+1e-6&&w.top<y+VOICE_HEIGHT&&y+VOICE_HALF>w.top&&y-VOICE_HALF<w.p.y+w.p.h)
+    }).filter(w=>w.along>=-1e-6&&w.along<=dx+1e-6&&w.top<y+height&&y+half>w.top&&y-half<w.p.y+w.p.h)
       .sort((a,b)=>a.along-b.along||a.top-b.top)[0];
     if(wall){
       if(!add(wall.at,y))break;
-      const target=wall.top-VOICE_HEIGHT;
+      const target=wall.top-height;
       while(y>target+1e-6&&!blocked){if(!add(x,Math.max(target,y-VOICE_STEP)))break;}
       if(blocked)break;
       support=wall.p;
@@ -663,16 +665,16 @@ function buildVoicePath(platforms,originX,footY,direction,required,support=null)
     // Across a gap or a sharp downward step, keep absolute height.
     // Rejoin a surface only when it meets the current path, never jump downward.
     if(support){
-      const inSupport=direction>0?nx>=support.x-VOICE_WALL_CLEAR-1e-6&&nx<=support.x+support.w:nx>=support.x&&nx<=support.x+support.w+VOICE_WALL_CLEAR+1e-6;
+      const inSupport=direction>0?nx>=support.x-wallClear-1e-6&&nx<=support.x+support.w:nx>=support.x&&nx<=support.x+support.w+wallClear+1e-6;
       if(!inSupport)support=null;
     }
     if(!support){
-      support=platforms.filter(p=>nx>=p.x&&nx<=p.x+p.w&&Math.abs(surfaceY(p,nx)-(y+VOICE_HEIGHT))<=VOICE_MAX_DOWN*dx+1)
-        .sort((a,b)=>Math.abs(surfaceY(a,nx)-(y+VOICE_HEIGHT))-Math.abs(surfaceY(b,nx)-(y+VOICE_HEIGHT)))[0]||null;
+      support=platforms.filter(p=>nx>=p.x&&nx<=p.x+p.w&&Math.abs(surfaceY(p,nx)-(y+height))<=VOICE_MAX_DOWN*dx+1)
+        .sort((a,b)=>Math.abs(surfaceY(a,nx)-(y+height))-Math.abs(surfaceY(b,nx)-(y+height)))[0]||null;
     }
     let ny=y;
     if(support){
-      const desired=surfaceY(support,nx)-VOICE_HEIGHT;
+      const desired=surfaceY(support,nx)-height;
       if(desired-y>VOICE_MAX_DOWN*dx+1e-6)support=null;
       else ny=desired;
     }
@@ -689,9 +691,9 @@ function sampleVoicePath(path,d){
   return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,d};
 }
 function voiceGlyphs(voice){
-  const letters=Array.from(voice.text),result=[];
+  const letters=Array.from(voice.text),result=[],scale=voice.scale||1;
   for(let i=0;i<letters.length;i++){
-    const j=voice.direction>0?i:letters.length-1-i,d=voice.travel+(j+.5)*VOICE_SPACING;
+    const j=voice.direction>0?i:letters.length-1-i,d=voice.travel+(j+.5)*VOICE_SPACING*scale;
     if(d>voice.path.length+1e-6)continue;
     const point=sampleVoicePath(voice.path,d),a=sampleVoicePath(voice.path,d-9),b=sampleVoicePath(voice.path,d+9);
     const angle=Math.atan2((b.y-a.y)*voice.direction,(b.x-a.x)*voice.direction);
@@ -700,20 +702,32 @@ function voiceGlyphs(voice){
   return result;
 }
 function voiceImpact(voice,x,y,hitEnemy=false){
-  voice.alive=false;spawnVoiceFog(x,y,voice.direction,true);if(hitEnemy)sfx.hit();
-  spawnBurst(x,y,"#d5ed84",16,1.2);spawnRing(x,y,"#d5ed84",22);
+  const brown=voice.hostile,scale=voice.scale||1,color=brown?"#b7794b":"#d5ed84";
+  voice.alive=false;spawnVoiceFog(x,y,voice.direction,true,brown?"#a56742":"#b9d94f",.66,scale);if(hitEnemy)sfx.hit();
+  spawnBurst(x,y,color,16,1.2*scale);spawnRing(x,y,color,22*scale);
+}
+function voiceHitTarget(voice,box){
+  if(voice.hostile){
+    const r=standingRect(player);
+    if(!player.dead&&intersect(box,r)){const point=overlapCenter(box,r);hurtPlayer(false);return point;}
+    return null;
+  }
+  const enemy=enemies.find(e=>e.alive&&intersect(box,standingRect(e)));
+  if(!enemy)return null;
+  const point=overlapCenter(box,standingRect(enemy));damageEnemy(enemy);return point;
 }
 function updateGroundVoice(voice,f){
   voice.travel=Math.min(voice.range,voice.travel+Math.abs(voice.vx)*f);
   const anchor=sampleVoicePath(voice.path,voice.travel);
-  voice.x=anchor.x;voice.y=anchor.y+26;
-  if(voice.travel-(voice.fxTrail||0)>=38){voice.fxTrail=voice.travel;spawnVoiceFog(anchor.x,anchor.y,voice.direction,false,"#b9d94f",.35);}
+  const scale=voice.scale||1,half=VOICE_HALF*scale;
+  voice.x=anchor.x;voice.y=anchor.y+half;
+  if(voice.travel-(voice.fxTrail||0)>=38*scale){voice.fxTrail=voice.travel;spawnVoiceFog(anchor.x,anchor.y,voice.direction,false,voice.hostile?"#a56742":"#b9d94f",.35,scale);}
   const glyphs=voiceGlyphs(voice);
   // Test the leading letters first. An attack still damages at most one enemy.
   for(const glyph of glyphs.sort((a,b)=>b.d-a.d)){
-    const box={x:glyph.x-VOICE_HALF,y:glyph.y-VOICE_HALF,w:VOICE_HALF*2,h:VOICE_HALF*2};
-    const enemy=enemies.find(e=>e.alive&&intersect(box,standingRect(e)));
-    if(enemy){const point=overlapCenter(box,standingRect(enemy));damageEnemy(enemy);voiceImpact(voice,point.x,point.y,true);return;}
+    const box={x:glyph.x-half,y:glyph.y-half,w:half*2,h:half*2};
+    const point=voiceHitTarget(voice,box);
+    if(point){voiceImpact(voice,point.x,point.y,!voice.hostile);return;}
   }
   if(voice.path.blocked&&voice.travel+voice.w>=voice.path.length){
     const end=sampleVoicePath(voice.path,voice.path.length);voiceImpact(voice,end.x,end.y);return;
@@ -721,29 +735,52 @@ function updateGroundVoice(voice,f){
   if(voice.travel>=voice.range){voiceImpact(voice,anchor.x,anchor.y);return;}
   const screenX=voice.x-cameraX;if(voice.direction<0?screenX<-20:screenX>W+20)voice.alive=false;
 }
-function fireVoiceAttack(key){
-  if(mode!=="playing"||awakening||koeItemState!=="collected"||isVoiceSpell()||voiceAttacks.length)return;
-  const voice=VOICE_WORDS[key]||VOICE_WORDS[["p","s","b","v"][Math.floor(Math.random()*4)]];
-  const {text:word,cost,range}=voice,letters=Array.from(word).length,direction=-player.facing;
-  const launchY=player.y-16;
-  if(voiceEnergy<cost){spawnVoiceFog(player.x+direction*28,launchY-22,direction,false,"#ffffff",.14);sfx.voiceFail();return;}
-  voiceEnergy-=cost;syncVoiceUI();
-  // Longer calls retain the existing speed, cost and range.
-  const speed=7.4/(1+(letters-1)*.16);
-  // Keep the voice hitbox clearly above the feet so it does not immediately hit the platform being stood on.
-  // `x` is the rear edge next to the hero: right edge when flying left, left edge when flying right.
-  const attack={text:word,x:player.x+direction*38,y:launchY,vx:direction*speed,direction,w:letters*VOICE_SPACING,h:52,range:W*range,travel:0,alive:true,grounded:!!player.onGround};
+function makeVoiceAttack(body,word,direction,hostile=false){
+  const letters=Array.from(word.text).length,scale=hostile?.5:1;
+  const speed=7.4/(1+(letters-1)*.16),launchY=body.y-16*scale;
+  const attack={text:word.text,x:body.x+direction*(hostile?body.w/2+18:38),y:launchY,vx:direction*speed,direction,
+    w:letters*VOICE_SPACING*scale,h:52*scale,range:W*word.range,travel:0,alive:true,grounded:!!body.onGround,scale,hostile};
   if(attack.grounded){
-    const support=level.platforms.find(p=>player.x+player.w/2>p.x&&player.x-player.w/2<p.x+p.w&&Math.abs(surfaceY(p,player.x)-player.y)<1)||null;
+    const support=level.platforms.find(p=>body.x+body.w/2>p.x&&body.x-body.w/2<p.x+p.w&&Math.abs(surfaceY(p,body.x)-body.y)<1)||null;
     const originSupported=support&&attack.x>=support.x&&attack.x<=support.x+support.w;
-    const footY=originSupported?surfaceY(support,attack.x):player.y;
-    attack.path=buildVoicePath(level.platforms,attack.x,footY,direction,attack.range+attack.w+VOICE_SPACING,originSupported?support:null);
-    attack.y=footY-16;
+    const footY=originSupported?surfaceY(support,attack.x):body.y;
+    attack.path=buildVoicePath(level.platforms,attack.x,footY,direction,attack.range+attack.w+VOICE_SPACING*scale,originSupported?support:null,scale);
+    attack.y=footY-16*scale;
   }
-  voiceAttacks.push(attack);
+  return attack;
+}
+function fireVoiceAttack(key){
+  if(mode!=="playing"||awakening||koeItemState!=="collected"||isVoiceSpell()||voiceAttacks.some(v=>v.alive&&!v.hostile))return;
+  const voice=VOICE_WORDS[key]||VOICE_WORDS[["p","s","b","v"][Math.floor(Math.random()*4)]],direction=-player.facing,launchY=player.y-16;
+  if(voiceEnergy<voice.cost){spawnVoiceFog(player.x+direction*28,launchY-22,direction,false,"#ffffff",.14);sfx.voiceFail();return;}
+  voiceEnergy-=voice.cost;syncVoiceUI();
+  voiceAttacks.push(makeVoiceAttack(player,voice,direction));
   sfx.voiceAttack(key);
   spawnVoiceFog(player.x+direction*28,launchY-22,direction);
   spawnBurst(player.x+direction*30,launchY,"#cce880",8,.75);
+}
+const UNKO_VOICE_MS=2500,UNKO_JUMP_MIN=1000,UNKO_JUMP_MAX=5000;
+function unkoJumpInterval(){return UNKO_JUMP_MIN+Math.random()*(UNKO_JUMP_MAX-UNKO_JUMP_MIN);}
+function fireUnkoBossVoice(e){
+  const direction=Math.sign(player.x-e.x)||e.facing||-1;
+  const attack=makeVoiceAttack(e,VOICE_WORDS.v,direction,true);
+  voiceAttacks.push(attack);sfx.voiceAttack("v");
+  spawnVoiceFog(attack.x,attack.y-11,direction,false,"#a56742",.66,.5);
+  spawnBurst(attack.x,attack.y,"#b7794b",8,.45);
+}
+function updateUnkoBoss(e,dt,f){
+  e.vx=0;e.facing=Math.sign(player.x-e.x)||e.facing;
+  // Start the timers once the hero reaches the visible arena. Never attack offscreen.
+  const engaged=Math.abs(player.x-e.x)<=550;
+  if(engaged){
+    e.hopTimer-=dt;
+    if(e.onGround&&e.hopTimer<=0){e.vy=player.jump;e.onGround=false;e.hopTimer+=unkoJumpInterval();}
+  }
+  moveAndCollide(e,f,level.platforms);
+  if(engaged){
+    e.voiceCd-=dt;
+    if(e.voiceCd<=0){e.voiceCd+=UNKO_VOICE_MS;fireUnkoBossVoice(e);}
+  }
 }
 
 // Local 2D navigation for the game-only homing spell. Segment checks use the
@@ -790,7 +827,7 @@ function planSpellRoute(start,goal,platforms,range){
   return [];
 }
 function fireSpellUnko(key){
-  if(spellShots.some(s=>s.alive)||voiceAttacks.length)return;
+  if(spellShots.some(s=>s.alive)||voiceAttacks.some(v=>v.alive&&!v.hostile))return;
   const v=VOICE_WORDS[key];if(!v||voiceEnergy<v.cost){sfx.voiceFail();return;}
   const x=player.x,y=player.y-player.h*.65;
   if(!spellPointClear(x,y,level.platforms)){sfx.voiceFail();return;}
@@ -840,7 +877,7 @@ function beamTuning(stage){
   ][stage];
 }
 function enemyCanShoot(type,stage=stageIndex){
-  if(type==="shieldRobot"||type==="diver"||type==="flower")return false;
+  if(type==="shieldRobot"||type==="diver"||type==="flower"||type==="unkoBoss")return false;
   if(stage===1)return type==="hopper";
   if(stage===2)return type==="hopper"||type==="flyer";
   return stage>=3;
@@ -849,12 +886,12 @@ function enemyAttackOriginY(enemy){return enemy.y-enemy.h*.85;}
 function makeEnemy(s) {
   const beam=beamTuning(stageIndex);
   const dounkos=s.type==="dounkos",isBoss=s.type==="boss"||dounkos;
-  const shield=s.type==="shieldRobot",diver=s.type==="diver",flower=s.type==="flower";
-  const hp=dounkos?6:isBoss?3:shield?2:1;
+  const shield=s.type==="shieldRobot",diver=s.type==="diver",flower=s.type==="flower",unkoBoss=s.type==="unkoBoss";
+  const hp=dounkos?6:isBoss||unkoBoss?3:shield?2:1;
   return {
-    type:dounkos?"boss":s.type||"walker",dounkos,awakened:false,awakeClock:0,castTime:null,castCd:1300,castFacing:-1,castFired:false,castTarget:null,walkTime:0, phase:s.x*.01, hopTimer:900+s.x%500,
+    type:dounkos?"boss":s.type||"walker",dounkos,awakened:false,awakeClock:0,castTime:null,castCd:1300,castFacing:-1,castFired:false,castTarget:null,walkTime:0, phase:s.x*.01, hopTimer:unkoBoss?unkoJumpInterval():900+s.x%500,voiceCd:UNKO_VOICE_MS,
     beamCd:Number.isFinite(beam.cooldown)?beam.cooldown*.75+s.x%beam.variance:Infinity,
-    x:s.x,y:diver?FLOOR_Y-170:s.type==="flyer"?s.y-105:s.y,w:flower?40:isBoss?78:shield?56:diver?48:42,h:flower?39:isBoss?118:shield?83:diver?47:72,vx:flower?0:isBoss?-.55:-1.0,vy:0,onGround:flower,
+    x:s.x,y:diver?FLOOR_Y-170:s.type==="flyer"?s.y-105:s.y,w:flower?40:unkoBoss?84:isBoss?78:shield?56:diver?48:42,h:flower?39:unkoBoss?player.h*1.5:isBoss?118:shield?83:diver?47:72,vx:flower||unkoBoss?0:isBoss?-.55:-1.0,vy:0,onGround:flower||unkoBoss,
     id:nextEnemyId++,facing:-1, alive:true,hp,maxHp:hp,hitCooldown:0,damageInv:0,laserCd:isBoss&&!dounkos?2500:Infinity,minX:s.x-(dounkos?100:isBoss?45:120),maxX:s.x+(dounkos?100:isBoss?45:120),
     homeX:s.x,flowerColor:flower?Math.round((s.x-4670)/54)%6:0,diveState:"hover",diveClock:0,diveCooldown:760,blockFlash:0
   };
@@ -920,11 +957,11 @@ function spawnBurst(x,y,color,count=8,power=1){
 function spawnRing(x,y,color,radius=16){
   if(rings.length<24)rings.push({x,y,color,radius,life:360,maxLife:360});
 }
-function spawnVoiceFog(x,y,direction=1,impact=false,color="#b9d94f",opacity=.66){
+function spawnVoiceFog(x,y,direction=1,impact=false,color="#b9d94f",opacity=.66,scale=1){
   const count=impact?6:4,life=impact?670:520;
   for(let i=0;i<count&&voiceFog.length<48;i++){
-    const spread=(i-(count-1)/2)*8;
-    voiceFog.push({x:x+Math.random()*10*direction,y:y+spread,vx:direction*(.25+Math.random()*.55),vy:(Math.random()-.6)*.22,radius:(impact?15:12)+Math.random()*8,life,maxLife:life,grow:impact?.047:.032,color,opacity,seed:fxRandom()*Math.PI*2});
+    const spread=(i-(count-1)/2)*8*scale;
+    voiceFog.push({x:x+Math.random()*10*direction,y:y+spread,vx:direction*(.25+Math.random()*.55),vy:(Math.random()-.6)*.22,radius:((impact?15:12)+Math.random()*8)*scale,life,maxLife:life,grow:(impact?.047:.032)*scale,color,opacity,seed:fxRandom()*Math.PI*2});
   }
 }
 // All newly added effects share a small, bounded pool.
@@ -983,6 +1020,7 @@ function awardScore(points){
 }
 function enemyScore(enemy){
   if(enemy.dounkos)return 4;
+  if(enemy.type==="unkoBoss")return 3;
   if(enemy.type==="shieldRobot"||enemy.type==="diver")return 3;
   const base={walker:1,hopper:2,flyer:3}[enemy.type]||1;
   return base+(enemyCanShoot(enemy.type)?1:0);
@@ -994,6 +1032,13 @@ function defeatEnemy(enemy,cause=""){
     const x=4970,y=groundSurfaceAt(level.platforms,x)-player.h/2;
     spellItems.push({type:"dash",x,y,locked:false});
     spawnBurst(x,y,SPELLS.dash.color,26,1.3);spawnRing(x,y,SPELLS.dash.color,35);sfx.shotUnlock();
+  }
+  if(enemy.type==="unkoBoss"&&stageIndex===2){
+    // No hostile voice remains after the encounter; the reward is reachable on foot.
+    for(const voice of voiceAttacks)if(voice.hostile)voice.alive=false;
+    const x=4970,y=groundSurfaceAt(level.platforms,x)-player.h/2;
+    spellItems.push({type:"unko",x,y,locked:false});
+    spawnBurst(x,y,SPELLS.unko.color,26,1.3);spawnRing(x,y,SPELLS.unko.color,35);sfx.shotUnlock();
   }
   if(cause==="stomp")stompKills++;dropKoeItem(enemy);dropShotItem(enemy);dropShotRangeItem(enemy);dropJumpUpItem(enemy);awardScore(enemyScore(enemy));
   if(koeItemState==="collected"){voiceEnergy=Math.min(VOICE_ENERGY_MAX,voiceEnergy+1);syncVoiceUI();}
@@ -1062,7 +1107,7 @@ function updateDiver(e,dt){
     if(t===1){e.diveState="hover";e.diveClock=0;e.diveCooldown=1050;}
   }
 }
-function bossAlive(){return enemies.some(e=>(e.type==="boss"||e.type==="flower")&&e.alive);}
+function bossAlive(){return enemies.some(e=>(e.type==="boss"||e.type==="flower"||e.type==="unkoBoss")&&e.alive);}
 function knockBackFromBoss(enemy){
   if(awakening||barrierActive)return;
   const direction=Math.sign(player.x-enemy.x)||-enemy.facing;
@@ -1198,6 +1243,7 @@ function update(dt) {
     if(e.type!=="diver")e.facing=e.castTime!==null?e.castFacing:Math.sign(e.vx)||-1;
     e.phase+=dt*.003;
     if(e.type==="flower"){e.vx=0;e.vy=0;e.onGround=true;e.y=groundSurfaceAt(level.platforms,e.x);}
+    else if(e.type==="unkoBoss"){updateUnkoBoss(e,dt,f);}
     else if(e.type==="diver"){updateDiver(e,dt);}
     else if(e.type==="flyer"){
       e.x+=e.vx*f;if(e.x<e.minX||e.x>e.maxX)e.vx*=-1;
@@ -1236,7 +1282,7 @@ function update(dt) {
       }else if(player.inv<=0){
         const playerBottom=pr.y+pr.h;
         if(e.type!=="hopper"&&player.vy>2 && playerBottom-er.y<30){
-          damageEnemy(e,"stomp");player.vy=-9;spawnBurst(e.x,e.y-35,"#f5d3a5",16,1.25);spawnRing(e.x,e.y-35,"#ffd59f",24);screenShake=Math.max(screenShake,4);sfx.hit();
+          damageEnemy(e,"stomp");player.vy=-9;if(e.type==="unkoBoss")player.y=er.y;spawnBurst(e.x,e.y-35,"#f5d3a5",16,1.25);spawnRing(e.x,e.y-35,"#ffd59f",24);screenShake=Math.max(screenShake,4);sfx.hit();
         } else hurtPlayer(false);
       }
     }
@@ -1266,23 +1312,20 @@ function update(dt) {
   shots=shots.filter(s=>s.alive);
   if(awakening)return;
 
-  // Voice attacks have no world-range cap. They clear only after leaving the camera view or on impact.
+  // Player and enemy voices share the terrain, range and one-hit collision rules.
   for(const voice of voiceAttacks){
     if(awakening)break;
     if(!voice.alive)continue;
     if(voice.grounded&&voice.path){updateGroundVoice(voice,f);continue;}
+    const scale=voice.scale||1,brown=voice.hostile,gas=brown?"#a56742":"#b9d94f",hitColor=brown?"#b7794b":"#d5ed84";
     const stepX=voice.vx*f,remaining=voice.range-voice.travel,moveX=Math.sign(stepX)*Math.min(Math.abs(stepX),remaining);
     voice.x+=moveX;voice.travel+=Math.abs(moveX);
-    if(voice.travel-(voice.fxTrail||0)>=38){voice.fxTrail=voice.travel;spawnVoiceFog(voice.x,voice.y-23,voice.direction,false,"#b9d94f",.35);}
+    if(voice.travel-(voice.fxTrail||0)>=38*scale){voice.fxTrail=voice.travel;spawnVoiceFog(voice.x,voice.y-23*scale,voice.direction,false,gas,.35,scale);}
     const vr={x:voice.direction<0?voice.x-voice.w:voice.x,y:voice.y-voice.h,w:voice.w,h:voice.h};
     const hitPlatform=level.platforms.some(p=>intersectsTerrain(vr,p));
-    let hitEnemy=false,hitPoint=null;
-    for(const e of enemies){
-      const enemyRect=standingRect(e);
-      if(e.alive&&intersect(vr,enemyRect)){hitPoint=overlapCenter(vr,enemyRect);damageEnemy(e);hitEnemy=true;break;}
-    }
-    if(hitPlatform||hitEnemy){voice.alive=false;const point=hitPoint||{x:voice.x,y:voice.y-24};spawnVoiceFog(point.x,point.y,voice.direction,true);if(hitEnemy)sfx.hit();spawnBurst(point.x,point.y,"#d5ed84",16,1.2);spawnRing(point.x,point.y,"#d5ed84",22);continue;}
-    if(voice.travel>=voice.range){voice.alive=false;spawnVoiceFog(voice.x,voice.y-24,voice.direction,true,"#b9d94f",.4);spawnBurst(voice.x,voice.y-24,"#d5ed84",10,1);continue;}
+    const hitPoint=voiceHitTarget(voice,vr);
+    if(hitPlatform||hitPoint){const point=hitPoint||{x:voice.x,y:voice.y-24*scale};voiceImpact(voice,point.x,point.y,!!hitPoint&&!brown);continue;}
+    if(voice.travel>=voice.range){voice.alive=false;spawnVoiceFog(voice.x,voice.y-24*scale,voice.direction,true,gas,.4,scale);spawnBurst(voice.x,voice.y-24*scale,hitColor,10,scale);continue;}
     const screenX=voice.x-cameraX;
     if(voice.direction<0?screenX<-20:screenX>W+20)voice.alive=false;
   }
@@ -1420,6 +1463,7 @@ function drawSprite(o,isEnemy=false){
   if(isEnemy&&o.type==="shieldRobot"){drawShieldRobot(o);return;}
   if(isEnemy&&o.type==="diver"){drawDiver(o);return;}
   if(isEnemy&&o.type==="flower"){drawFlower(o);return;}
+  if(isEnemy&&o.type==="unkoBoss"){drawUnkoBoss(o);return;}
   const frame=SPRITE_TILES[isEnemy?1:0][spriteFrame(o,isEnemy)];
   const nativeFacing=isEnemy?-1:1;
   const flip=o.facing!==nativeFacing;
@@ -1443,6 +1487,17 @@ function drawSprite(o,isEnemy=false){
   ctx.restore();
 }
 
+function drawUnkoBoss(e){
+  const x=e.x-cameraX,drawH=PLAYER_DRAW_HEIGHT*1.5,drawW=drawH*112/144;
+  if(x<-drawW||x>W+drawW)return;
+  ctx.save();ctx.translate(x,e.y);
+  ctx.fillStyle="#40271555";ctx.beginPath();ctx.ellipse(0,1,38,6,0,0,Math.PI*2);ctx.fill();
+  if(e.hitCooldown>0&&Math.floor(performance.now()/55)%2===0)ctx.globalAlpha=.5;
+  ctx.scale(e.facing<0?-1:1,1);
+  if(unkoBossAtlas.complete&&unkoBossAtlas.naturalWidth===112){ctx.drawImage(unkoBossAtlas,-drawW/2,-drawH,drawW,drawH);}
+  else{ctx.fillStyle="#85502c";ctx.beginPath();ctx.ellipse(0,-45,45,44,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(0,-94,30,35,0,0,Math.PI*2);ctx.fill();}
+  ctx.restore();
+}
 function drawFlower(e){
   const x=e.x-cameraX;
   if(x<-55||x>W+55)return;
@@ -2095,37 +2150,39 @@ function drawShots(){
     ctx.beginPath(); ctx.arc(x,y,s.r,0,Math.PI*2); ctx.fill(); ctx.stroke();ctx.shadowBlur=0;
   }
 }
-function drawGasPuff(x,y,r,alpha,seed=0,neutral=false){
+function drawGasPuff(x,y,r,alpha,seed=0,neutral=false,brown=false){
   if(x+r*1.8<-15||x-r*1.8>W+15||y+r<-10||y-r>H+10||alpha<=0)return;
   ctx.save();ctx.translate(x,y);ctx.rotate(Math.sin(seed)*.16);ctx.scale(1.28,.92);
   ctx.globalAlpha=alpha;
   const g=ctx.createRadialGradient(-r*.23,-r*.22,1,0,0,r);
-  g.addColorStop(0,neutral?"#ffffffcf":"#ecffaccf");g.addColorStop(.48,neutral?"#d7e0eb93":"#bddb569f");g.addColorStop(.78,neutral?"#aab3c33d":"#78922582");g.addColorStop(1,"#91ae2b00");
+  g.addColorStop(0,brown?"#e5b083cf":neutral?"#ffffffcf":"#ecffaccf");g.addColorStop(.48,brown?"#b4784b9f":neutral?"#d7e0eb93":"#bddb569f");g.addColorStop(.78,brown?"#86503582":neutral?"#aab3c33d":"#78922582");g.addColorStop(1,brown?"#8b512900":"#91ae2b00");
   ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();
   ctx.restore();
 }
 function drawVoiceAttacks(){
   for(const voice of voiceAttacks){
+    if(!voice.alive)continue;
+    const scale=voice.scale||1,brown=!!voice.hostile;
+    const style=()=>{ctx.font=(48*scale)+"px RushDisplay, sans-serif";ctx.textBaseline="middle";ctx.lineJoin="round";ctx.lineWidth=7*scale;
+      ctx.strokeStyle=brown?"#4c291a":"#3e5024";ctx.fillStyle=brown?"#bf7944":"#eaff9b";ctx.shadowColor=brown?"#edbd86":"#cce879";ctx.shadowBlur=9*scale;};
     if(voice.grounded&&voice.path){
       const glyphs=voiceGlyphs(voice),t=voice.travel/24;
-      for(let i=0;i<glyphs.length;i++){const g=glyphs[i];drawGasPuff(g.x-cameraX,g.y,34+4*Math.sin(t+i*2),.91,t+i);drawGasPuff(g.x-cameraX,g.y+10,23,.55,t+i*1.8);}
+      for(let i=0;i<glyphs.length;i++){const g=glyphs[i];drawGasPuff(g.x-cameraX,g.y,(34+4*Math.sin(t+i*2))*scale,.91,t+i,false,brown);drawGasPuff(g.x-cameraX,g.y+10*scale,23*scale,.55,t+i*1.8,false,brown);}
       for(const g of glyphs){
         if(g.x-cameraX<-60||g.x-cameraX>W+60)continue;
-        ctx.save();ctx.translate(g.x-cameraX,g.y);ctx.rotate(g.angle);ctx.font="48px RushDisplay, sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.lineJoin="round";ctx.lineWidth=7;ctx.strokeStyle="#3e5024";ctx.fillStyle="#eaff9b";ctx.shadowColor="#cce879";ctx.shadowBlur=9;
+        ctx.save();ctx.translate(g.x-cameraX,g.y);ctx.rotate(g.angle);style();ctx.textAlign="center";
         ctx.strokeText(g.text,0,0);ctx.fillText(g.text,0,0);ctx.restore();
       }
       continue;
     }
-    const x=voice.x-cameraX,t=voice.travel/24,dir=voice.direction,y=voice.y-26;
-    const cells=Math.min(10,Math.max(2,Math.ceil(voice.w/34)));
-    // Layered gas lobes move with the attack, without modifying the hit box.
+    const x=voice.x-cameraX,t=voice.travel/24,dir=voice.direction,y=voice.y-26*scale;
+    const cells=Math.min(10,Math.max(2,Math.ceil(voice.w/(34*scale))));
     for(let i=0;i<cells;i++){
-      const sx=x+dir*(voice.w*(i+.5)/cells),sy=y+Math.sin(i*1.8+t)*10;
-      drawGasPuff(sx,sy,32+7*Math.sin(i*2.2+t),.93,i+t);
-      drawGasPuff(sx-dir*9,sy+14,23,.60,i*1.7+t);
+      const sx=x+dir*(voice.w*(i+.5)/cells),sy=y+Math.sin(i*1.8+t)*10*scale;
+      drawGasPuff(sx,sy,(32+7*Math.sin(i*2.2+t))*scale,.93,i+t,false,brown);
+      drawGasPuff(sx-dir*9*scale,sy+14*scale,23*scale,.60,i*1.7+t,false,brown);
     }
-    ctx.save();ctx.font="48px RushDisplay, sans-serif";ctx.textAlign=dir<0?"right":"left";ctx.textBaseline="middle";
-    ctx.lineJoin="round";ctx.lineWidth=7;ctx.strokeStyle="#3e5024";ctx.fillStyle="#eaff9b";ctx.shadowColor="#cce879";ctx.shadowBlur=9;
+    ctx.save();style();ctx.textAlign=dir<0?"right":"left";
     ctx.strokeText(voice.text,x,y);ctx.fillText(voice.text,x,y);ctx.restore();
   }
 }
@@ -2153,7 +2210,7 @@ function drawParticles(){
     ctx.globalAlpha=alpha*.54;ctx.fillStyle="#fff8e9";ctx.fillRect(x-1,y-1,2,2);
   }
   ctx.shadowBlur=0;
-  for(const fog of voiceFog){const fade=Math.max(0,fog.life/fog.maxLife);drawGasPuff(fog.x-cameraX,fog.y,fog.radius,fade*fade*fog.opacity,fog.seed||0,fog.color==="#ffffff");}
+  for(const fog of voiceFog){const fade=Math.max(0,fog.life/fog.maxLife);drawGasPuff(fog.x-cameraX,fog.y,fog.radius,fade*fade*fog.opacity,fog.seed||0,fog.color==="#ffffff",fog.color==="#a56742");}
   for(const ring of rings){
     const a=Math.max(0,ring.life/ring.maxLife),x=ring.x-cameraX,y=ring.y;
     ctx.globalAlpha=a*.8;ctx.strokeStyle=ring.color;ctx.lineWidth=2+a*3;ctx.shadowColor=ring.color;ctx.shadowBlur=10;ctx.beginPath();ctx.arc(x,y,ring.radius,0,Math.PI*2);ctx.stroke();
@@ -2239,8 +2296,8 @@ function drawUI(){
     ctx.textAlign="right";ctx.fillText(flowerRemaining+" / "+flowers.length,614,98);ctx.textAlign="left";
     for(let i=0;i<flowers.length;i++){ctx.fillStyle=flowers[i].alive?"#f4a8dc":"#402b45";ctx.fillRect(344+i*46,106,40,7);}
   }
-  const boss=enemies.find(e=>e.alive&&(e.type==="boss"||e.dounkos||e.type==="dounkos")&&e.x>cameraX-70&&e.x<cameraX+W+70);
- if(boss){hudPanel(330,78,298,43,"#ff909e");ctx.font="12px RushDisplay, sans-serif";ctx.fillStyle="#ffdbe3";ctx.fillText(boss.dounkos?(boss.awakened?"ドウンコス / PHASE II":"ドウンコス"):"BOSS",344,99);ctx.fillStyle="#43273c";ctx.fillRect(344,105,270,7);ctx.fillStyle="#ff7d9d";ctx.fillRect(344,105,270*clamp(boss.hp/boss.maxHp,0,1),7);}
+  const boss=enemies.find(e=>e.alive&&(e.type==="boss"||e.dounkos||e.type==="dounkos"||e.type==="unkoBoss")&&e.x>cameraX-70&&e.x<cameraX+W+70);
+ if(boss){hudPanel(330,78,298,43,"#ff909e");ctx.font="12px RushDisplay, sans-serif";ctx.fillStyle="#ffdbe3";ctx.fillText(boss.type==="unkoBoss"?"中ボス：うんこ":boss.dounkos?(boss.awakened?"ドウンコス / PHASE II":"ドウンコス"):"BOSS",344,99);ctx.fillStyle="#43273c";ctx.fillRect(344,105,270,7);ctx.fillStyle="#ff7d9d";ctx.fillRect(344,105,270*clamp(boss.hp/boss.maxHp,0,1),7);}
  ctx.restore();
 }
 function render(){

@@ -123,7 +123,7 @@ try{
    await image(prefix+'-snake-slope');
  };
  const seeSpells=async(prefix,mobile)=>{
-   await ev('debugMode=true;debugStartStage(3,false);enemies=[];mode="visual-snapshot";player.x=120;player.y=455;player.onGround=true;cameraX=0;render()');
+   await ev('debugMode=true;debugStartStage(6,false);enemies=[];mode="visual-snapshot";player.x=120;player.y=455;player.onGround=true;cameraX=0;render()');
    assert(await ev('Object.values(spellImages).every(i=>i.complete&&i.naturalWidth>0)&&spellItems.length===3'));await image(prefix+'-spell-pickups');
    await ev('mode="playing";player.x=spellItems[0].x;player.y=spellItems[0].y+player.h/2;updateSpellItems();render()');
    assert(await ev('currentSpell==="barrier"&&spellNotice>0&&mode==="playing"'));await image(prefix+'-spell-cutin');
@@ -168,6 +168,29 @@ try{
  await seeFX('mobile',true);
  await seeAwakening('mobile',true);
  await seeFlowers('desktop',false);await seeFlowers('mobile',true);
+ const seeUnkoBoss=async(prefix,mobile)=>{
+   await load(mobile?932:1280,mobile?430:800,mobile);
+   const press=mobile?tap:click;
+   await press('debugToggle');await ev('document.getElementById("debugStage").value="3";document.getElementById("debugLoadout").checked=false;');await press('debugLaunch');
+   assert(await ev('stageIndex===2 && spellItems.length===0 && unkoBossAtlas.complete && unkoBossAtlas.naturalWidth===112'));
+   await ev('enemies=enemies.filter(e=>e.type==="unkoBoss");var ub3=enemies[0];player.x=4550;player.y=455;player.onGround=true;player.vy=0;player.inv=0;player.hp=3;cameraX=4240;ub3.hopTimer=5000;ub3.voiceCd=2500;mode="visual-snapshot";render()');
+   await image(prefix+'-unko-boss');
+   await ev('fireUnkoBossVoice(ub3);render()');assert(await ev('voiceAttacks.length===1&&voiceAttacks[0].hostile&&voiceAttacks[0].grounded&&voiceAttacks[0].scale===.5'));
+   await image(prefix+'-unko-voice');await ev('mode="playing"');
+   for(let i=0;i<50&&await ev('player.hp===3');i++)await sleep(50);
+   assert(await ev('player.hp===2&&ub3.hp===3'));await image(prefix+'-unko-hit');
+   await ev('debugStartStage(3,false);enemies=enemies.filter(e=>e.type==="unkoBoss");ub3=enemies[0];player.x=4760;player.y=300;player.onGround=true;player.vy=0;player.inv=0;player.hp=3;cameraX=4240;ub3.hopTimer=5000;ub3.voiceCd=2500;');
+   if(mobile){const a=await center('stick');await touch('touchStart',[a]);await touch('touchMove',[{x:a.x+42,y:a.y}]);await sleep(430);await touch('touchEnd',[]);}
+   else {await key('keyDown','d','KeyD');await sleep(430);await key('keyUp','d','KeyD');}
+   assert(await ev('player.x>4840'));
+   await ev('for(let i=0;i<3;i++){ub3.hitCooldown=0;player.x=ub3.x;player.y=ub3.y-ub3.h-4;player.vy=8;player.onGround=false;player.inv=0;update(16.6667);}mode="visual-snapshot";render()');
+   assert(await ev('!bossAlive()&&spellItems.length===1&&spellItems[0].type==="unko"'));await image(prefix+'-unko-reward');
+   await ev('mode="playing";player.x=spellItems[0].x;player.y=455;updateSpellItems();render()');
+   assert(await ev('currentSpell==="unko"&&document.getElementById("voice").textContent==="うん◯"'));
+   await image(prefix+'-unko-equipped');
+ };
+ await seeUnkoBoss('desktop',false);await seeUnkoBoss('mobile',true);
+
  await load(430,932,true);assert(await ev('getComputedStyle(document.getElementById("rotate")).display==="grid"'));await image('mobile-portrait');
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  console.log('PASS Chrome: desktop real click/key movement/jump/pause; all 10 stages; clear/dead; mobile real touch movement/jump, debug panel bounds, boss awakening (actual collision, freeze and phase II; legacy audio API on mobile), portrait orientation; gas/landing/defeat/hurt, RAF hit-stop recovery, desktop/mobile slope traversal, 10 slope snapshots, terrain voice wall glyphs; three spell pickups, cut-in, keyboard/touch barrier/charge/dash; fonts; 0 JS errors and 0 external requests');
