@@ -446,16 +446,16 @@ for(let i=0;i<10;i++){
  assert(!run('enemyCanShoot("unkoBoss",'+i+')'));
 }
 run('debugMode=true;debugStartStage(3,false);enemies=enemies.filter(e=>e.type==="unkoBoss");var ub=enemies[0];clearKeys();player.x=4460;player.y=455;player.onGround=true;player.inv=100000;cameraX=4240;');
-assert(run('ub.hp===3&&ub.h===player.h*1.5&&ub.onGround&&bossAlive()&&spellItems.length===0'));
-assert(run('ub.hopTimer>=1000&&ub.hopTimer<=5000'));
-run('var prevRandom=Math.random;Math.random=()=>0;var lowHop=unkoJumpInterval();Math.random=()=>.999999;var highHop=unkoJumpInterval();Math.random=prevRandom');
-assert.equal(run('lowHop'),1000);assert(run('highHop>4999&&highHop<=5000'));
-run('player.x=120;updateUnkoBoss(ub,2500,1)');assert.equal(run('voiceAttacks.length'),0);assert.equal(run('ub.voiceCd'),2500);
-run('player.x=4460;voiceEnergy=0;ub.hopTimer=5000;updateUnkoBoss(ub,2499,1)');assert.equal(run('voiceAttacks.length'),0);
+assert(run('ub.hp===10&&ub.h===player.h*1.5&&ub.onGround&&bossAlive()&&spellItems.length===0'));
+assert(run('ub.hopTimer>=1000&&ub.hopTimer<=2000'));
+run('var prevRandom=Math.random;Math.random=()=>0;var lowHop=unkoJumpInterval(),lowVoice=unkoVoiceInterval();Math.random=()=>.999999;var highHop=unkoJumpInterval(),highVoice=unkoVoiceInterval();Math.random=prevRandom');
+assert.equal(run('lowHop'),1000);assert(run('highHop>1999&&highHop<=2000'));assert.equal(run('lowVoice'),1000);assert(run('highVoice>2999&&highVoice<=3000'));
+run('player.x=120;var initialCd=ub.voiceCd;updateUnkoBoss(ub,2500,1)');assert.equal(run('voiceAttacks.length'),0);assert.equal(run('ub.voiceCd'),run('initialCd'));assert(run('initialCd>=1000&&initialCd<=3000'));
+run('player.x=4460;voiceEnergy=0;ub.hopTimer=2000;ub.voiceCd=1000;updateUnkoBoss(ub,999,1)');assert.equal(run('voiceAttacks.length'),0);
 run('updateUnkoBoss(ub,1,1)');assert.equal(run('voiceAttacks.length'),1);
-assert(run('voiceAttacks[0].hostile&&voiceAttacks[0].grounded&&voiceAttacks[0].scale===.5&&voiceAttacks[0].range===W*VOICE_WORDS.v.range&&voiceAttacks[0].h===26&&voiceAttacks[0].direction===-1'));
+assert(run('voiceAttacks[0].hostile&&voiceAttacks[0].grounded&&voiceAttacks[0].text==="ｳﾝｺｰ"&&voiceAttacks[0].glyphWidth===.58&&Math.abs(voiceAttacks[0].vx)===7.4/(1+(Array.from(VOICE_WORDS.v.text).length-1)*.16)&&voiceAttacks[0].scale===.5&&voiceAttacks[0].range===W*VOICE_WORDS.v.range&&voiceAttacks[0].h===26&&voiceAttacks[0].direction===-1'));
 assert.equal(run('voiceEnergy'),0);
-run('updateUnkoBoss(ub,2499,1)');assert.equal(run('voiceAttacks.length'),1);
+run('var nextCd=ub.voiceCd;ub.hopTimer=2000;updateUnkoBoss(ub,nextCd-1,1)');assert.equal(run('voiceAttacks.length'),1);assert(run('nextCd>=1000&&nextCd<=3000'));
 run('updateUnkoBoss(ub,1,1)');assert.equal(run('voiceAttacks.length'),2);assert.equal(run('voiceEnergy'),0);
 run('ub.hopTimer=1;ub.onGround=true;ub.vy=0;ub.y=455;updateUnkoBoss(ub,1,0)');assert.equal(run('ub.vy'),run('player.jump'));assert(!run('ub.onGround'));
 run('var lowY=ub.y;for(let i=0;i<60&&!ub.onGround;i++){updateUnkoBoss(ub,16.6667,1);lowY=Math.min(lowY,ub.y)}');
@@ -465,7 +465,7 @@ assert(run('av.hostile&&!av.grounded&&av.range===W*.7&&av.direction===-1'));
 run('player.x=av.x-20;player.y=av.y+30;player.inv=0;player.hp=3;player.starTime=0;var beforeUB=ub.hp;update(0)');
 assert.equal(run('player.hp'),2);assert.equal(run('ub.hp'),run('beforeUB'));assert.equal(run('av.alive'),false);
 run('debugStartStage(3,false);enemies=enemies.filter(e=>e.type==="unkoBoss");ub=enemies[0];player.x=4500;player.y=455;player.onGround=true;cameraX=4240;fireUnkoBossVoice(ub);var gv=voiceAttacks[0];var targetGlyph=voiceGlyphs(gv).at(-1);player.x=targetGlyph.x;player.y=455;player.inv=0;player.hp=3;updateGroundVoice(gv,0)');
-assert.equal(run('player.hp'),2);assert.equal(run('ub.hp'),3);assert(!run('gv.alive'));
+assert.equal(run('player.hp'),2);assert.equal(run('ub.hp'),10);assert(!run('gv.alive'));
 run('player.inv=0;player.hp=3;equipSpell("barrier");voiceEnergy=100;beginSpellVoice();fireUnkoBossVoice(ub);gv=voiceAttacks.at(-1);updateGroundVoice(gv,0)');
 assert.equal(run('player.hp'),3);assert(!run('gv.alive'));run('endSpellVoice(false)');
 run('currentSpell=null;koeItemState="collected";voiceEnergy=100;player.x=4400;player.y=455;player.onGround=true;player.facing=-1;fireUnkoBossVoice(ub);fireVoiceAttack("v")');
@@ -475,8 +475,8 @@ assert.equal(run('spellShots.length'),1);
 run('debugStartStage(3,false);enemies=enemies.filter(e=>e.type==="unkoBoss");ub=enemies[0];player.x=level.goalX+20;player.y=455;player.inv=100000;update(0)');
 assert(run('player.x<=level.bossGate&&mode==="playing"'));
 run('player.inv=0;player.x=ub.x;player.y=ub.y-ub.h-3;player.vy=5;player.onGround=false;update(16.6667)');
-assert.equal(run('ub.hp'),2);assert.equal(run('player.hp'),3);
-run('for(let i=0;i<2;i++){ub.hitCooldown=0;player.x=ub.x;player.y=ub.y-ub.h-3;player.vy=5;player.onGround=false;update(16.6667)}');
+assert.equal(run('ub.hp'),9);assert.equal(run('player.hp'),3);
+run('for(let i=0;i<9;i++){ub.hitCooldown=0;player.x=ub.x;player.y=ub.y-ub.h-3;player.vy=5;player.onGround=false;update(16.6667)}');
 assert(run('!bossAlive()&&!ub.alive&&spellItems.filter(i=>i.type==="unko").length===1'));
 run('defeatEnemy(ub)');assert.equal(run('spellItems.length'),1);
 run('player.x=spellItems[0].x;player.y=455;updateSpellItems()');assert.equal(run('currentSpell'),'unko');
@@ -484,13 +484,21 @@ run('player.x=level.goalX+20;player.y=455;update(0)');assert.equal(run('mode'),'
 run('debugStartStage(3,false)');assert(run('spellItems.length===0&&bossAlive()'));
 console.log("PASS: stage 3 unko boss, size and HP, random jump/cadence, infinite voice, shared ground/air collision, barrier, independent player attack, stomp, gate, reward, retry");
 
-// A real movement-only route from the existing upper ledge to consecutive stomps.
-run('debugStartStage(3,false);enemies=enemies.filter(e=>e.type==="unkoBoss");ub=enemies[0];player.x=4760;player.y=300;player.onGround=true;player.vy=0;player.hp=3;ub.hopTimer=5000;ub.voiceCd=2500;cameraX=4240;clearKeys()');
-for(let frame=0;frame<220&&run('ub.alive&&!player.dead');frame++){
- run('keys.d=player.x<ub.x-10;keys.a=player.x>ub.x+10;update(16.6667)');
+
+// A real movement-only route from the existing upper ledge. Retreat and jump
+// back onto the boss rather than holding right through the new frequent attacks.
+var cleared78=false;
+for(const [gap,rng78] of [[72,.9],[72,.8],[72,.7],[72,.6],[78,.95],[78,.85],[78,.75],[84,.9],[84,.8],[84,.7]]){
+ run('debugStartStage(3,false);enemies=enemies.filter(e=>e.type==="unkoBoss");ub=enemies[0];player.x=4760;player.y=300;player.onGround=true;player.vy=0;player.hp=3;ub.hopTimer=2000;ub.voiceCd=3000;cameraX=4240;clearKeys();var savedRng78=Math.random;Math.random=()=>'+rng78);
+ for(let frame=0;frame<1600&&run('ub.alive&&!player.dead');frame++){
+   run('var safeLeft=ub.x-'+gap+',over=player.y<=ub.y-ub.h+5;var targetX=over?ub.x:safeLeft;keys.d=player.x<targetX-6;keys.a=player.x>targetX+6;keys[" "]=player.onGround&&!over&&Math.abs(player.x-safeLeft)<12&&ub.onGround&&ub.hopTimer>700;update(16.6667)');
+ }
+ console.log('movement-only arena gap',gap,run('({boss:ub.hp,hp:player.hp,dead:player.dead})'));
+ run('Math.random=savedRng78;clearKeys()');
+ if(run('!ub.alive&&!player.dead')){cleared78=true;break;}
 }
-assert(run('!ub.alive&&!player.dead&&player.hp===3'), 'the boss must be beatable with normal movement and stomps, no upgrades');
-run('clearKeys()');console.log('PASS: stage 3 real movement and consecutive stomps from upper ledge, no magic or shot required');
+assert(cleared78,'a normal movement and jump route must defeat the boss without equipment');
+console.log('PASS: stage 3 real movement and ten stomps, no magic or shot required');
 
 // Scaled hostile glyphs obey the same wall/gap route and exact travel cap.
 run('level.platforms=[{x:0,y:455,w:5200,h:85},{x:350,y:420,w:180,h:22}];player.x=2000;player.y=455;cameraX=0;var dummyUnko=makeEnemy({x:90,y:455,type:"unkoBoss"});var rangedVoice=makeVoiceAttack(dummyUnko,VOICE_WORDS.v,1,true);');

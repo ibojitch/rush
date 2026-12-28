@@ -175,17 +175,17 @@ try{
    const press=mobile?tap:click;
    await press('debugToggle');await ev('document.getElementById("debugStage").value="3";document.getElementById("debugLoadout").checked=false;');await press('debugLaunch');
    assert(await ev('stageIndex===2 && spellItems.length===0 && unkoBossAtlas.complete && unkoBossAtlas.naturalWidth===112'));
-   await ev('enemies=enemies.filter(e=>e.type==="unkoBoss");var ub3=enemies[0];player.x=4550;player.y=455;player.onGround=true;player.vy=0;player.inv=0;player.hp=3;cameraX=4240;ub3.hopTimer=5000;ub3.voiceCd=2500;mode="visual-snapshot";render()');
+   await ev('enemies=enemies.filter(e=>e.type==="unkoBoss");var ub3=enemies[0];player.x=4550;player.y=455;player.onGround=true;player.vy=0;player.inv=0;player.hp=3;cameraX=4240;ub3.hopTimer=2000;ub3.voiceCd=3000;mode="visual-snapshot";render()');
    await image(prefix+'-unko-boss');
-   await ev('fireUnkoBossVoice(ub3);render()');assert(await ev('voiceAttacks.length===1&&voiceAttacks[0].hostile&&voiceAttacks[0].grounded&&voiceAttacks[0].scale===.5'));
+   await ev('fireUnkoBossVoice(ub3);render()');assert(await ev('voiceAttacks.length===1&&voiceAttacks[0].hostile&&voiceAttacks[0].grounded&&voiceAttacks[0].text==="ｳﾝｺｰ"&&voiceAttacks[0].scale===.5'));
    await image(prefix+'-unko-voice');await ev('mode="playing"');
    for(let i=0;i<50&&await ev('player.hp===3');i++)await sleep(50);
-   assert(await ev('player.hp===2&&ub3.hp===3'));await image(prefix+'-unko-hit');
-   await ev('debugStartStage(3,false);enemies=enemies.filter(e=>e.type==="unkoBoss");ub3=enemies[0];player.x=4760;player.y=300;player.onGround=true;player.vy=0;player.inv=0;player.hp=3;cameraX=4240;ub3.hopTimer=5000;ub3.voiceCd=2500;');
+   assert(await ev('player.hp===2&&ub3.hp===10'));await image(prefix+'-unko-hit');
+   await ev('debugStartStage(3,false);enemies=enemies.filter(e=>e.type==="unkoBoss");ub3=enemies[0];player.x=4760;player.y=300;player.onGround=true;player.vy=0;player.inv=0;player.hp=3;cameraX=4240;ub3.hopTimer=2000;ub3.voiceCd=3000;');
    if(mobile){const a=await center('stick');await touch('touchStart',[a]);await touch('touchMove',[{x:a.x+42,y:a.y}]);await sleep(430);await touch('touchEnd',[]);}
    else {await key('keyDown','d','KeyD');await sleep(430);await key('keyUp','d','KeyD');}
    assert(await ev('player.x>4840'));
-   await ev('for(let i=0;i<3;i++){ub3.hitCooldown=0;player.x=ub3.x;player.y=ub3.y-ub3.h-4;player.vy=8;player.onGround=false;player.inv=0;update(16.6667);}mode="visual-snapshot";render()');
+   await ev('for(let i=0;i<10;i++){ub3.hitCooldown=0;player.x=ub3.x;player.y=ub3.y-ub3.h-4;player.vy=8;player.onGround=false;player.inv=0;update(16.6667);}mode="visual-snapshot";render()');
    assert(await ev('!bossAlive()&&spellItems.length===1&&spellItems[0].type==="unko"'));await image(prefix+'-unko-reward');
    await ev('mode="playing";player.x=spellItems[0].x;player.y=455;updateSpellItems();render()');
    assert(await ev('currentSpell==="unko"&&document.getElementById("voice").textContent==="うん◯"'));
