@@ -60,3 +60,11 @@ test("a stream that stops advancing falls back after a bounded wait",async()=>{
  const {a,update,media}=fixture();a.setPlaying(true,2);await flush();update(2,0,100);update(2,0,8000);
  assert.equal(a.stage3Clock().state,"unavailable");assert(media[0].paused);
 });
+
+test("Range-free Ogg can play with Infinity or unknown duration; source duration substituted only for this fixed track",async()=>{
+ const {a,update,media}=fixture();a.setPlaying(true,2);await flush();const m=media[0];
+ for(const duration of [Infinity,NaN,0]){m.duration=duration;m.currentTime+=1;update();const c=a.stage3Clock();assert.equal(c.state,"playing");assert.equal(c.duration,263.56);assert.equal(c.durationSource,"known-file");assert.equal(c.time,m.currentTime);}
+ m.duration=264.76;assert.equal(a.stage3Clock().duration,264.76);assert.equal(a.stage3Clock().durationSource,"media");
+ m.duration=Infinity;m.seeking=true;assert.equal(a.stage3Clock().state,"waiting");m.seeking=false;
+ m.readyState=1;assert.equal(a.stage3Clock().state,"waiting");m.readyState=4;a.setPlaying(false,2);assert.equal(a.stage3Clock().state,"suspended");
+});

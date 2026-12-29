@@ -5,7 +5,7 @@
   let musicTimer=0,musicStep=0;
   // Stage 3 uses a user-owned, 64 kbps Opus recording. Stream through the
   // browser's media element rather than decoding the entire 4-minute song to RAM.
-  const STAGE3_BGM="assets/stage03-bgm.ogg?v=0.76";
+  const STAGE3_BGM="assets/stage03-bgm.ogg?v=0.76", STAGE3_DURATION=263.56;
   let track=null,trackFailed=false,trackPending=false,trackWait=0,trackToken=0;
   let trackEpoch=0,trackStall=0,trackPosition=null;
   let musicPlaying=false,musicStage=-1,musicStar=false;
@@ -150,8 +150,13 @@
     if(trackFailed||typeof root.Audio!=="function")return {state:"unavailable"};
     if(!musicPlaying||musicStage!==2||musicStar)return {state:"suspended"};
     if(!track||trackPending||track.paused||track.seeking||track.readyState<2)return {state:"waiting"};
-    if(!Number.isFinite(track.duration)||track.duration<=0)return {state:"waiting"};
-    return {state:"playing",time:track.currentTime,duration:track.duration,epoch:trackEpoch};
+    const time=track.currentTime, reported=track.duration;
+    if(!Number.isFinite(time)||time<0)return {state:"waiting"};
+    // Cloudflare Pages ignores Range for Ogg; Chromium plays it normally but
+    // can report Infinity until EOF. The version-pinned file is known to be
+    // 263.56 s. Keep finite metadata (including mismatches) authoritative.
+    const duration=Number.isFinite(reported)&&reported>0?reported:STAGE3_DURATION;
+    return {state:"playing",time,duration,epoch:trackEpoch,durationSource:duration===reported?"media":"known-file"};
   }
   root.RushSound={audio,setMuted,resetMusic,updateMusic,setPlaying,stage3Clock,sfx};
 })(globalThis);

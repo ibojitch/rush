@@ -15,3 +15,11 @@ test("clock mismatch and lips",()=>{const s=lyrics.create();lyrics.advance(s,clo
 test("complete continuous timeline emits every lyric line once",()=>{const s=lyrics.create(),fired=[];for(let t=0;t<=lyrics.duration;t+=16){const cue=lyrics.advance(s,clock(t),true);if(cue)fired.push([cue.time,cue.text]);}assert.equal(JSON.stringify(fired),JSON.stringify(lyrics.attacks));});
 
 test("estimated outro cues have separate provenance, lips, no instrumental-tail attacks",()=>{assert.equal(lyrics.outroAttacks.length,6);assert.equal(lyrics.attacks.length,48);for(const [t,w] of lyrics.outroAttacks){assert(t>219492&&t<232000&&w==="ウンコー");assert(lyrics.mouth(clock(t+80))>0);}assert.equal(lyrics.mouth(clock(245000)),0);});
+
+test("measured beat map, every beat once, no replay after pause or discontinuity",()=>{
+ assert.equal(lyrics.beats.length,317);for(let i=1;i<lyrics.beats.length;i++)assert(lyrics.beats[i]>lyrics.beats[i-1]);
+ const s=lyrics.create(),fired=[];for(let t=0;t<=lyrics.duration;t+=16){const beat=lyrics.advanceBeat(s,clock(t),true);if(beat!==null)fired.push(beat);}
+ assert.equal(JSON.stringify(fired),JSON.stringify(lyrics.beats));
+ const b=lyrics.create();lyrics.advanceBeat(b,clock(500),true);assert.equal(lyrics.advanceBeat(b,clock(600),true),589);assert.equal(lyrics.advanceBeat(b,clock(620),true),null);
+ lyrics.advanceBeat(b,{state:"suspended"},true);assert.equal(lyrics.advanceBeat(b,clock(1500),true),null);assert.equal(lyrics.advanceBeat(b,clock(10000),true),null);
+});

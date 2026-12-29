@@ -39,7 +39,7 @@ assert.equal(run('shotItemState'),'pending');run('resetLevel();mode="playing";ke
 assert.equal(run('typeof sfx.shotUnlock'),'function');
 assert.equal(run('typeof sfx.voiceAttack'),'function');
 assert.equal(run('typeof RushSound.resetMusic'),'function');
-assert(html.includes('<script src="audio.js?v=0.81"></script>'));assert(!gameCode.includes('createOscillator'));assert(!gameCode.includes('createBufferSource'));
+assert(html.includes('<script src="audio.js?v=0.82"></script>'));assert(!gameCode.includes('createOscillator'));assert(!gameCode.includes('createBufferSource'));
 run('audio();sfx.shot();RushSound.updateMusic({dt:200,player:{starTime:0},theme:{notes:[261.63,329.63,392,523.25,440]},stageIndex:0})');assert(audioStats.oscillators>0);const audioCount=audioStats.oscillators;run('RushSound.setMuted(true);sfx.jump()');assert.equal(audioStats.oscillators,audioCount);run('RushSound.setMuted(false)');
 run('stompKills=0;koeItemState="pending";shotItemState="pending"');assert(run('gameOverHintCandidates(false)').includes('敵は 上からふみつけて たおすことができるぞ'));assert(!run('gameOverHintCandidates(false)').some(h=>h.includes('ボタンをおす長さ')));assert(run('gameOverHintCandidates(false)').some(h=>h.includes('干し芋')));
 run('stompKills=1;koeItemState="collected";shotItemState="collected"');assert(!run('gameOverHintCandidates(true)').some(h=>h.includes('ふみつけて')));assert(run('gameOverHintCandidates(true)').some(h=>h.includes('ボタンをおす長さ')));assert(run('gameOverHintCandidates(true)').some(h=>h.includes('強い声')));
@@ -555,3 +555,9 @@ run('debugStartStage(3,false);enemies=enemies.filter(e=>e.type==="unkoBoss");ub=
 assert.equal(run('JSON.stringify(fired)'),run('JSON.stringify(RushLyrics.attacks.map(c=>c[1]))'));
 assert(run('maxActive<=8'));
 console.log("PASS: entire song fires every line once using live boss update and normal projectile lifetime");
+
+// Rhythm hops use the real measured beat clock, not a frame-count oscillator.
+run('debugStartStage(3,false);enemies=enemies.filter(e=>e.type==="unkoBoss");ub=enemies[0];player.x=4550;player.y=455;player.inv=100000;ub.hopTimer=100000;ub.y=455;ub.onGround=true;ub.vy=0;fakeSongClock.time=.5;fakeSongClock.epoch=8;updateUnkoBoss(ub,16,1);fakeSongClock.time=.6;updateUnkoBoss(ub,16,1);var lowBeatY=ub.y;for(let i=0;i<40&&!ub.onGround;i++){updateUnkoBoss(ub,16,1);lowBeatY=Math.min(lowBeatY,ub.y)}');
+assert(run('ub.onGround&&ub.y===455&&455-lowBeatY>=13&&455-lowBeatY<=16'));
+run('fakeSongClock.time=1.4;updateUnkoBoss(ub,16,1);ub.hopTimer=1;fakeSongClock.time=1.44;updateUnkoBoss(ub,16,0)');assert.equal(run('ub.vy'),run('player.jump'));
+console.log("PASS: measured beat hop ~one tenth visible height, no replay, large jump priority");

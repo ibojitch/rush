@@ -1,4 +1,4 @@
-# いぼ次元ラッシュ — v0.81
+# いぼ次元ラッシュ — v0.82
 
 スマートフォン横持ちとPC向けの、ブラウザ2Dアクションゲームです。
 リポジトリ一式を配置して `index.html` を開きます。主アトラスは `ibojigen_sprite_atlas.webp`。外部ライブラリは不要で、Cloudflare Pages・GitHub Pages・ローカルでも動作します。
@@ -218,3 +218,10 @@ node tests/logic.cjs
 - 中ボスの表示名を「デカうんこ」に変更。
 
 - 歌詞カードにないアウトロの歌唱は、Sunoの音源聴取解析の概算時刻を使って別配列に6発追加（全48発）。時刻・音節は暫定推定であり、実際の耳による同期確認後に微調整可能。
+
+## v0.82 — 配信音源とリズムジャンプ
+
+- Cloudflare PagesでOggがRange非対応のため曲長Infinityとなり、再生中でも同期待ちになる不具合を修正。固定バージョンの音源長263.56sで補完し、有限の曲長が取得できる場合は実値を優先。
+- Sunoの音楽解析317拍（平均72.3BPM）を使用。地上にいるデカうんこが拍で描画高の1/10（約14.4px）小ジャンプ。既存大ジャンプ優先、空中・ポーズ・シークで拍の繰り返しはしない。
+
+- Test: `node tests/stream-sync.mjs` (Range-free HTTP, real mobile Chrome; Infinity, first lyric, beat hops).
