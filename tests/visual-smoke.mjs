@@ -93,7 +93,7 @@ try{
    await ev('debugStartStage(2,false);enemies=enemies.filter(e=>e.type==="flower");for(const e of enemies){player.x=e.x;player.y=e.y-e.h-5;player.vy=8;player.onGround=false;player.inv=0;update(16.6667);}mode="visual-snapshot";cameraX=4200;for(let n=0;n<30;n++)updateParticles(1,16.6667);player.x=4845;player.y=FLOOR_Y;player.vy=0;player.onGround=true;render()');
    assert(await ev('!bossAlive()&&player.hp===3&&spellItems.length===1&&spellItems[0].type==="dash"'));
    await image(prefix+'-flower-reward');
-   await ev('mode="playing";player.x=spellItems[0].x;player.y=FLOOR_Y;player.vy=0;updateSpellItems();render()');
+   await ev('mode="playing";for(let n=0;n<90&&!spellItems[0].drop.landed;n++)updateEnemyDrop(spellItems[0],1);player.x=spellItems[0].x;player.y=FLOOR_Y;player.vy=0;updateSpellItems();render()');
    assert(await ev('currentSpell==="dash"&&spellNotice>0'));
    await image(prefix+'-flower-dash');
    await ev('player.x=level.goalX+5;player.y=FLOOR_Y;update(0)');
@@ -125,6 +125,11 @@ try{
    await ev('debugMode=true;debugStartStage(1,true);enemies=[];var sp=level.platforms.find(p=>p.profile);player.x=sp.profile[1][0]-25;player.y=surfaceY(sp,player.x);player.onGround=true;player.facing=-1;cameraX=0;fireVoiceAttack("v");voiceAttacks[0].travel=VOICE_SPACING*2;mode="visual-snapshot";render();');
    assert(await ev('voiceAttacks[0].grounded && voiceGlyphs(voiceAttacks[0]).some(g=>Math.abs(g.angle)>.12)'));
    await image(prefix+'-snake-slope');
+   // Both voices launched in the air must visibly follow the same vertical wall.
+   await ev('debugMode=true;debugStartStage(3,true);level.platforms=[{x:0,y:455,w:5200,h:85},{x:600,y:300,w:180,h:22}];enemies=[];player.x=350;player.y=355;player.onGround=false;player.facing=-1;cameraX=0;fireVoiceAttack("v");var airPlayer=voiceAttacks[0];var mockBoss=makeEnemy({x:850,y:355,type:"unkoBoss"});mockBoss.onGround=false;var airBoss=makeVoiceAttack(mockBoss,{...UNKO_VOICE_WORD,text:"デカうん◯",mouthLaunch:true,glyphWidth:1},-1,true);voiceAttacks.push(airBoss);for(const v of [airPlayer,airBoss]){const p=v.path.points.find((q,i,arr)=>i>2&&i<arr.length-2&&q.x===arr[i-2].x&&q.x===arr[i+2].x&&q.y<arr[i-1].y-1);if(!p)throw Error("no vertical path");v.travel=Math.max(0,p.d-(v.hostile?v.spacing*.5:0));}mode="visual-snapshot";render()');
+   assert(await ev('!airPlayer.grounded&&!airBoss.grounded&&airPlayer.range===W*.7&&airBoss.range===W*1.5&&[airPlayer,airBoss].every(v=>voiceGlyphs(v).some(g=>Math.abs(g.angle)>.5))'));
+   await image(prefix+'-air-wall-both');
+
  };
  const seeSpells=async(prefix,mobile)=>{
    await ev('debugMode=true;debugStartStage(6,false);enemies=[];mode="visual-snapshot";player.x=120;player.y=455;player.onGround=true;cameraX=0;render()');
@@ -146,7 +151,9 @@ try{
    assert.equal(await ev('document.getElementById("voice").textContent'),'うん◯');
    if(mobile){const a=await center('voice');await touch('touchStart',[a]);await sleep(680);await image(prefix+'-spell-charge');await touch('touchEnd',[]);}
    else{await key('keyDown','v','KeyV');await sleep(680);await image(prefix+'-spell-charge');await key('keyUp','v','KeyV');}
-   await sleep(80);assert(await ev('spellShots.length===1&&voiceEnergy===70'));await image(prefix+'-spell-shot');
+   await sleep(80);assert(await ev('spellShots.length===1&&voiceEnergy===70'));
+    assert(await ev('(()=>{const saved=ctx.fillText,labels=[];ctx.fillText=function(t,...args){if(String(t).startsWith("ENERGY"))labels.push({text:t,width:this.measureText(t).width});return saved.call(this,t,...args)};try{drawUI()}finally{ctx.fillText=saved}return labels.length===1&&labels[0].text==="ENERGY 70"&&labels[0].width<100})()'));
+    await image(prefix+'-spell-shot');
    await ev('equipSpell("dash");player.x=320;player.y=455;player.onGround=true;player.vy=0;enemies=[];spellShots=[];');
    if(mobile){const a=await center('shot'),b=await center('stick');await touch('touchStart',[{...a,id:1},{x:b.x+40,y:b.y,id:2}]);await sleep(700);assert(await ev('Math.abs(player.vx)>9.4'));await image(prefix+'-spell-dash');await touch('touchEnd',[]);}
    else{await key('keyDown','i','KeyI');await key('keyDown','d','KeyD');await sleep(700);assert(await ev('Math.abs(player.vx)>9.4'));await image(prefix+'-spell-dash');await key('keyUp','i','KeyI');await key('keyUp','d','KeyD');}
@@ -182,14 +189,14 @@ try{
    await ev('fireUnkoBossVoice(ub3);render()');assert(await ev('voiceAttacks.length===1&&voiceAttacks[0].hostile&&voiceAttacks[0].grounded&&voiceAttacks[0].text==="ｳﾝｺｰ"&&voiceAttacks[0].scale===1'));
    await image(prefix+'-unko-voice');await ev('mode="playing"');
    for(let i=0;i<50&&await ev('player.hp===3');i++)await sleep(50);
-   assert(await ev('player.hp===2&&ub3.hp===10'));await image(prefix+'-unko-hit');
+   assert(await ev('player.hp===2&&ub3.hp===16'));await image(prefix+'-unko-hit');
    await ev('debugStartStage(3,false);enemies=enemies.filter(e=>e.type==="unkoBoss");ub3=enemies[0];player.x=4760;player.y=300;player.onGround=true;player.vy=0;player.inv=0;player.hp=3;cameraX=4240;ub3.hopTimer=2000;ub3.voiceCd=3000;');
    if(mobile){const a=await center('stick');await touch('touchStart',[a]);await touch('touchMove',[{x:a.x+42,y:a.y}]);await sleep(430);await touch('touchEnd',[]);}
    else {await key('keyDown','d','KeyD');await sleep(430);await key('keyUp','d','KeyD');}
    assert(await ev('player.x>4840'));
-   await ev('for(let i=0;i<10;i++){ub3.hitCooldown=0;player.x=ub3.x;player.y=ub3.y-ub3.h-4;player.vy=8;player.onGround=false;player.inv=0;update(16.6667);}mode="visual-snapshot";render()');
+   await ev('for(let i=0;i<16;i++){ub3.hitCooldown=0;player.x=ub3.x;player.y=ub3.y-ub3.h-4;player.vy=8;player.onGround=false;player.inv=0;update(16.6667);}mode="visual-snapshot";render()');
    assert(await ev('!bossAlive()&&spellItems.length===1&&spellItems[0].type==="unko"'));await image(prefix+'-unko-reward');
-   await ev('mode="playing";player.x=spellItems[0].x;player.y=455;updateSpellItems();render()');
+   await ev('mode="playing";for(let n=0;n<90&&!spellItems[0].drop.landed;n++)updateEnemyDrop(spellItems[0],1);player.x=spellItems[0].x;player.y=455;updateSpellItems();render()');
    assert(await ev('currentSpell==="unko"&&document.getElementById("voice").textContent==="うん◯"'));
    await image(prefix+'-unko-equipped');
  };
@@ -253,7 +260,7 @@ try{
    await press('debugToggle');await ev('document.getElementById("debugStage").value="2";document.getElementById("debugLoadout").checked=true;');await press('debugLaunch');
    assert(await ev('level.coins.length===7&&level.coins.every(c=>!c.dropped)'));
    await ev('enemies=[makeEnemy({x:550,y:groundSurfaceAt(level.platforms,550),type:"walker"})];var potatoEnemy=enemies[0];potatoEnemy.vx=0;player.x=potatoEnemy.x;player.y=potatoEnemy.y-potatoEnemy.h-5;player.vy=8;player.onGround=false;player.inv=0;cameraX=160;voiceEnergy=30;update(16.6667);mode="visual-snapshot";render()');
-   assert(await ev('!potatoEnemy.alive&&level.coins.filter(c=>c.dropped&&!c.taken).length===1'));await image(prefix+'-potato-drop');
+   assert(await ev('!potatoEnemy.alive&&level.coins.filter(c=>c.dropped&&!c.taken).length===1&&voiceEnergy===30'));await image(prefix+'-potato-drop');
    await ev('var potato=level.coins.find(c=>c.dropped);var oldScore=totalScore,oldIbo=totalIbo,oldVoice=voiceEnergy;mode="playing"');
    for(let i=0;i<50&&!(await ev('potato.taken'));i++)await sleep(50);
    assert(await ev('potato.taken&&totalScore===oldScore+2&&totalIbo===oldIbo+1&&voiceEnergy===oldVoice+5'));await image(prefix+'-potato-collected');

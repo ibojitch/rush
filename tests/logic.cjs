@@ -195,12 +195,13 @@ const voicePathChecks=run(`(()=>{
 assert.equal(voicePathChecks,"PASS");
 run('stageIndex=0;resetLevel();mode="playing";enemies=[];level.platforms=[{x:0,y:455,w:1200,h:85},{x:400,y:330,w:120,h:120}];level.coins=[];level.hearts=[];player.x=200;player.y=400;player.onGround=false;player.inv=100000;player.facing=-1;koeItemState="collected";voiceEnergy=100;fireVoiceAttack("p");var airborneVoice=voiceAttacks[0],airY=airborneVoice.y;');
 assert.equal(run('airborneVoice.grounded'),false);
+ assert(run('airborneVoice.path&&!airborneVoice.path.blocked&&airborneVoice.path.points.some(q=>q.y===330-VOICE_HEIGHT)&&airborneVoice.path.points[0].y===airY-VOICE_HALF&&airborneVoice.range===W*.3'));
 run('for(let n=0;n<60&&airborneVoice.alive;n++)update(16.6667)');
-assert.equal(run('airborneVoice.y'),run('airY'));assert.equal(run('airborneVoice.alive'),false);
+assert(run('airborneVoice.y<airY&&!airborneVoice.alive&&Math.abs(airborneVoice.travel-W*.3)<1e-6'));
 run('resetLevel();mode="playing";level.platforms=[{x:0,y:455,w:1200,h:85}];player.x=200;player.y=455;player.onGround=true;player.facing=-1;koeItemState="collected";voiceEnergy=100;enemies=[makeEnemy({x:330,y:455,type:"walker"}),makeEnemy({x:380,y:455,type:"walker"})];fireVoiceAttack("v");var snake=voiceAttacks[0];');
 assert.equal(run('snake.grounded'),true);assert.equal(run('voiceGlyphs(snake).length'),1);assert.equal(run('voiceGlyphs(snake)[0].text'),'ヴ');assert.equal(run('voiceGlyphs({...snake,travel:VOICE_SPACING}).length'),2);assert.equal(run('voiceEnergy'),70);
 run('for(let n=0;n<60&&snake.alive;n++)updateGroundVoice(snake,1);render()');assert.equal(run('snake.alive'),false);assert.equal(run('enemies.filter(e=>!e.alive).length'),1);
-console.log("PASS: ground voice ramp, both wall directions, individual glyph angle, gap, -20deg limit, obstructed climb, airborne collision, single hit");
+console.log("PASS: ground voice ramp, both wall directions, individual glyph angle, gap, -20deg limit, obstructed climb, airborne wall climb, single hit");
 run('impactFx=[];fxImpact("landing",400,455,1.8);fxImpact("defeat",430,410,1);fxImpact("hurt",500,400,1.15);render()');
 assert(run('impactFx.some(f=>f.kind==="ground")&&impactFx.some(f=>f.kind==="dust")&&impactFx.some(f=>f.kind==="spark")&&impactFx.some(f=>f.kind==="pulse")'));
 assert.equal(run('impactFreeze'),42);assert.equal(run('damageVignette'),250);
@@ -242,7 +243,7 @@ for(let i=0;i<2;i++){
 run('stageIndex=3;totalScore=27;stageStartScore=20;totalIbo=27;stageStartIbo=20;runMaxHp=4;mode="playing"');handlers.keydown.forEach(fn=>fn({key:'r',repeat:false,preventDefault(){}}));assert.equal(run('stageIndex'),0);assert.equal(run('totalScore'),0);assert.equal(run('totalIbo'),0);assert.equal(run('player.maxHp'),3);
 assert.equal(run('VOICE_ENERGY_MAX'),100);assert.equal(run('KOE_PICKUP_ENERGY'),50);assert.equal(run('enemyScore({type:"walker"})'),1);assert.equal(run('enemyScore({type:"hopper"})'),2);assert.equal(run('enemyScore({type:"flyer"})'),3);assert.equal(run('stageIndex=1;enemyScore({type:"hopper"})'),3);assert.equal(run('stageIndex=2;enemyScore({type:"flyer"})'),4);
 assert.equal(run('MAX_HP'),8);run('runMaxHp=8;player.maxHp=8;player.hp=3;powerups=[{type:"maxHeart",x:player.x,y:player.y-player.h/2,alive:true}];mode="playing";update(0)');assert.equal(run('runMaxHp'),8);assert.equal(run('player.maxHp'),8);
-run('stageIndex=0;stageStartScore=0;resetLevel();mode="playing";koeItemState="collected";voiceEnergy=43;const target={type:"walker",alive:true,id:-1};defeatEnemy(target)');assert.equal(run('totalScore'),1);assert.equal(run('voiceEnergy'),44);
+run('stageIndex=0;stageStartScore=0;resetLevel();mode="playing";koeItemState="collected";voiceEnergy=43;const target={type:"walker",alive:true,id:-1};defeatEnemy(target)');assert.equal(run('totalScore'),1);assert.equal(run('voiceEnergy'),43);
 assert.equal(run('VOICE_WORDS.p.cost'),8);assert.equal(run('VOICE_WORDS.s.cost'),12);assert.equal(run('VOICE_WORDS.b.cost'),20);assert.equal(run('VOICE_WORDS.v.cost'),30);
 // All intended jumps fit the player's maximum rise. Reachability of the primary route.
 run('stageIndex=0;resetLevel();mode="playing";shotItemState="collected";syncShotUI();player.y=455;player.onGround=true;keys.arrowright=true');
@@ -420,7 +421,7 @@ for(let i=0;i<6;i++){
  assert.equal(run('bossAlive()'),i!==5);
 }
 run('defeatEnemy(enemies[5]);');assert.equal(run('spellItems.filter(e=>e.type==="dash").length'),1);
-run('var flowerReward=spellItems[0];player.x=flowerReward.x;player.y=flowerReward.y+player.h/2;updateSpellItems()');assert.equal(run('currentSpell'),'dash');
+run('var flowerReward=spellItems[0];for(let n=0;n<60&&!flowerReward.drop.landed;n++)updateEnemyDrop(flowerReward,1);player.x=flowerReward.x;player.y=455;updateSpellItems()');assert.equal(run('currentSpell'),'dash');
 run('player.x=level.goalX+10;player.y=455;player.vy=0;update(0)');assert.equal(run('mode'),'clear');
 run('debugMode=true;debugStartStage(2,false);');assert.equal(run('spellItems.length'),0);assert(run('bossAlive()'));
 // Debug-only early spells: opt-in, normal and unselected starts unaffected.
@@ -451,14 +452,14 @@ for(let i=0;i<10;i++){
  assert(!run('enemyCanShoot("unkoBoss",'+i+')'));
 }
 run('debugMode=true;debugStartStage(3,false);enemies=enemies.filter(e=>e.type==="unkoBoss");var ub=enemies[0];clearKeys();player.x=4460;player.y=455;player.onGround=true;player.inv=100000;cameraX=4240;');
-assert(run('ub.hp===10&&ub.h===player.h*1.5&&ub.onGround&&bossAlive()&&spellItems.length===0'));
+assert(run('ub.hp===16&&ub.h===player.h*1.5&&ub.onGround&&bossAlive()&&spellItems.length===0'));
 assert(run('ub.hopTimer>=1000&&ub.hopTimer<=2000'));
 run('var prevRandom=Math.random;Math.random=()=>0;var lowHop=unkoJumpInterval(),lowVoice=unkoVoiceInterval();Math.random=()=>.999999;var highHop=unkoJumpInterval(),highVoice=unkoVoiceInterval();Math.random=prevRandom');
 assert.equal(run('lowHop'),1000);assert(run('highHop>1999&&highHop<=2000'));assert.equal(run('lowVoice'),1000);assert(run('highVoice>2999&&highVoice<=3000'));
 run('player.x=120;var initialCd=ub.voiceCd;updateUnkoBoss(ub,2500,1)');assert.equal(run('voiceAttacks.length'),0);assert.equal(run('ub.voiceCd'),run('initialCd'));assert(run('initialCd>=1000&&initialCd<=3000'));
 run('player.x=4460;voiceEnergy=0;ub.hopTimer=2000;ub.voiceCd=1000;updateUnkoBoss(ub,999,1)');assert.equal(run('voiceAttacks.length'),0);
 run('updateUnkoBoss(ub,1,1)');assert.equal(run('voiceAttacks.length'),1);
-assert(run('voiceAttacks[0].hostile&&voiceAttacks[0].grounded&&voiceAttacks[0].text==="ｳﾝｺｰ"&&voiceAttacks[0].glyphWidth===.58&&Math.abs(voiceAttacks[0].vx)===7.4/(1+(Array.from(VOICE_WORDS.v.text).length-1)*.16)&&voiceAttacks[0].scale===1&&voiceAttacks[0].range===W*VOICE_WORDS.v.range&&voiceAttacks[0].h===52&&voiceAttacks[0].direction===-1'));
+assert(run('voiceAttacks[0].hostile&&voiceAttacks[0].grounded&&voiceAttacks[0].text==="ｳﾝｺｰ"&&voiceAttacks[0].glyphWidth===.58&&Math.abs(voiceAttacks[0].vx)===7.4/(1+(Array.from(VOICE_WORDS.v.text).length-1)*.16)&&voiceAttacks[0].scale===1&&voiceAttacks[0].range===W*1.5&&voiceAttacks[0].h===52&&voiceAttacks[0].direction===-1'));
 assert.equal(run('voiceEnergy'),0);
 run('var nextCd=ub.voiceCd;ub.hopTimer=2000;updateUnkoBoss(ub,nextCd-1,1)');assert.equal(run('voiceAttacks.length'),1);assert(run('nextCd>=1000&&nextCd<=3000'));
 run('updateUnkoBoss(ub,1,1)');assert.equal(run('voiceAttacks.length'),2);assert.equal(run('voiceEnergy'),0);
@@ -466,11 +467,11 @@ run('ub.hopTimer=1;ub.onGround=true;ub.vy=0;ub.y=455;updateUnkoBoss(ub,1,0)');as
 run('var lowY=ub.y;for(let i=0;i<60&&!ub.onGround;i++){updateUnkoBoss(ub,16.6667,1);lowY=Math.min(lowY,ub.y)}');
 assert(run('ub.onGround&&ub.y===455&&455-lowY>115&&ub.x===4900'));
 run('ub.onGround=false;ub.y=355;voiceAttacks=[];fireUnkoBossVoice(ub);var av=voiceAttacks[0];');
-assert(run('av.hostile&&!av.grounded&&av.range===W*.7&&av.direction===-1'));
-run('player.x=av.x-20;player.y=av.y+30;player.inv=0;player.hp=3;player.starTime=0;var beforeUB=ub.hp;update(0)');
+assert(run('av.hostile&&!av.grounded&&av.path&&av.range===W*1.5&&av.direction===-1'));
+run('var firstAirGlyph=voiceGlyphs(av)[0];player.x=firstAirGlyph.x;player.y=firstAirGlyph.y+39;player.inv=0;player.hp=3;player.starTime=0;var beforeUB=ub.hp;update(0)');
 assert.equal(run('player.hp'),2);assert.equal(run('ub.hp'),run('beforeUB'));assert.equal(run('av.alive'),false);
 run('debugStartStage(3,false);enemies=enemies.filter(e=>e.type==="unkoBoss");ub=enemies[0];player.x=4500;player.y=455;player.onGround=true;cameraX=4240;fireUnkoBossVoice(ub);var gv=voiceAttacks[0];var targetGlyph=voiceGlyphs(gv).at(-1);player.x=targetGlyph.x;player.y=455;player.inv=0;player.hp=3;updateGroundVoice(gv,0)');
-assert.equal(run('player.hp'),2);assert.equal(run('ub.hp'),10);assert(!run('gv.alive'));
+assert.equal(run('player.hp'),2);assert.equal(run('ub.hp'),16);assert(!run('gv.alive'));
 run('player.inv=0;player.hp=3;equipSpell("barrier");voiceEnergy=100;beginSpellVoice();fireUnkoBossVoice(ub);gv=voiceAttacks.at(-1);updateGroundVoice(gv,0)');
 assert.equal(run('player.hp'),3);assert(!run('gv.alive'));run('endSpellVoice(false)');
 run('currentSpell=null;koeItemState="collected";voiceEnergy=100;player.x=4400;player.y=455;player.onGround=true;player.facing=-1;fireUnkoBossVoice(ub);fireVoiceAttack("v")');
@@ -480,45 +481,53 @@ assert.equal(run('spellShots.length'),1);
 run('debugStartStage(3,false);enemies=enemies.filter(e=>e.type==="unkoBoss");ub=enemies[0];player.x=level.goalX+20;player.y=455;player.inv=100000;update(0)');
 assert(run('player.x<=level.bossGate&&mode==="playing"'));
 run('player.inv=0;player.x=ub.x;player.y=ub.y-ub.h-3;player.vy=5;player.onGround=false;update(16.6667)');
-assert.equal(run('ub.hp'),9);assert.equal(run('player.hp'),3);
-run('for(let i=0;i<9;i++){ub.hitCooldown=0;player.x=ub.x;player.y=ub.y-ub.h-3;player.vy=5;player.onGround=false;update(16.6667)}');
+assert.equal(run('ub.hp'),15);assert.equal(run('player.hp'),3);
+run('for(let i=0;i<15;i++){ub.hitCooldown=0;player.x=ub.x;player.y=ub.y-ub.h-3;player.vy=5;player.onGround=false;update(16.6667)}');
 assert(run('!bossAlive()&&!ub.alive&&spellItems.filter(i=>i.type==="unko").length===1'));
 run('defeatEnemy(ub)');assert.equal(run('spellItems.length'),1);
-run('player.x=spellItems[0].x;player.y=455;updateSpellItems()');assert.equal(run('currentSpell'),'unko');
+run('for(let n=0;n<60&&!spellItems[0].drop.landed;n++)updateEnemyDrop(spellItems[0],1);player.x=spellItems[0].x;player.y=455;updateSpellItems()');assert.equal(run('currentSpell'),'unko');
 run('player.x=level.goalX+20;player.y=455;update(0)');assert.equal(run('mode'),'clear');
 run('debugStartStage(3,false)');assert(run('spellItems.length===0&&bossAlive()'));
 console.log("PASS: stage 3 unko boss, size and HP, random jump/cadence, infinite voice, shared ground/air collision, barrier, independent player attack, stomp, gate, reward, retry");
 
 
-// A real movement-only route from the existing upper ledge. Retreat and jump
-// back onto the boss rather than holding right through the new frequent attacks.
-var cleared78=false;
-for(const [gap,rng78] of [[72,.9],[72,.8],[72,.7],[72,.6],[78,.95],[78,.85],[78,.75],[84,.9],[84,.8],[84,.7]]){
- run('debugStartStage(3,false);enemies=enemies.filter(e=>e.type==="unkoBoss");ub=enemies[0];player.x=4760;player.y=300;player.onGround=true;player.vy=0;player.hp=3;ub.hopTimer=2000;ub.voiceCd=3000;cameraX=4240;clearKeys();var savedRng78=Math.random;Math.random=()=>'+rng78);
- for(let frame=0;frame<1600&&run('ub.alive&&!player.dead');frame++){
-   run('var safeLeft=ub.x-'+gap+',over=player.y<=ub.y-ub.h+5;var targetX=over?ub.x:safeLeft;keys.d=player.x<targetX-6;keys.a=player.x>targetX+6;keys[" "]=player.onGround&&!over&&Math.abs(player.x-safeLeft)<12&&ub.onGround&&ub.hopTimer>700;update(16.6667)');
+// HP16 intentionally raises difficulty. Check weapon pickups before the arena and a
+// movement + ordinary-shot/voice route, not an assumption that unarmed play is easy.
+var cleared84=false;
+for(const [gap,rng84] of [[72,.9],[72,.8],[72,.7],[72,.6],[78,.95],[78,.85],[78,.75],[84,.9],[84,.8],[84,.7],[90,.95],[90,.75],[96,.9],[96,.6]]){
+ run('debugStartStage(3,false);koeItemState="collected";shotItemState="collected";shotRangeItemState="collected";voiceEnergy=100;enemies=enemies.filter(e=>e.type==="unkoBoss");ub=enemies[0];player.x=4760;player.y=300;player.onGround=true;player.vy=0;player.hp=3;ub.hopTimer=2000;ub.voiceCd=3000;cameraX=4240;clearKeys();var savedRng84=Math.random;Math.random=()=>'+rng84);
+ for(let frame=0;frame<3000&&run('ub.alive&&!player.dead');frame++){
+   run('var safeLeft=ub.x-'+gap+',over=player.y<=ub.y-ub.h+5;var targetX=over?ub.x:safeLeft;keys.d=player.x<targetX-6;keys.a=player.x>targetX+6;keys[" "]=player.onGround&&!over&&Math.abs(player.x-safeLeft)<12&&ub.onGround&&ub.hopTimer>700;keys.i='+String(frame%18===0)+';if(voiceEnergy>=8&&player.facing===-1&&player.x<ub.x&&Math.abs(player.x-ub.x)<240)fireVoiceAttack("p");update(16.6667)');
  }
- console.log('movement-only arena gap',gap,run('({boss:ub.hp,hp:player.hp,dead:player.dead})'));
- run('Math.random=savedRng78;clearKeys()');
- if(run('!ub.alive&&!player.dead')){cleared78=true;break;}
+ console.log('equipped arena gap',gap,run('({boss:ub.hp,hp:player.hp,dead:player.dead})'));
+ run('Math.random=savedRng84;clearKeys()');
+ if(run('!ub.alive&&!player.dead')){cleared84=true;break;}
 }
-assert(cleared78,'a normal movement and jump route must defeat the boss without equipment');
-console.log('PASS: stage 3 real movement and ten stomps, no magic or shot required');
+assert(cleared84,'ordinary equipment and movement must allow a boss clear');
+console.log('PASS: stage 3 real movement and ordinary equipment against HP16');
 
 // Scaled hostile glyphs obey the same wall/gap route and exact travel cap.
-run('level.platforms=[{x:0,y:455,w:5200,h:85},{x:350,y:420,w:180,h:22}];player.x=2000;player.y=455;cameraX=0;var dummyUnko=makeEnemy({x:90,y:455,type:"unkoBoss"});var rangedVoice=makeVoiceAttack(dummyUnko,VOICE_WORDS.v,1,true);');
+run('level.platforms=[{x:0,y:455,w:5200,h:85},{x:350,y:420,w:180,h:22}];player.x=2000;player.y=455;cameraX=0;var dummyUnko=makeEnemy({x:90,y:455,type:"unkoBoss"});var rangedVoice=makeVoiceAttack(dummyUnko,UNKO_VOICE_WORD,1,true);');
 assert(run('rangedVoice.path.points.some(p=>p.y<400)&&!rangedVoice.path.blocked'));
-run('for(let i=0;i<300&&rangedVoice.alive;i++)updateGroundVoice(rangedVoice,1)');
-assert(run('!rangedVoice.alive&&Math.abs(rangedVoice.travel-W*VOICE_WORDS.v.range)<1e-6'));
-run('level.platforms=[{x:0,y:455,w:220,h:85},{x:400,y:455,w:700,h:85}];var gapVoice=makeVoiceAttack(dummyUnko,VOICE_WORDS.v,1,true)');
+run('for(let i=0;i<600&&rangedVoice.alive;i++){cameraX=rangedVoice.x-W/2;updateGroundVoice(rangedVoice,1)}');
+assert(run('!rangedVoice.alive&&Math.abs(rangedVoice.travel-W*1.5)<1e-6'));
+run('level.platforms=[{x:0,y:455,w:220,h:85},{x:400,y:455,w:700,h:85}];var gapVoice=makeVoiceAttack(dummyUnko,UNKO_VOICE_WORD,1,true)');
 assert(run('gapVoice.path.points.filter(p=>p.x>235&&p.x<385).every(p=>Math.abs(p.y-(455-VOICE_HEIGHT))<1e-6)'));
-console.log('PASS: hostile voice wall climb, gap bridging, exact range');
+// A jumping boss's horizontal launch climbs either wall direction and uses the same path renderer.
+ run('level.platforms=[{x:0,y:455,w:5200,h:85},{x:350,y:300,w:180,h:22}];var airborneBoss=makeEnemy({x:90,y:355,type:"unkoBoss"});airborneBoss.onGround=false;var airRight=makeVoiceAttack(airborneBoss,{...UNKO_VOICE_WORD,text:"テスト",mouthLaunch:true,glyphWidth:1},1,true);airborneBoss.x=780;var airLeft=makeVoiceAttack(airborneBoss,{...UNKO_VOICE_WORD,text:"テスト",mouthLaunch:true,glyphWidth:1},-1,true)');
+ assert(run('!airRight.grounded&&!airLeft.grounded&&[airRight,airLeft].every(v=>v.path&&!v.path.blocked&&v.path.points.some(p=>p.y<=300-VOICE_HEIGHT)&&v.range===1.5*W)'));
+ assert(run('airRight.path.points[0].y===355-VOICE_HEIGHT&&airLeft.path.points[0].y===355-VOICE_HEIGHT'));
+ run('player.x=2000;player.y=455;cameraX=0;for(let n=0;n<44&&airRight.alive;n++)updateGroundVoice(airRight,1)');
+ assert(run('airRight.alive&&voiceGlyphs(airRight).some(g=>Math.abs(g.angle)>1)'));
+ run('cameraX=airRight.x-W-100;updateGroundVoice(airRight,1)');assert(!run('airRight.alive'));
+ console.log('PASS: hostile voice ground/air wall climb both ways, gap bridging, 1.5-screen exact range and offscreen disposal');
 
 // Enemy potato rewards must not overlap existing upgrade or spell drops.
 run('debugMode=true;debugStartStage(1,false);var firstDrop=enemies[0];var countMap=level.coins.length;defeatEnemy(firstDrop)');
 assert.equal(run('level.coins.length'),14);assert(run('powerups.some(p=>p.type==="koe")'));
-run('koeItemState="collected";var normalDrop=enemies[1];defeatEnemy(normalDrop);var dropped=level.coins.find(c=>c.dropped);');
+run('koeItemState="collected";voiceEnergy=40;var normalDrop=enemies[1];defeatEnemy(normalDrop);var dropped=level.coins.find(c=>c.dropped);');
 assert.equal(run('level.coins.length'),15);assert(run('dropped&&!dropped.taken'));
+ assert.equal(run('voiceEnergy'),40,'defeating an enemy does not itself replenish ENERGY');
 run('defeatEnemy(normalDrop)');assert.equal(run('level.coins.length'),15);
 run('var scoreBefore=totalScore,iboBefore=totalIbo;voiceEnergy=40;enemies=[];level.hearts=[];player.x=dropped.x;player.y=dropped.y+player.h/2;player.vy=0;update(0)');
 assert(run('dropped.taken&&totalScore===scoreBefore+2&&totalIbo===iboBefore+1&&voiceEnergy===45'));
@@ -532,10 +541,25 @@ run('debugStartStage(3,false);koeItemState="collected";shotRangeItemState="colle
 assert(run('spellItems.some(i=>i.type==="unko")&&level.coins.length===7'));
 run('debugStartStage(4,false);koeItemState="collected";var jumper=enemies[0];defeatEnemy(jumper)');assert(run('powerups.some(p=>p.type==="jumpUp")&&level.coins.length===7'));
 run('level.platforms=[{x:0,y:455,w:200,h:85},{x:360,y:455,w:400,h:85},{x:450,y:330,w:180,h:22}];level.coins=[];dropEnemyPotato({x:280,y:350});var gapPotato=level.coins[0];dropEnemyPotato({x:500,y:290});var upperPotato=level.coins[1]');
-assert(run('gapPotato.x<=176||gapPotato.x>=384'));assert.equal(run('upperPotato.y'),run('330-player.h/2'));
+assert.equal(run('gapPotato.x'),280);assert.equal(run('upperPotato.x'),500);
+ assert(run('!gapPotato.drop.landed&&!upperPotato.drop.landed'));
+ run('var upperBefore=upperPotato.y;updateEnemyDrops(1)');
+ assert(run('upperPotato.y>upperBefore&&gapPotato.x===280'));
+ run('for(let n=0;n<120;n++)updateEnemyDrops(2.2)');
+ assert(run('gapPotato.drop.landed&&(gapPotato.x<200||gapPotato.x>360)'));
+ assert(run('upperPotato.drop.landed&&Math.abs(upperPotato.y+upperPotato.drop.halfH-330)<1e-6'));
+ // Actual center at defeat, including a flying boss; then land on the first support.
+ run('level.platforms=[{x:0,y:455,w:1000,h:85},{x:300,y:330,w:300,h:16}];powerups=[];spellItems=[];var airborne={x:450,y:205,h:117};var pos=enemyDropPosition(airborne);powerups.push(restoreEnemyDrop("shotRange",pos));dropBossSpell("unko",airborne);var airborneReward=spellItems[0];var droppingUpgrade=powerups[0]');
+ assert(run('droppingUpgrade.x===450&&droppingUpgrade.y===205-117/2&&airborneReward.x===450&&airborneReward.y===205-117/2'));
+ run('for(let n=0;n<100;n++)updateEnemyDrops(2.2)');
+ assert(run('droppingUpgrade.drop.landed&&airborneReward.drop.landed&&droppingUpgrade.y+droppingUpgrade.drop.halfH===330&&airborneReward.y+airborneReward.drop.halfH===330&&pos.y===droppingUpgrade.y'));
+ // Sloping terrain supports the whole visual footprint, not just the center.
+ run('level.platforms=[{x:0,y:455,w:800,h:85,profile:[[0,455],[400,400],[800,455]]}];level.coins=[];dropEnemyPotato({x:300,y:260,h:72});var slopeDrop=level.coins[0];for(let n=0;n<120;n++)updateEnemyDrop(slopeDrop,2.2)');
+ assert(run('slopeDrop.drop.landed&&Math.abs(slopeDrop.y+slopeDrop.drop.halfH-dropSurface(level.platforms[0],slopeDrop.x,slopeDrop.drop.halfW))<1e-6'));
+ assert(run('!intersectsTerrain(driedPotatoDrawRect(slopeDrop),level.platforms[0])'));
 assert(run('level.coins.every(c=>!level.platforms.some(p=>intersectsTerrain(driedPotatoDrawRect(c),p)))'));
 run('resetLevel()');assert(run('level.coins.length===7&&!level.coins.some(c=>c.dropped)'));
-console.log('PASS: 14/7 fixed potatoes, item exclusion, one-time kill drop, normal collection, safe gap and ledge placement, retry');
+console.log('PASS: 14/7 fixed potatoes, item exclusion, one-time kill drop, normal collection, falling reward spawn, gap recovery, ledge/slope landing, retry');
 
 // Progressive player glyphs are tested on both directions and in midair.
 run('debugStartStage(1,true);enemies=[];level.platforms=[{x:0,y:455,w:5200,h:85}];player.x=600;player.y=455;player.onGround=true;var progressiveChecks=[];for(const dir of [-1,1]){const v=makeVoiceAttack(player,VOICE_WORDS.v,dir);for(let n=0;n<6;n++){v.travel=n*v.spacing;const glyphs=voiceGlyphs(v);progressiveChecks.push(glyphs.length===n+1&&glyphs.map(g=>g.text).join("")==="ヴリヴリブー".slice(0,n+1)&&glyphs.every(g=>g.d>=0&&g.d<=v.range));}v.travel=v.range+v.spacing;progressiveChecks.push(voiceGlyphs(v).length===5);progressiveChecks.push(voiceLifetime(v)===v.range+5*v.spacing);player.onGround=false;const air=makeVoiceAttack(player,VOICE_WORDS.v,dir);air.travel=air.spacing;progressiveChecks.push(voiceGlyphs(air).length===2&&voiceGlyphs(air).every(g=>g.y===air.y-air.h/2));player.onGround=true;}');
@@ -548,7 +572,7 @@ run('debugStartStage(3,false);enemies=enemies.filter(e=>e.type==="unkoBoss");ub=
 assert.equal(run('voiceAttacks.length'),0);
 run('fakeSongClock.time=93.86;updateUnkoBoss(ub,16,1)');assert.equal(run('voiceAttacks.length'),1);
 assert.equal(run('voiceAttacks[0].text'),'ありがとう');assert.equal(run('voiceAttacks[0].scale'),1);
-assert.equal(run('voiceAttacks[0].range'),run('W*VOICE_WORDS.v.range'));
+assert.equal(run('voiceAttacks[0].range'),run('W*1.5'));
 assert(Math.abs(run('voiceAttacks[0].x-ub.x'))<=4.01);
 run('updateUnkoBoss(ub,16,1);fakeSongClock.time=95.20;updateUnkoBoss(ub,16,1)');assert.equal(run('voiceAttacks.length'),1);
 run('fakeSongClock.time=95.35;updateUnkoBoss(ub,16,1)');assert.equal(run('voiceAttacks.length'),2);assert.equal(run('voiceAttacks[1].text'),'さようなら');
@@ -557,7 +581,7 @@ run('defeatEnemy(ub)');assert.equal(run('voiceAttacks.filter(v=>v.alive&&v.hosti
 console.log("PASS: real lyric line scheduler, one object per phrase, all consecutive lines, mouth origin and boss-defeat cleanup");
 
 // Simulate the complete existing song in the real boss update, with normal frame steps.
-run('debugStartStage(3,false);enemies=enemies.filter(e=>e.type==="unkoBoss");ub=enemies[0];player.x=4550;player.y=455;player.inv=100000;ub.hopTimer=1000000;voiceAttacks=[];fakeSongClock.time=0;fakeSongClock.epoch=2;var fired=[];var maxActive=0;for(let ms=0;ms<=263560;ms+=16){fakeSongClock.time=ms/1000;var before=voiceAttacks.length;updateUnkoBoss(ub,16,0.96);if(voiceAttacks.length>before)fired.push(voiceAttacks.at(-1).text);for(const v of voiceAttacks){if(v.grounded)updateGroundVoice(v,.96);else{v.travel+=Math.abs(v.vx)*.96;if(v.travel>=v.range)v.alive=false;}}voiceAttacks=voiceAttacks.filter(v=>v.alive);maxActive=Math.max(maxActive,voiceAttacks.length);}');
+run('debugStartStage(3,false);enemies=enemies.filter(e=>e.type==="unkoBoss");ub=enemies[0];player.x=4550;player.y=455;player.inv=100000;ub.hopTimer=1000000;voiceAttacks=[];fakeSongClock.time=0;fakeSongClock.epoch=2;var fired=[];var maxActive=0;for(let ms=0;ms<=263560;ms+=16){fakeSongClock.time=ms/1000;var before=voiceAttacks.length;updateUnkoBoss(ub,16,0.96);if(voiceAttacks.length>before)fired.push(voiceAttacks.at(-1).text);for(const v of voiceAttacks){if(v.path)updateGroundVoice(v,.96);else{v.travel+=Math.abs(v.vx)*.96;if(v.travel>=v.range)v.alive=false;}}voiceAttacks=voiceAttacks.filter(v=>v.alive);maxActive=Math.max(maxActive,voiceAttacks.length);}');
 assert.equal(run('JSON.stringify(fired)'),run('JSON.stringify(RushLyrics.attacks.map(c=>c[1]))'));
 assert(run('maxActive<=8'));
 console.log("PASS: entire song fires every phrase once using live boss update and normal projectile lifetime");

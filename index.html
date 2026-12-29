@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#17152e">
-<title>いぼ次元ラッシュ v0.83 · COLOR TRAIL</title>
+<title>いぼ次元ラッシュ v0.84 · COLOR TRAIL</title>
 <style>
   *{box-sizing:border-box} html,body{margin:0;background:#141225;color:#faf5ff;font-family:system-ui,"Yu Gothic",sans-serif;min-height:100%;overscroll-behavior:none}
   body{display:grid;place-items:center;min-height:100dvh;background:radial-gradient(ellipse at top,#35305c,#141225 70%)}
@@ -26,7 +26,7 @@
 </head>
 <body>
 <div id="wrap">
-  <header class="mast"><div class="brand">いぼ次元ラッシュ　v0.83<small>© BOJIGEN</small></div><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div></header>
+  <header class="mast"><div class="brand">いぼ次元ラッシュ　v0.84<small>© BOJIGEN</small></div><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div></header>
   <div id="screen">
     <canvas id="game" width="960" height="540" aria-label="いぼ次元ラッシュ ゲーム画面"></canvas>
     <div id="mobile"><div class="pad"><div id="stick" role="slider" aria-label="移動スティック" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div id="stickKnob"></div></div></div><div class="pad"><button id="voice" aria-label="声攻撃" hidden>声</button><button id="shot" aria-label="ミサイル" hidden>SHOT</button><button id="jump" aria-label="ジャンプ">↑</button></div></div>
@@ -90,7 +90,7 @@
         <button id="debugLaunch">ここから開始</button>
       </div></div></div>
   </div>
-  <div id="hud"><span class="help" id="controlsHelp"></span><span id="status">v0.83 · COLOR TRAIL</span></div>
+  <div id="hud"><span class="help" id="controlsHelp"></span><span id="status">v0.84 · COLOR TRAIL</span></div>
 </div><div id="rotate">↻<br>横向きにして遊んでね</div>
 
 <script src="audio.js?v=0.83"></script>
@@ -639,8 +639,19 @@ const VOICE_FONT=48,VOICE_SPACING=52,VOICE_HEIGHT=42,VOICE_HALF=26,VOICE_WALL_CL
 function buildVoicePath(platforms,originX,footY,direction,required,support=null,scale=1){
   const height=VOICE_HEIGHT*scale,half=VOICE_HALF*scale,wallClear=VOICE_WALL_CLEAR*scale;
   let x=originX,y=footY-height,distance=0,blocked=false;
-  const points=[{x,y,d:0}];
   const collides=(nx,ny)=>platforms.some(p=>intersectsTerrain({x:nx-half,y:ny-half,w:half*2,h:half*2},p));
+  // If a glyph starts next to a wall, put its center just outside the
+  // wall clearance. This avoids an instant collision before the climb begins.
+  const launchWall=platforms.filter(p=>p!==support).map(p=>{
+    const edge=direction>0?p.x:p.x+p.w,along=(edge-x)*direction;
+    return {p,edge,along,top:surfaceY(p,edge)};
+  }).filter(w=>w.along>=-half&&w.along<wallClear&&w.top<y+height&&y+half>w.top&&y-half<w.p.y+w.p.h)
+    .sort((a,b)=>Math.abs(a.along)-Math.abs(b.along))[0];
+  if(launchWall){
+    const start=launchWall.edge-direction*wallClear;
+    if(!collides(start,y))x=start;
+  }
+  const points=[{x,y,d:0}];
   const add=(nx,ny)=>{
     if(collides(nx,ny)){blocked=true;return false;}
     const delta=Math.hypot(nx-x,ny-y);if(delta>1e-6){distance+=delta;x=nx;y=ny;points.push({x,y,d:distance});}
@@ -699,7 +710,7 @@ function voiceGlyphs(voice){
   for(let i=0;i<count;i++){
     const j=voice.direction>0?i:count-1-i;
     const d=voice.progressive?voice.travel-(count-1-j)*spacing:voice.travel+(j+.5)*spacing;
-    if(voice.progressive&&(d<0||d>voice.range))continue;
+    if((voice.progressive||voice.hostile)&&(d<0||d>voice.range))continue;
     if(voice.path&&d>voice.path.length+1e-6)continue;
     const point=voice.path?sampleVoicePath(voice.path,d):{x:voice.originX+voice.direction*d,y:voice.y-voice.h/2,d};
     const a=voice.path?sampleVoicePath(voice.path,d-9):point,b=voice.path?sampleVoicePath(voice.path,d+9):point;
@@ -750,11 +761,14 @@ function makeVoiceAttack(body,word,direction,hostile=false){
   const attack={text:word.text,x:body.x+direction*(hostile?(word.mouthLaunch?4:body.w/2+18):38),y:launchY,vx:direction*speed,direction,
     w:letters*spacing,h:52*scale,range:W*word.range,travel:0,alive:true,grounded:!!body.onGround,scale,hostile,glyphWidth,spacing,progressive:!hostile};
   attack.originX=attack.x;
-  if(attack.grounded){
-    const support=level.platforms.find(p=>body.x+body.w/2>p.x&&body.x-body.w/2<p.x+p.w&&Math.abs(surfaceY(p,body.x)-body.y)<1)||null;
+  // Both airborne and grounded voices follow terrain once they meet it.
+  // An airborne start keeps its launch height until a surface is encountered.
+  {
+    const support=attack.grounded?(level.platforms.find(p=>body.x+body.w/2>p.x&&body.x-body.w/2<p.x+p.w&&Math.abs(surfaceY(p,body.x)-body.y)<1)||null):null;
     const originSupported=support&&attack.x>=support.x&&attack.x<=support.x+support.w;
     const footY=originSupported?surfaceY(support,attack.x):body.y;
-    attack.path=buildVoicePath(level.platforms,attack.x,footY,direction,attack.range+attack.w+spacing,originSupported?support:null,scale);
+    attack.path=buildVoicePath(level.platforms,attack.x,footY,direction,hostile?attack.range:attack.range+attack.w+spacing,originSupported?support:null,scale);
+    attack.originX=attack.x=attack.path.points[0].x;
     attack.y=footY-16*scale;
   }
   return attack;
@@ -770,7 +784,7 @@ function fireVoiceAttack(key){
   spawnBurst(player.x+direction*30,launchY,"#cce880",8,.75);
 }
 const UNKO_VOICE_MIN=1000,UNKO_VOICE_MAX=3000,UNKO_JUMP_MIN=1000,UNKO_JUMP_MAX=2000;
-const UNKO_VOICE_WORD=Object.freeze({text:"ｳﾝｺｰ",range:VOICE_WORDS.v.range,speedLetters:Array.from(VOICE_WORDS.v.text).length,glyphWidth:.58});
+const UNKO_VOICE_WORD=Object.freeze({text:"ｳﾝｺｰ",range:1.5,speedLetters:Array.from(VOICE_WORDS.v.text).length,glyphWidth:.58});
 function unkoJumpInterval(){return UNKO_JUMP_MIN+Math.random()*(UNKO_JUMP_MAX-UNKO_JUMP_MIN);}
 function unkoVoiceInterval(){return UNKO_VOICE_MIN+Math.random()*(UNKO_VOICE_MAX-UNKO_VOICE_MIN);}
 function fireUnkoBossVoice(e,lyric=null){
@@ -925,7 +939,7 @@ function makeEnemy(s) {
   const beam=beamTuning(stageIndex);
   const dounkos=s.type==="dounkos",isBoss=s.type==="boss"||dounkos;
   const shield=s.type==="shieldRobot",diver=s.type==="diver",flower=s.type==="flower",unkoBoss=s.type==="unkoBoss";
-  const hp=dounkos?6:unkoBoss?10:isBoss?3:shield?2:1;
+  const hp=dounkos?6:unkoBoss?16:isBoss?3:shield?2:1;
   return {
     type:dounkos?"boss":s.type||"walker",dounkos,awakened:false,awakeClock:0,castTime:null,castCd:1300,castFacing:-1,castFired:false,castTarget:null,walkTime:0, phase:s.x*.01, hopTimer:unkoBoss?unkoJumpInterval():900+s.x%500,voiceCd:unkoBoss?unkoVoiceInterval():Infinity,
     beamCd:Number.isFinite(beam.cooldown)?beam.cooldown*.75+s.x%beam.variance:Infinity,
@@ -942,10 +956,10 @@ function resetLevel() {
   enemies=level.enemySpawns.map(makeEnemy);
   cancelSpellVoice();dashHeld=0;spellNotice=0;spellShots=[];spellItems=stageSpellItems(stageIndex,level.platforms,debugRun&&debugStageOneSpells);
   shots=[];voiceAttacks=[];enemyShots=[];bossLasers=[];magicShots=[];powerups=[];particles=[];rings=[];voiceFog=[];cameraX=0;clearPlayed=false;screenShake=0;goalPulse=0;
-  if(koeItemState==="dropped"&&koeDropStage===stageIndex&&koeDropPosition)powerups.push({type:"koe",x:koeDropPosition.x,y:koeDropPosition.y,alive:true});
-  if(shotItemState==="dropped"&&shotDropStage===stageIndex&&shotDropPosition)powerups.push({type:"shot",x:shotDropPosition.x,y:shotDropPosition.y,alive:true});
-  if(shotRangeItemState==="dropped"&&shotRangeDropStage===stageIndex&&shotRangeDropPosition)powerups.push({type:"shotRange",x:shotRangeDropPosition.x,y:shotRangeDropPosition.y,alive:true});
-  if(jumpUpItemState==="dropped"&&jumpUpDropStage===stageIndex&&jumpUpDropPosition)powerups.push({type:"jumpUp",x:jumpUpDropPosition.x,y:jumpUpDropPosition.y,alive:true});
+  if(koeItemState==="dropped"&&koeDropStage===stageIndex&&koeDropPosition)powerups.push(restoreEnemyDrop("koe",koeDropPosition));
+  if(shotItemState==="dropped"&&shotDropStage===stageIndex&&shotDropPosition)powerups.push(restoreEnemyDrop("shot",shotDropPosition));
+  if(shotRangeItemState==="dropped"&&shotRangeDropStage===stageIndex&&shotRangeDropPosition)powerups.push(restoreEnemyDrop("shotRange",shotRangeDropPosition));
+  if(jumpUpItemState==="dropped"&&jumpUpDropStage===stageIndex&&jumpUpDropPosition)powerups.push(restoreEnemyDrop("jumpUp",jumpUpDropPosition));
   syncVoiceUI();syncShotUI();syncControlsHelp();
   level.coins.forEach(c=>c.taken=false);
 }
@@ -1030,28 +1044,28 @@ function fxImpact(kind,x,y,power=1){
 }
 function dropKoeItem(enemy){
   if(koeItemState!=="pending")return;
-  koeItemState="dropped";koeDropStage=stageIndex;koeDropPosition={x:enemy.x,y:enemy.y-50};
-  powerups.push({type:"koe",x:koeDropPosition.x,y:koeDropPosition.y,alive:true});
-  spawnBurst(enemy.x,enemy.y-50,"#bdefff",12,1);spawnRing(enemy.x,enemy.y-50,"#ff5d78",22);
+  koeItemState="dropped";koeDropStage=stageIndex;koeDropPosition=enemyDropPosition(enemy);
+  powerups.push(restoreEnemyDrop("koe",koeDropPosition));
+  spawnBurst(koeDropPosition.x,koeDropPosition.y,"#bdefff",12,1);spawnRing(koeDropPosition.x,koeDropPosition.y,"#ff5d78",22);
   emitKoeEvent("spawned",{stage:stageIndex+1,x:koeDropPosition.x,y:koeDropPosition.y});
 }
 function dropShotItem(enemy){
   if(stageIndex!==1||shotItemState!=="pending"||!enemyCanShoot(enemy.type))return;
-  shotItemState="dropped";shotDropStage=stageIndex;shotDropPosition={x:enemy.x,y:enemy.y-48};
-  powerups.push({type:"shot",x:shotDropPosition.x,y:shotDropPosition.y,alive:true});
-  spawnBurst(enemy.x,enemy.y-48,"#c9a8ff",12,1);spawnRing(enemy.x,enemy.y-48,"#9a62ff",22);
+  shotItemState="dropped";shotDropStage=stageIndex;shotDropPosition=enemyDropPosition(enemy);
+  powerups.push(restoreEnemyDrop("shot",shotDropPosition));
+  spawnBurst(shotDropPosition.x,shotDropPosition.y,"#c9a8ff",12,1);spawnRing(shotDropPosition.x,shotDropPosition.y,"#9a62ff",22);
 }
 function dropShotRangeItem(enemy){
   if(stageIndex!==2||shotRangeItemState!=="pending")return;
-  shotRangeItemState="dropped";shotRangeDropStage=stageIndex;shotRangeDropPosition={x:enemy.x,y:enemy.y-50};
-  powerups.push({type:"shotRange",x:shotRangeDropPosition.x,y:shotRangeDropPosition.y,alive:true});
-  spawnBurst(enemy.x,enemy.y-50,"#4dd9a0",12,1);spawnRing(enemy.x,enemy.y-50,"#d6fff0",22);
+  shotRangeItemState="dropped";shotRangeDropStage=stageIndex;shotRangeDropPosition=enemyDropPosition(enemy);
+  powerups.push(restoreEnemyDrop("shotRange",shotRangeDropPosition));
+  spawnBurst(shotRangeDropPosition.x,shotRangeDropPosition.y,"#4dd9a0",12,1);spawnRing(shotRangeDropPosition.x,shotRangeDropPosition.y,"#d6fff0",22);
 }
 function dropJumpUpItem(enemy){
   if(stageIndex!==3||jumpUpItemState!=="pending")return;
-  jumpUpItemState="dropped";jumpUpDropStage=stageIndex;jumpUpDropPosition={x:enemy.x,y:enemy.y-48};
-  powerups.push({type:"jumpUp",x:jumpUpDropPosition.x,y:jumpUpDropPosition.y,alive:true});
-  spawnBurst(enemy.x,enemy.y-48,"#ff8a45",12,1);spawnRing(enemy.x,enemy.y-48,"#ffe0a8",22);
+  jumpUpItemState="dropped";jumpUpDropStage=stageIndex;jumpUpDropPosition=enemyDropPosition(enemy);
+  powerups.push(restoreEnemyDrop("jumpUp",jumpUpDropPosition));
+  spawnBurst(jumpUpDropPosition.x,jumpUpDropPosition.y,"#ff8a45",12,1);spawnRing(jumpUpDropPosition.x,jumpUpDropPosition.y,"#ffe0a8",22);
 }
 function awardScore(points){
   totalScore+=points;saveHighScore();
@@ -1063,44 +1077,93 @@ function enemyScore(enemy){
   const base={walker:1,hopper:2,flyer:3}[enemy.type]||1;
   return base+(enemyCanShoot(enemy.type)?1:0);
 }
-// Default kill reward uses the existing dried-potato collection, scoring,
- // voice refill, and milestone rules. Pick a safe reachable ledge/floor below
- // a flying enemy instead of leaving the item suspended over a pit.
+// Only enemy rewards fall. Map-placed coins, hearts and spell choices retain their existing behavior.
+// Item coordinates are sprite centers. Use the actual visible half-height and sweep the bottom
+// against terrain tops so a large timestep cannot tunnel through a thin ledge.
+function enemyDropPosition(enemy){return {x:enemy.x,y:enemy.y-(enemy.h??72)/2};}
+function enemyDropSize(type){
+  if(type==="potato"){const r=driedPotatoDrawRect({x:0,y:0});return [r.w/2,r.h/2];}
+  if(type==="koe")return [20,29];
+  if(type==="shot")return [20,20];
+  if(type==="shotRange")return [19,31];
+  if(type==="jumpUp")return [31,22];
+  return [30,30]; // 60px spell icon
+}
+function fallingDrop(type,position,extra={}){
+  const [halfW,halfH]=enemyDropSize(type);
+  return {type,x:position.x,y:position.y,...extra,drop:{halfW,halfH,vy:0,landed:false}};
+}
+function restoreEnemyDrop(type,position){
+  return fallingDrop(type,position,{alive:true,savedPosition:position});
+}
+function dropSurface(p,x,halfW){
+  if(x<p.x||x>p.x+p.w)return null;
+  const a=Math.max(p.x,x-halfW),b=Math.min(p.x+p.w,x+halfW);
+  let top=Math.min(surfaceY(p,a),surfaceY(p,b));
+  if(p.profile)for(const [px,py] of p.profile)if(px>a&&px<b)top=Math.min(top,py);
+  return top;
+}
+function landEnemyDrop(item,top,x=item.x){
+  item.x=x;item.y=top-item.drop.halfH;item.drop.vy=0;item.drop.landed=true;
+  if(item.savedPosition)Object.assign(item.savedPosition,{x:item.x,y:item.y});
+}
+function recoverEnemyDrop(item){
+  // No teleport on defeat: only recover after falling through a real hole.
+  // Prefer nearby stable terrain with enough room for the item, rather than leave it lost.
+  const {halfW,halfH}=item.drop;
+  const spots=level.platforms.filter(p=>p.w>=2*halfW+8).map(p=>{
+    const x=clamp(item.x,p.x+halfW+4,p.x+p.w-halfW-4),top=dropSurface(p,x,halfW);
+    return {x,top,cost:Math.abs(x-item.x)+(p.y===FLOOR_Y?0:80)};
+  }).filter(({x,top})=>!level.platforms.some(p=>intersectsTerrain({x:x-halfW,y:top-2*halfH,w:2*halfW,h:2*halfH},p)));
+  if(!spots.length)return;
+  const spot=spots.sort((a,b)=>a.cost-b.cost)[0];
+  landEnemyDrop(item,spot.top,spot.x);
+}
+function updateEnemyDrop(item,f){
+  const d=item.drop;if(!d||d.landed||item.taken||item.alive===false||f<=0)return;
+  d.vy=Math.min(18,d.vy+GRAVITY*f);
+  const nextY=item.y+d.vy*f;
+  let top=Infinity;
+  for(const p of level.platforms){
+    const t=dropSurface(p,item.x,d.halfW);
+    // A short enemy can spawn a large reward already touching the floor.
+    if(t!==null&&item.y<=t&&nextY+d.halfH>=t)top=Math.min(top,t);
+  }
+  if(Number.isFinite(top))landEnemyDrop(item,top);
+  else{item.y=nextY;if(item.y-d.halfH>H+50)recoverEnemyDrop(item);}
+}
+function updateEnemyDrops(f){
+  for(const item of level.coins)updateEnemyDrop(item,f);
+  for(const item of powerups)updateEnemyDrop(item,f);
+  for(const item of spellItems)updateEnemyDrop(item,f);
+}
 function dropEnemyPotato(enemy){
   if(!Number.isFinite(enemy.x)||!Number.isFinite(enemy.y))return;
-  const spots=level.platforms.filter(p=>p.w>=48).map(p=>{
-    const x=clamp(enemy.x,p.x+24,p.x+p.w-24),top=surfaceY(p,x);
-    const coin={x,y:top-player.h/2,r:10,taken:false,dropped:true};
-    return {coin,top,cost:Math.abs(x-enemy.x)*3+Math.abs(top-enemy.y)};
-  }).filter(({coin})=>!level.platforms.some(p=>intersectsTerrain(driedPotatoDrawRect(coin),p)));
-  if(!spots.length)return;
-  const below=spots.filter(p=>p.top>=enemy.y-8);
-  const {coin}=(below.length?below:spots).sort((a,b)=>a.cost-b.cost)[0];
+  const coin=fallingDrop("potato",enemyDropPosition(enemy),{r:10,taken:false,dropped:true});
   level.coins.push(coin);
   spawnBurst(coin.x,coin.y,"#ffd84d",10,.8);spawnRing(coin.x,coin.y,"#ffe5a1",18);
 }
-function dropBossSpell(type){
-  const x=4970,y=groundSurfaceAt(level.platforms,x)-player.h/2;
-  spellItems.push({type,x,y,locked:false});
+function dropBossSpell(type,enemy){
+  const item=fallingDrop(type,enemyDropPosition(enemy),{locked:false});
+  spellItems.push(item);
   const color=SPELLS[type].color;
-  spawnBurst(x,y,color,26,1.3);spawnRing(x,y,color,35);sfx.shotUnlock();
+  spawnBurst(item.x,item.y,color,26,1.3);spawnRing(item.x,item.y,color,35);sfx.shotUnlock();
 }
 function defeatEnemy(enemy,cause=""){
   if(!enemy.alive)return;
   const itemCount=powerups.length+spellItems.length;
   enemy.alive=false;fxImpact("defeat",enemy.x,enemy.y-enemy.h*.55,enemy.dounkos?1.9:1);if(enemy.dounkos){magicShots=[];spawnBurst(enemy.x,enemy.y-72,"#ffd48a",34,1.6);spawnRing(enemy.x,enemy.y-72,"#ffe3a8",32);screenShake=Math.max(screenShake,8);}
   if(enemy.type==="flower"&&stageIndex===1&&!enemies.some(e=>e.alive&&e.type==="flower")){
-    dropBossSpell("dash");
+    dropBossSpell("dash",enemy);
   }
   if(enemy.type==="unkoBoss"&&stageIndex===2){
     // No hostile voice remains after the encounter; the reward is reachable on foot.
     for(const voice of voiceAttacks)if(voice.hostile)voice.alive=false;
-    dropBossSpell("unko");
+    dropBossSpell("unko",enemy);
   }
   if(cause==="stomp")stompKills++;dropKoeItem(enemy);dropShotItem(enemy);dropShotRangeItem(enemy);dropJumpUpItem(enemy);
   if(powerups.length+spellItems.length===itemCount)dropEnemyPotato(enemy);
   awardScore(enemyScore(enemy));
-  if(koeItemState==="collected"){voiceEnergy=Math.min(VOICE_ENERGY_MAX,voiceEnergy+1);syncVoiceUI();}
 }
 function damageEnemy(enemy,cause=""){
   if(awakening||!enemy.alive||enemy.hitCooldown>0||(enemy.type==="boss"&&enemy.damageInv>0))return false;
@@ -1245,6 +1308,7 @@ function update(dt) {
   if (player.y>H+100) hurtPlayer(true);
   if(player.dead)return;
 
+  updateEnemyDrops(f);
   // coins
   for(const c of level.coins){
     if(c.taken) continue;
@@ -1374,7 +1438,7 @@ function update(dt) {
   for(const voice of voiceAttacks){
     if(awakening)break;
     if(!voice.alive)continue;
-    if(voice.grounded&&voice.path){updateGroundVoice(voice,f);continue;}
+    if(voice.path){updateGroundVoice(voice,f);continue;}
     const scale=voice.scale||1,brown=voice.hostile,gas=brown?"#a56742":"#b9d94f",hitColor=brown?"#b7794b":"#d5ed84";
     const stepX=voice.vx*f,remaining=voiceLifetime(voice)-voice.travel,moveX=Math.sign(stepX)*Math.min(Math.abs(stepX),remaining);
     voice.x+=moveX;voice.travel+=Math.abs(moveX);
@@ -2131,9 +2195,9 @@ function drawSpellIcon(type,x,y,size){
 }
 function drawSpellItems(){
   for(const item of spellItems){
-    const x=item.x-cameraX,y=item.y+Math.sin(performance.now()/260+item.x)*3;
+    const x=item.x-cameraX,y=item.y+(item.drop?0:Math.sin(performance.now()/260+item.x)*3);
     if(x<-45||x>W+45)continue;
-    ctx.save();ctx.strokeStyle=SPELLS[item.type].color;ctx.globalAlpha=.55;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,item.y+37,23,6,0,0,Math.PI*2);ctx.stroke();ctx.restore();
+    ctx.save();ctx.strokeStyle=SPELLS[item.type].color;ctx.globalAlpha=.55;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,item.y+(item.drop?item.drop.halfH:37),23,6,0,0,Math.PI*2);ctx.stroke();ctx.restore();
     drawSpellIcon(item.type,x,y,60);
     ctx.save();ctx.font="14px RushText, sans-serif";ctx.textAlign="center";ctx.strokeStyle="#1c1428";ctx.lineWidth=4;ctx.strokeText(SPELLS[item.type].label,x,y-35);ctx.fillStyle="#fff6dd";ctx.fillText(SPELLS[item.type].label,x,y-35);ctx.restore();
   }
@@ -2153,17 +2217,17 @@ function drawSpellEffects(){
 }
 function drawPowerups(){
   for(const item of powerups){
-    const x=item.x-cameraX,y=item.y+Math.sin(performance.now()/130+item.x)*6;
+    const x=item.x-cameraX,y=item.y+(item.drop?0:Math.sin(performance.now()/130+item.x)*6);
     if(x<-40||x>W+40)continue;
     ctx.save();ctx.translate(x,y);
     if(item.type==="koe"){
-      ctx.rotate(Math.sin(performance.now()/550+item.x)*.08);ctx.shadowColor="#ff5d78";ctx.shadowBlur=16;
+      ctx.rotate(item.drop?0:Math.sin(performance.now()/550+item.x)*.08);ctx.shadowColor="#ff5d78";ctx.shadowBlur=16;
       if(atlasReady)ctx.drawImage(atlas,KOE_TILE.x,KOE_TILE.y,KOE_TILE.w,KOE_TILE.h,-20,-29,40,58);
       else{ctx.fillStyle="#c9f4ff";ctx.fillRect(-12,-17,24,34);ctx.fillStyle="#ff5d78";ctx.fillRect(-14,-23,28,8);}
       ctx.restore();continue;
     }
     if(item.type==="shot"){
-      const pulse=1+Math.sin(performance.now()/170+item.x)*.10,spin=performance.now()/700;
+      const pulse=item.drop?1:1+Math.sin(performance.now()/170+item.x)*.10,spin=performance.now()/700;
       ctx.scale(pulse,pulse);ctx.shadowColor="#ffd84d";ctx.shadowBlur=28;ctx.fillStyle="#ffcc38";ctx.beginPath();ctx.arc(0,0,18,0,Math.PI*2);ctx.fill();
       ctx.shadowBlur=0;ctx.fillStyle="#fff7b8";ctx.beginPath();ctx.arc(-5,-6,8,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#fffbe2";ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,19,0,Math.PI*2);ctx.stroke();
       ctx.rotate(spin);ctx.strokeStyle="#ffe783";ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,26,0,Math.PI*1.6);ctx.stroke();ctx.rotate(-spin*2);ctx.beginPath();ctx.arc(0,0,29,0,Math.PI*1.3);ctx.stroke();ctx.restore();continue;
@@ -2237,7 +2301,7 @@ function drawVoiceAttacks(hostile){
     const displayText=text=>glyphWidth<1?text.normalize("NFKC"):text;
     const style=()=>{ctx.font=(VOICE_FONT*scale)+"px RushDisplay, sans-serif";ctx.textBaseline="middle";ctx.lineJoin="round";ctx.lineWidth=7*scale;
       ctx.strokeStyle=brown?"#63391f":"#3e5024";ctx.fillStyle=brown?"#e8bc89":"#eaff9b";ctx.shadowColor=brown?"#edbd86":"#cce879";ctx.shadowBlur=9*scale;};
-    if((voice.grounded&&voice.path)||voice.progressive){
+    if(voice.path||voice.progressive){
       const glyphs=voiceGlyphs(voice),t=voice.travel/24;
       for(let i=0;i<glyphs.length;i++){const g=glyphs[i];drawGasPuff(g.x-cameraX,g.y,(34+4*Math.sin(t+i*2))*scale,.91,t+i,false,brown);drawGasPuff(g.x-cameraX,g.y+10*scale,23*scale,.55,t+i*1.8,false,brown);}
       for(const g of glyphs){
@@ -2344,7 +2408,7 @@ function drawUI(){
  for(let i=0;i<player.maxHp;i++)drawHudHeart(64+i*28,34,i<player.hp);
  ctx.font="13px RushText, sans-serif";ctx.fillStyle="#bdb3e4";ctx.fillText("SCORE",25,57);ctx.fillText("BEST",163,57);
  ctx.font="18px RushDisplay, sans-serif";ctx.fillStyle="#fff8e8";ctx.fillText(String(totalScore).padStart(3,"0"),83,61);ctx.fillText(String(highScore).padStart(3,"0"),207,61);
- if(hasVoice){ctx.fillStyle="#312746";ctx.fillRect(25,76,170,9);ctx.fillStyle="#ffe472";ctx.fillRect(25,76,170*voiceEnergy/VOICE_ENERGY_MAX,9);ctx.fillStyle="#fff1b8";ctx.font="13px RushText, sans-serif";ctx.fillText("声 "+voiceEnergy,206,85);}
+ if(hasVoice){ctx.fillStyle="#312746";ctx.fillRect(25,76,170,9);ctx.fillStyle="#ffe472";ctx.fillRect(25,76,170*voiceEnergy/VOICE_ENERGY_MAX,9);ctx.fillStyle="#fff1b8";ctx.font="13px RushText, sans-serif";ctx.fillText("ENERGY "+voiceEnergy,206,85);}
  const spellColor=currentSpell?SPELLS[currentSpell].color:"#988ea4";
  hudPanel(330,12,298,55,spellColor);
  if(spellNotice>0&&currentSpell){
@@ -2372,7 +2436,7 @@ function drawUI(){
     for(let i=0;i<flowers.length;i++){ctx.fillStyle=flowers[i].alive?"#f4a8dc":"#402b45";ctx.fillRect(344+i*46,106,40,7);}
   }
   const boss=enemies.find(e=>e.alive&&(e.type==="boss"||e.dounkos||e.type==="dounkos"||e.type==="unkoBoss")&&e.x>cameraX-70&&e.x<cameraX+W+70);
- if(boss){hudPanel(330,78,298,43,"#ff909e");ctx.font="12px RushDisplay, sans-serif";ctx.fillStyle="#ffdbe3";ctx.fillText(boss.type==="unkoBoss"?"中ボス：デカうんこ":boss.dounkos?(boss.awakened?"ドウンコス / PHASE II":"ドウンコス"):"BOSS",344,99);ctx.fillStyle="#43273c";ctx.fillRect(344,105,270,7);ctx.fillStyle="#ff7d9d";ctx.fillRect(344,105,270*clamp(boss.hp/boss.maxHp,0,1),7);}
+ if(boss){hudPanel(330,78,298,43,"#ff909e");ctx.font="12px RushDisplay, sans-serif";ctx.fillStyle="#ffdbe3";ctx.fillText(boss.type==="unkoBoss"?"中ボス：デカうん◯":boss.dounkos?(boss.awakened?"ドウンコス / PHASE II":"ドウンコス"):"BOSS",344,99);ctx.fillStyle="#43273c";ctx.fillRect(344,105,270,7);ctx.fillStyle="#ff7d9d";ctx.fillRect(344,105,270*clamp(boss.hp/boss.maxHp,0,1),7);}
  ctx.restore();
 }
 function render(){
