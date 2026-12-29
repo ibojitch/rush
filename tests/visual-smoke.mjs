@@ -120,6 +120,11 @@ try{
    await image(prefix+'-title-restored');await press('action');assert(await ev('mode==="playing"&&stageIndex===0&&totalScore===0&&player.maxHp===3'));
    await ev('debugMode=true;debugStartStage(3,true);player.x=4600;player.y=455;player.onGround=true;runMaxHp=8;player.maxHp=8;player.hp=7;voiceEnergy=100;equipSpell("unko");cameraX=4240;level.hearts=[{x:4740,y:390,taken:false}];powerups=[{type:"maxHeart",x:4820,y:390,alive:true}];mode="visual-snapshot";render()');
    await image(prefix+'-integrated-hud-heart');
+   for(const [before,after] of [[3,3],[4,4],[5,4],[8,7]]){
+     await ev('stageIndex=2;runMaxHp='+before+';setMode("dead")');assert(await ev('document.getElementById("message").textContent.includes("最大HP '+after+'")'));
+     await press('retry');assert(await ev('mode==="playing"&&stageIndex===2&&player.maxHp==='+after+'&&player.hp==='+after));
+   }
+
    assert(await ev('document.getElementById("controlsHelp").closest("header")!==null&&!document.querySelector("#hud")&&document.getElementById("status").hidden'));
    if(!mobile)assert(await ev('(()=>{const h=document.getElementById("controlsHelp").getBoundingClientRect(),b=document.querySelector(".brand").getBoundingClientRect(),t=document.querySelector(".tools").getBoundingClientRect();return h.width>0&&h.left>=b.right&&h.right<=t.left})()'));
    else assert(await ev('getComputedStyle(document.getElementById("controlsHelp")).display==="none"'));
@@ -294,6 +299,16 @@ try{
    console.log('PASS '+prefix+' stage 2 seven potatoes, stomp drop and actual falling pickup');
  };
  await seePotatoDrop('desktop',false);await seePotatoDrop('mobile',true);
+ const seeHeartDrop=async(prefix,mobile)=>{
+   await load(mobile?932:1280,mobile?430:800,mobile);
+   await ev('debugMode=true;debugStartStage(1,true);level.platforms=[{x:0,y:455,w:5200,h:85}];enemies=[];level.hearts=[];level.coins=[];player.x=150;cameraX=0;var oldRng=Math.random;Math.random=()=>.0499;defeatEnemy({x:470,y:300,h:72,w:42,type:"flyer",alive:true});Math.random=oldRng;var heart=level.hearts[0];updateEnemyDrops(4);mode="visual-snapshot";render()');
+   assert(await ev('heart.x===470&&!heart.drop.landed&&heart.y>264&&level.coins.length===1'));await image(prefix+'-heart-fall');
+   await ev('for(let i=0;i<100;i++)updateEnemyDrops(1);render()');assert(await ev('heart.drop.landed&&heart.y+heart.drop.halfH===455'));await image(prefix+'-heart-land');
+   await ev('mode="playing";player.x=heart.x;player.y=455;player.vy=0;player.hp=player.maxHp;update(0)');assert(await ev('!heart.taken'));
+   await ev('player.hp=player.maxHp-2;var hp0=player.hp;update(0)');assert(await ev('heart.taken&&player.hp===hp0+1'));console.log('PASS '+prefix+' rare healing heart fall, full HP protection and +1');
+ };
+ await seeHeartDrop('desktop',false);await seeHeartDrop('mobile',true);
+
 
 
 

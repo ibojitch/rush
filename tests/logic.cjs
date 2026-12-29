@@ -225,8 +225,10 @@ run('level.coins[0].taken=false;koeItemState="pending";voiceEnergy=43;update(0)'
 run('debugRun=false;highScore=0;stageIndex=0;stageStartScore=9;resetLevel();mode="playing";enemies=[];totalIbo=9;Math.random=()=>0;const coin=level.coins[0];player.x=coin.x;player.y=coin.y+player.h/2;update(0)');assert.equal(run('totalIbo'),10);assert.equal(run('totalScore'),11);assert.equal(run('highScore'),11);assert.equal(storage.get('ibojigen-rush-high-score'),'11');assert.equal(run('powerups.filter(p=>p.type==="star").length'),1);assert.equal(run('powerups.filter(p=>p.type==="maxHeart").length'),1);
 run('const star=powerups.find(p=>p.type==="star");player.x=star.x;player.y=star.y+player.h/2;update(0)');assert.equal(run('player.starTime'),8000);const hp=run('player.hp');run('hurtPlayer(false)');assert.equal(run('player.hp'),hp);run('player.starTime=975');assert.equal(run('playerIsGold()'),false);run('player.starTime=925');assert.equal(run('playerIsGold()'),true);
 run('const bigHeart=powerups.find(p=>p.type==="maxHeart");player.hp=1;player.x=bigHeart.x;player.y=bigHeart.y+player.h/2;update(0)');assert.equal(run('player.maxHp'),4);assert.equal(run('player.hp'),4);assert.equal(run('runMaxHp'),4);
-run('stageIndex=3;totalScore=27;stageStartScore=20;totalIbo=27;stageStartIbo=20;runMaxHp=4;mode="dead"');handlers.keydown.forEach(fn=>fn({key:'c',repeat:false,preventDefault(){}}));assert.equal(run('stageIndex'),3);assert.equal(run('totalScore'),0);assert.equal(run('totalIbo'),0);assert.equal(run('player.maxHp'),3);assert.equal(run('player.hp'),3);
+run('stageIndex=3;totalScore=27;stageStartScore=20;totalIbo=27;stageStartIbo=20;runMaxHp=4;mode="dead"');handlers.keydown.forEach(fn=>fn({key:'c',repeat:false,preventDefault(){}}));assert.equal(run('stageIndex'),3);assert.equal(run('totalScore'),0);assert.equal(run('totalIbo'),0);assert.equal(run('player.maxHp'),4);assert.equal(run('player.hp'),4);
 run('stageIndex=0;mode="dead";setMode("dead")');assert.equal(el('retry').hidden,true);
+ run('stageIndex=2;runMaxHp=3;setMode("dead")');assert.match(el('message').textContent,/最大HP 3/);el('retry').click();assert(run('player.maxHp===3&&player.hp===3&&stageIndex===2'));
+ for(const [before,after] of [[3,3],[4,4],[5,4],[6,5],[7,6],[8,7]]){run("runMaxHp="+before);assert.equal(run("continueMaxHp()"),after);}
 // Go through the actual game-over routes, not just resetLevel.
 run('stageIndex=4;totalScore=18;stageStartScore=12;totalIbo=18;stageStartIbo=12;runMaxHp=5;koeItemState="collected";shotItemState="collected";shotRangeItemState="collected";jumpUpItemState="collected";mode="dead";setMode("dead")');
 assert.equal(el('retry').hidden,false);assert.equal(el('retry').textContent,'コンティニュー');assert.match(el('message').textContent,/最大HP 4/);
@@ -237,7 +239,7 @@ assert.equal(run('currentShotGravity()'),.15);assert(Math.abs(run('player.jump')
 for(let i=0;i<2;i++){
  run('player.hp=1;player.inv=0;player.starTime=0;hurtPlayer(false)');assert.equal(run('mode'),'dead');
  handlers.keydown.forEach(fn=>fn({key:'c',repeat:false,preventDefault(){}}));
- assert.equal(run('stageIndex'),4);assert.equal(run('player.maxHp'),3);assert.equal(run('player.hp'),3);
+ assert.equal(run('stageIndex'),4);assert.equal(run('player.maxHp'),4);assert.equal(run('player.hp'),4);
  assert.equal(run('currentShotGravity()'),.15);assert(Math.abs(run('player.jump')-(-17.4))<1e-9);
 }
 run('stageIndex=3;totalScore=27;stageStartScore=20;totalIbo=27;stageStartIbo=20;runMaxHp=4;setMode("playing")');
@@ -573,6 +575,18 @@ assert.equal(run('gapPotato.x'),280);assert.equal(run('upperPotato.x'),500);
 assert(run('level.coins.every(c=>!level.platforms.some(p=>intersectsTerrain(driedPotatoDrawRect(c),p)))'));
 run('resetLevel()');assert(run('level.coins.length===7&&!level.coins.some(c=>c.dropped)'));
 console.log('PASS: 14/7 fixed potatoes, item exclusion, one-time kill drop, normal collection, falling reward spawn, gap recovery, ledge/slope landing, retry');
+ // Rare healing heart is an independent reward: exact 5% boundary, no duplicate,
+ // gravity/landing, preserve at full HP, collect for one HP only.
+ run('debugMode=true;debugStartStage(1,true);level.platforms=[{x:0,y:455,w:5200,h:85}];level.hearts=[];level.coins=[];enemies=[];powerups=[];var heartRandom=Math.random;Math.random=()=>.0499;var heartMob={x:420,y:300,w:42,h:72,type:"walker",alive:true};defeatEnemy(heartMob);var droppedHeart=level.hearts[0]');
+ assert(run('HEART_DROP_CHANCE===.05&&level.hearts.length===1&&level.coins.length===1&&droppedHeart.x===420&&droppedHeart.y===264&&!droppedHeart.drop.landed'));
+ run('defeatEnemy(heartMob);Math.random=()=>.05;defeatEnemy({x:600,y:455,w:42,h:72,type:"walker",alive:true});Math.random=heartRandom;for(let i=0;i<100;i++)updateEnemyDrops(1)');
+ assert(run('level.hearts.length===1&&level.coins.length===2&&droppedHeart.drop.landed&&droppedHeart.y+droppedHeart.drop.halfH===455'));
+ run('player.x=droppedHeart.x;player.y=455;player.vy=0;player.hp=player.maxHp;update(0)');assert(!run('droppedHeart.taken'));
+ run('player.hp=player.maxHp-2;var hpBefore=player.hp,maxBefore=player.maxHp;update(0)');assert(run('droppedHeart.taken&&player.hp===hpBefore+1&&player.maxHp===maxBefore'));
+ run('update(0)');assert(run('player.hp===hpBefore+1'));
+ run('resetLevel()');assert(run('level.hearts.every(h=>!h.dropped)'));
+ console.log('PASS: extra 5% healing-heart boundary, independent potato, gravity, full HP protection, one HP pickup, no duplication');
+
 
 // Progressive player glyphs are tested on both directions and in midair.
 run('debugStartStage(1,true);enemies=[];level.platforms=[{x:0,y:455,w:5200,h:85}];player.x=600;player.y=455;player.onGround=true;var progressiveChecks=[];for(const dir of [-1,1]){const v=makeVoiceAttack(player,VOICE_WORDS.v,dir);for(let n=0;n<6;n++){v.travel=n*v.spacing;const glyphs=voiceGlyphs(v);progressiveChecks.push(glyphs.length===n+1&&glyphs.map(g=>g.text).join("")==="ヴリヴリブー".slice(0,n+1)&&glyphs.every(g=>g.d>=0&&g.d<=v.range));}v.travel=v.range+v.spacing;progressiveChecks.push(voiceGlyphs(v).length===5);progressiveChecks.push(voiceLifetime(v)===v.range+5*v.spacing);player.onGround=false;const air=makeVoiceAttack(player,VOICE_WORDS.v,dir);air.travel=air.spacing;progressiveChecks.push(voiceGlyphs(air).length===2&&voiceGlyphs(air).every(g=>g.y===air.y-air.h/2));player.onGround=true;}');

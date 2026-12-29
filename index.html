@@ -166,7 +166,7 @@ const FLOOR_Y = 455;
 const HIGH_SCORE_KEY="ibojigen-rush-high-score";
 const VOICE_ENERGY_MAX=100;
 const KOE_PICKUP_ENERGY=50;
-const START_HP=3,MAX_HP=8;
+const START_HP=3,MAX_HP=8,CONTINUE_PENALTY_THRESHOLD=5;
 let totalScore=0,stageStartScore=0,totalIbo=0,stageStartIbo=0,runMaxHp=START_HP,highScore=loadHighScore(),starMilestones=new Set();
 
 function loadHighScore(){try{return Math.max(0,Number(localStorage.getItem(HIGH_SCORE_KEY))||0);}catch{return 0;}}
@@ -501,7 +501,7 @@ function startFromStageOne(){
   shotRangeItemState="pending";shotRangeDropPosition=null;shotRangeDropStage=null;jumpUpItemState="pending";jumpUpDropPosition=null;jumpUpDropStage=null;
   currentSpell=null;voiceEnergy=VOICE_ENERGY_MAX;resetLevel();setMode("playing");
 }
-function continueMaxHp(){return Math.max(START_HP,runMaxHp-1);}
+function continueMaxHp(){return runMaxHp>=CONTINUE_PENALTY_THRESHOLD?runMaxHp-1:runMaxHp;}
 function restartCurrentStage(){
  // Restart only stage-local state; acquired upgrades still belong to this run.
  runMaxHp=continueMaxHp();
@@ -1123,6 +1123,7 @@ function enemyScore(enemy){
 function enemyDropPosition(enemy){return {x:enemy.x,y:enemy.y-(enemy.h??72)/2};}
 function enemyDropSize(type){
   if(type==="potato"){const r=driedPotatoDrawRect({x:0,y:0});return [r.w/2,r.h/2];}
+  if(type==="heart")return [22,16.75];
   if(type==="koe")return [20,29];
   if(type==="shot")return [20,20];
   if(type==="shotRange")return [19,31];
@@ -1174,6 +1175,7 @@ function updateEnemyDrop(item,f){
 }
 function updateEnemyDrops(f){
   for(const item of level.coins)updateEnemyDrop(item,f);
+  for(const item of level.hearts)updateEnemyDrop(item,f);
   for(const item of powerups)updateEnemyDrop(item,f);
   for(const item of spellItems)updateEnemyDrop(item,f);
 }
@@ -1182,6 +1184,13 @@ function dropEnemyPotato(enemy){
   const coin=fallingDrop("potato",enemyDropPosition(enemy),{r:10,taken:false,dropped:true});
   level.coins.push(coin);
   spawnBurst(coin.x,coin.y,"#ffd84d",10,.8);spawnRing(coin.x,coin.y,"#ffe5a1",18);
+}
+const HEART_DROP_CHANCE=.05;
+function dropEnemyHeart(enemy){
+  if(!Number.isFinite(enemy.x)||!Number.isFinite(enemy.y)||Math.random()>=HEART_DROP_CHANCE)return;
+  const heart=fallingDrop("heart",enemyDropPosition(enemy),{taken:false,dropped:true});
+  level.hearts.push(heart);
+  spawnBurst(heart.x,heart.y,"#ff7895",8,.8);
 }
 function dropBossSpell(type,enemy){
   const item=fallingDrop(type,enemyDropPosition(enemy),{locked:false});
@@ -1203,6 +1212,7 @@ function defeatEnemy(enemy,cause=""){
   }
   if(cause==="stomp")stompKills++;dropKoeItem(enemy);dropShotItem(enemy);dropShotRangeItem(enemy);dropJumpUpItem(enemy);
   if(powerups.length+spellItems.length===itemCount)dropEnemyPotato(enemy);
+  dropEnemyHeart(enemy); // Independent 5% bonus, never replaces the regular reward.
   awardScore(enemyScore(enemy));
 }
 function damageEnemy(enemy,cause=""){
@@ -2218,10 +2228,10 @@ function drawCoins(){
 function drawHearts(){
   for(const heart of level.hearts){
     if(heart.taken)continue;
-    const x=heart.x-cameraX,y=heart.y+Math.sin(performance.now()/210+heart.x)*5;
+    const x=heart.x-cameraX,y=heart.y+(heart.drop?0:Math.sin(performance.now()/210+heart.x)*5);
     if(x<-35||x>W+35)continue;
     ctx.save();ctx.translate(x,y);ctx.shadowColor="#ff416d";ctx.shadowBlur=14;
-    ctx.fillStyle="#ff6688";ctx.strokeStyle="#fff0f4";ctx.lineWidth=3;ctx.beginPath();
+    const heartFill=ctx.createLinearGradient(0,-17,0,15);heartFill.addColorStop(0,"#ff9ab1");heartFill.addColorStop(.42,"#ff557c");heartFill.addColorStop(1,"#ce2b56");ctx.fillStyle=heartFill;ctx.strokeStyle="#ffffff";ctx.lineWidth=3.5;ctx.beginPath();
     ctx.moveTo(0,15);ctx.bezierCurveTo(-24,1,-20,-17,-8,-17);ctx.bezierCurveTo(-2,-17,0,-12,0,-8);
     ctx.bezierCurveTo(0,-12,2,-17,8,-17);ctx.bezierCurveTo(20,-17,24,1,0,15);ctx.fill();ctx.stroke();ctx.restore();
   }
@@ -2443,7 +2453,9 @@ function drawHudHeart(x,y,filled){
   ctx.save();ctx.translate(x,y);ctx.scale(.76,.76);ctx.beginPath();ctx.moveTo(0,12);
   ctx.bezierCurveTo(-18,0,-16,-14,-7,-14);ctx.bezierCurveTo(-2,-14,0,-10,0,-6);
   ctx.bezierCurveTo(0,-10,2,-14,7,-14);ctx.bezierCurveTo(16,-14,18,0,0,12);
-  ctx.lineWidth=2.4;ctx.strokeStyle="#ff5e78";if(filled){ctx.fillStyle="#ff5e78";ctx.fill();}ctx.stroke();ctx.restore();
+  if(filled){const fill=ctx.createLinearGradient(0,-14,0,12);fill.addColorStop(0,"#ff9eb4");fill.addColorStop(.45,"#ff5e78");fill.addColorStop(1,"#d93665");ctx.fillStyle=fill;ctx.fill();}
+  else{ctx.fillStyle="#281b35";ctx.fill();}
+  ctx.strokeStyle=filled?"#ffffff":"#d6c9db";ctx.lineWidth=2.2;ctx.stroke();ctx.restore();
 }
 function hudPanel(x,y,w,h,accent){
  ctx.save();ctx.beginPath();ctx.roundRect(x,y,w,h,10);ctx.fillStyle="#100d2ae8";ctx.fill();ctx.strokeStyle="#f3e9ff58";ctx.lineWidth=1;ctx.stroke();ctx.fillStyle=accent;ctx.fillRect(x+12,y+7,24,2);ctx.restore();
