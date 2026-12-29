@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#17152e">
-<title>いぼ次元ラッシュ v0.82 · COLOR TRAIL</title>
+<title>いぼ次元ラッシュ v0.83 · COLOR TRAIL</title>
 <style>
   *{box-sizing:border-box} html,body{margin:0;background:#141225;color:#faf5ff;font-family:system-ui,"Yu Gothic",sans-serif;min-height:100%;overscroll-behavior:none}
   body{display:grid;place-items:center;min-height:100dvh;background:radial-gradient(ellipse at top,#35305c,#141225 70%)}
@@ -26,7 +26,7 @@
 </head>
 <body>
 <div id="wrap">
-  <header class="mast"><div class="brand">いぼ次元ラッシュ　v0.82<small>© BOJIGEN</small></div><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div></header>
+  <header class="mast"><div class="brand">いぼ次元ラッシュ　v0.83<small>© BOJIGEN</small></div><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div></header>
   <div id="screen">
     <canvas id="game" width="960" height="540" aria-label="いぼ次元ラッシュ ゲーム画面"></canvas>
     <div id="mobile"><div class="pad"><div id="stick" role="slider" aria-label="移動スティック" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div id="stickKnob"></div></div></div><div class="pad"><button id="voice" aria-label="声攻撃" hidden>声</button><button id="shot" aria-label="ミサイル" hidden>SHOT</button><button id="jump" aria-label="ジャンプ">↑</button></div></div>
@@ -90,11 +90,11 @@
         <button id="debugLaunch">ここから開始</button>
       </div></div></div>
   </div>
-  <div id="hud"><span class="help" id="controlsHelp"></span><span id="status">v0.82 · COLOR TRAIL</span></div>
+  <div id="hud"><span class="help" id="controlsHelp"></span><span id="status">v0.83 · COLOR TRAIL</span></div>
 </div><div id="rotate">↻<br>横向きにして遊んでね</div>
 
-<script src="audio.js?v=0.82"></script>
-<script src="assets/stage03-lyrics.js?v=0.82"></script>
+<script src="audio.js?v=0.83"></script>
+<script src="assets/stage03-lyrics.js?v=0.83"></script>
 <script>
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
@@ -507,7 +507,7 @@ const SPELLS=Object.freeze({
 const SPELL_CHARGE_MAX=550,BARRIER_DRAIN_PER_SECOND=14,SPELL_RADIUS=10,DASH_HOLD_MS=180;
 const spellImages={};
 const flowerAtlas=new Image();flowerAtlas.src="assets/flower-sprites.svg?v=0.74";
-const unkoBossAtlas=new Image();unkoBossAtlas.src="assets/unko-boss.svg?v=0.82";
+const unkoBossAtlas=new Image();unkoBossAtlas.src="assets/unko-boss.svg?v=0.83";
 for(const [name,data] of Object.entries(SPELLS)){const icon=new Image();icon.src="assets/spell-"+data.icon+".svg";spellImages[name]=icon;}
 let currentSpell=null,spellItems=[],spellHold=null,barrierActive=false,barrierLocked=false,barrierDebt=0,dashHeld=0,spellShots=[],spellNotice=0;
 function isVoiceSpell(){return currentSpell==="barrier"||currentSpell==="unko";}
@@ -635,7 +635,7 @@ function syncControlsHelp(){
 // Ground calls follow a static, arc-length path. Their letters are sampled
 // independently, so the word bends around a slope or the side of a platform.
 // Keep a 16px clearance below the original 52px-high glyph on flat ground.
-const VOICE_SPACING=52,VOICE_HEIGHT=42,VOICE_HALF=26,VOICE_WALL_CLEAR=28,VOICE_STEP=4,VOICE_MAX_DOWN=Math.tan(20*Math.PI/180);
+const VOICE_FONT=48,VOICE_SPACING=52,VOICE_HEIGHT=42,VOICE_HALF=26,VOICE_WALL_CLEAR=28,VOICE_STEP=4,VOICE_MAX_DOWN=Math.tan(20*Math.PI/180);
 function buildVoicePath(platforms,originX,footY,direction,required,support=null,scale=1){
   const height=VOICE_HEIGHT*scale,half=VOICE_HALF*scale,wallClear=VOICE_WALL_CLEAR*scale;
   let x=originX,y=footY-height,distance=0,blocked=false;
@@ -693,10 +693,16 @@ function sampleVoicePath(path,d){
 }
 function voiceGlyphs(voice){
   const letters=Array.from(voice.text),result=[],scale=voice.scale||1,spacing=voice.spacing||VOICE_SPACING*scale;
-  for(let i=0;i<letters.length;i++){
-    const j=voice.direction>0?i:letters.length-1-i,d=voice.travel+(j+.5)*spacing;
-    if(d>voice.path.length+1e-6)continue;
-    const point=sampleVoicePath(voice.path,d),a=sampleVoicePath(voice.path,d-9),b=sampleVoicePath(voice.path,d+9);
+  // Reveal the spoken prefix as the train moves; keep normal Japanese
+  // left-to-right reading order for either travel direction.
+  const count=voice.progressive?Math.min(letters.length,1+Math.floor(voice.travel/spacing)):letters.length;
+  for(let i=0;i<count;i++){
+    const j=voice.direction>0?i:count-1-i;
+    const d=voice.progressive?voice.travel-(count-1-j)*spacing:voice.travel+(j+.5)*spacing;
+    if(voice.progressive&&(d<0||d>voice.range))continue;
+    if(voice.path&&d>voice.path.length+1e-6)continue;
+    const point=voice.path?sampleVoicePath(voice.path,d):{x:voice.originX+voice.direction*d,y:voice.y-voice.h/2,d};
+    const a=voice.path?sampleVoicePath(voice.path,d-9):point,b=voice.path?sampleVoicePath(voice.path,d+9):point;
     const angle=Math.atan2((b.y-a.y)*voice.direction,(b.x-a.x)*voice.direction);
     result.push({...point,text:letters[i],angle:Number.isFinite(angle)?angle:0});
   }
@@ -717,9 +723,10 @@ function voiceHitTarget(voice,box){
   if(!enemy)return null;
   const point=overlapCenter(box,standingRect(enemy));damageEnemy(enemy);return point;
 }
+function voiceLifetime(voice){return voice.range+(voice.progressive?voice.w-voice.spacing:0);}
 function updateGroundVoice(voice,f){
-  voice.travel=Math.min(voice.range,voice.travel+Math.abs(voice.vx)*f);
-  const anchor=sampleVoicePath(voice.path,voice.travel);
+  voice.travel=Math.min(voiceLifetime(voice),voice.travel+Math.abs(voice.vx)*f);
+  const anchor=sampleVoicePath(voice.path,voice.progressive?Math.min(voice.travel,voice.range):voice.travel);
   const scale=voice.scale||1,half=VOICE_HALF*scale;
   voice.x=anchor.x;voice.y=anchor.y+half;
   if(voice.travel-(voice.fxTrail||0)>=38*scale){voice.fxTrail=voice.travel;spawnVoiceFog(anchor.x,anchor.y,voice.direction,false,voice.hostile?"#a56742":"#b9d94f",.35,scale);}
@@ -730,18 +737,19 @@ function updateGroundVoice(voice,f){
     const point=voiceHitTarget(voice,box);
     if(point){voiceImpact(voice,point.x,point.y,!voice.hostile);return;}
   }
-  if(voice.path.blocked&&voice.travel+voice.w>=voice.path.length){
+  if(voice.path.blocked&&Math.min(voice.travel,voiceLifetime(voice))+(voice.progressive?VOICE_HALF:voice.w)>=voice.path.length){
     const end=sampleVoicePath(voice.path,voice.path.length);voiceImpact(voice,end.x,end.y);return;
   }
-  if(voice.travel>=voice.range){voiceImpact(voice,anchor.x,anchor.y);return;}
-  const screenX=voice.x-cameraX;if(voice.direction<0?screenX<-20:screenX>W+20)voice.alive=false;
+  if(voice.travel>=voiceLifetime(voice)){voiceImpact(voice,anchor.x,anchor.y);return;}
+  const screenX=voice.x-cameraX-(voice.progressive?voice.direction*voice.w:0);if(voice.direction<0?screenX<-20:screenX>W+20)voice.alive=false;
 }
 function makeVoiceAttack(body,word,direction,hostile=false){
-  const letters=Array.from(word.text).length,scale=hostile?.75:1;
+  const letters=Array.from(word.text).length,scale=1;
   const speed=7.4/(1+((word.speedLetters||letters)-1)*.16),launchY=body.y-16*scale;
   const glyphWidth=word.glyphWidth||1,spacing=VOICE_SPACING*scale*glyphWidth;
   const attack={text:word.text,x:body.x+direction*(hostile?(word.mouthLaunch?4:body.w/2+18):38),y:launchY,vx:direction*speed,direction,
-    w:letters*spacing,h:52*scale,range:W*word.range,travel:0,alive:true,grounded:!!body.onGround,scale,hostile,glyphWidth,spacing};
+    w:letters*spacing,h:52*scale,range:W*word.range,travel:0,alive:true,grounded:!!body.onGround,scale,hostile,glyphWidth,spacing,progressive:!hostile};
+  attack.originX=attack.x;
   if(attack.grounded){
     const support=level.platforms.find(p=>body.x+body.w/2>p.x&&body.x-body.w/2<p.x+p.w&&Math.abs(surfaceY(p,body.x)-body.y)<1)||null;
     const originSupported=support&&attack.x>=support.x&&attack.x<=support.x+support.w;
@@ -767,8 +775,8 @@ function unkoJumpInterval(){return UNKO_JUMP_MIN+Math.random()*(UNKO_JUMP_MAX-UN
 function unkoVoiceInterval(){return UNKO_VOICE_MIN+Math.random()*(UNKO_VOICE_MAX-UNKO_VOICE_MIN);}
 function fireUnkoBossVoice(e,lyric=null){
   const direction=Math.sign(player.x-e.x)||e.facing||-1;
-  // One complete lyric line is one projectile, never one shot per glyph.
-  const word=lyric?{...UNKO_VOICE_WORD,text:lyric,mouthLaunch:true}:UNKO_VOICE_WORD;
+  // One space-delimited phrase is one projectile, never one shot per glyph.
+  const word=lyric?{...UNKO_VOICE_WORD,text:lyric,mouthLaunch:true,glyphWidth:1}:UNKO_VOICE_WORD;
   const attack=makeVoiceAttack(e,word,direction,true);
   voiceAttacks.push(attack);
   if(!lyric){sfx.voiceAttack("v");e.mouthFlash=180;}
@@ -801,7 +809,7 @@ function updateUnkoBoss(e,dt,f){
     (clock.state==="playing"&&!lyrics.usable(clock));
   if(lyrics){
     e.songSync??=lyrics.create();
-    // Every sung line fires once while engaged; the song itself sets cadence.
+    // Every lyric phrase fires once while engaged; the media clock sets cadence.
     const cue=lyrics.advance(e.songSync,clock,engaged&&!fallback);
     if(cue)fireUnkoBossVoice(e,cue.text);
   }
@@ -1368,15 +1376,19 @@ function update(dt) {
     if(!voice.alive)continue;
     if(voice.grounded&&voice.path){updateGroundVoice(voice,f);continue;}
     const scale=voice.scale||1,brown=voice.hostile,gas=brown?"#a56742":"#b9d94f",hitColor=brown?"#b7794b":"#d5ed84";
-    const stepX=voice.vx*f,remaining=voice.range-voice.travel,moveX=Math.sign(stepX)*Math.min(Math.abs(stepX),remaining);
+    const stepX=voice.vx*f,remaining=voiceLifetime(voice)-voice.travel,moveX=Math.sign(stepX)*Math.min(Math.abs(stepX),remaining);
     voice.x+=moveX;voice.travel+=Math.abs(moveX);
     if(voice.travel-(voice.fxTrail||0)>=38*scale){voice.fxTrail=voice.travel;spawnVoiceFog(voice.x,voice.y-23*scale,voice.direction,false,gas,.35,scale);}
-    const vr={x:voice.direction<0?voice.x-voice.w:voice.x,y:voice.y-voice.h,w:voice.w,h:voice.h};
-    const hitPlatform=level.platforms.some(p=>intersectsTerrain(vr,p));
-    const hitPoint=voiceHitTarget(voice,vr);
+    const boxes=voice.progressive?voiceGlyphs(voice).sort((a,b)=>b.d-a.d).map(g=>({x:g.x-VOICE_HALF,y:g.y-VOICE_HALF,w:VOICE_HALF*2,h:VOICE_HALF*2})):
+      [{x:voice.direction<0?voice.x-voice.w:voice.x,y:voice.y-voice.h,w:voice.w,h:voice.h}];
+    let hitPlatform=false,hitPoint=null;
+    for(const vr of boxes){
+      hitPlatform=level.platforms.some(p=>intersectsTerrain(vr,p));hitPoint=voiceHitTarget(voice,vr);
+      if(hitPlatform||hitPoint)break;
+    }
     if(hitPlatform||hitPoint){const point=hitPoint||{x:voice.x,y:voice.y-24*scale};voiceImpact(voice,point.x,point.y,!!hitPoint&&!brown);continue;}
-    if(voice.travel>=voice.range){voice.alive=false;spawnVoiceFog(voice.x,voice.y-24*scale,voice.direction,true,gas,.4,scale);spawnBurst(voice.x,voice.y-24*scale,hitColor,10,scale);continue;}
-    const screenX=voice.x-cameraX;
+    if(voice.travel>=voiceLifetime(voice)){voice.alive=false;spawnVoiceFog(voice.x,voice.y-24*scale,voice.direction,true,gas,.4,scale);spawnBurst(voice.x,voice.y-24*scale,hitColor,10,scale);continue;}
+    const screenX=voice.x-cameraX-(voice.progressive?voice.direction*voice.w:0);
     if(voice.direction<0?screenX<-20:screenX>W+20)voice.alive=false;
   }
   voiceAttacks=voiceAttacks.filter(voice=>voice.alive);
@@ -2218,14 +2230,14 @@ function drawGasPuff(x,y,r,alpha,seed=0,neutral=false,brown=false){
   ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();
   ctx.restore();
 }
-function drawVoiceAttacks(){
+function drawVoiceAttacks(hostile){
   for(const voice of voiceAttacks){
-    if(!voice.alive)continue;
+    if(!voice.alive||!!voice.hostile!==hostile)continue;
     const scale=voice.scale||1,brown=!!voice.hostile,glyphWidth=voice.glyphWidth||1;
     const displayText=text=>glyphWidth<1?text.normalize("NFKC"):text;
-    const style=()=>{ctx.font=(48*scale)+"px RushDisplay, sans-serif";ctx.textBaseline="middle";ctx.lineJoin="round";ctx.lineWidth=7*scale;
-      ctx.strokeStyle=brown?"#4c291a":"#3e5024";ctx.fillStyle=brown?"#bf7944":"#eaff9b";ctx.shadowColor=brown?"#edbd86":"#cce879";ctx.shadowBlur=9*scale;};
-    if(voice.grounded&&voice.path){
+    const style=()=>{ctx.font=(VOICE_FONT*scale)+"px RushDisplay, sans-serif";ctx.textBaseline="middle";ctx.lineJoin="round";ctx.lineWidth=7*scale;
+      ctx.strokeStyle=brown?"#63391f":"#3e5024";ctx.fillStyle=brown?"#e8bc89":"#eaff9b";ctx.shadowColor=brown?"#edbd86":"#cce879";ctx.shadowBlur=9*scale;};
+    if((voice.grounded&&voice.path)||voice.progressive){
       const glyphs=voiceGlyphs(voice),t=voice.travel/24;
       for(let i=0;i<glyphs.length;i++){const g=glyphs[i];drawGasPuff(g.x-cameraX,g.y,(34+4*Math.sin(t+i*2))*scale,.91,t+i,false,brown);drawGasPuff(g.x-cameraX,g.y+10*scale,23*scale,.55,t+i*1.8,false,brown);}
       for(const g of glyphs){
@@ -2261,6 +2273,9 @@ function drawBossLasers(){
     ctx.save();ctx.globalAlpha=alpha;ctx.strokeStyle="#ff193f";ctx.lineWidth=active?11:4;ctx.shadowColor="#ff193f";ctx.shadowBlur=active?24:12;ctx.beginPath();ctx.moveTo(x,laser.y);ctx.lineTo(endX,endY);ctx.stroke();ctx.strokeStyle="#fff3f5";ctx.lineWidth=active?3:1;ctx.beginPath();ctx.moveTo(x,laser.y);ctx.lineTo(endX,endY);ctx.stroke();ctx.restore();
   }
 }
+function drawVoiceFog(){
+  for(const fog of voiceFog){const fade=Math.max(0,fog.life/fog.maxLife);drawGasPuff(fog.x-cameraX,fog.y,fog.radius,fade*fade*fog.opacity,fog.seed||0,fog.color==="#ffffff",fog.color==="#a56742");}
+}
 function drawParticles(){
   ctx.save();ctx.lineCap="round";
   for(const p of particles){
@@ -2270,7 +2285,7 @@ function drawParticles(){
     ctx.globalAlpha=alpha*.54;ctx.fillStyle="#fff8e9";ctx.fillRect(x-1,y-1,2,2);
   }
   ctx.shadowBlur=0;
-  for(const fog of voiceFog){const fade=Math.max(0,fog.life/fog.maxLife);drawGasPuff(fog.x-cameraX,fog.y,fog.radius,fade*fade*fog.opacity,fog.seed||0,fog.color==="#ffffff",fog.color==="#a56742");}
+
   for(const ring of rings){
     const a=Math.max(0,ring.life/ring.maxLife),x=ring.x-cameraX,y=ring.y;
     ctx.globalAlpha=a*.8;ctx.strokeStyle=ring.color;ctx.lineWidth=2+a*3;ctx.shadowColor=ring.color;ctx.shadowBlur=10;ctx.beginPath();ctx.arc(x,y,ring.radius,0,Math.PI*2);ctx.stroke();
@@ -2373,9 +2388,10 @@ function render(){
   for(const e of enemies) if(e.alive) drawSprite(e,true);
   drawBossLasers();
   drawMagicShots();
+  drawVoiceFog();drawVoiceAttacks(false);
   drawSprite(player,false);
   drawShots();
-  drawVoiceAttacks();drawSpellEffects();
+  drawVoiceAttacks(true);drawSpellEffects();
   drawEnemyShots();
   drawParticles();drawImpactFX();
   ctx.restore();
