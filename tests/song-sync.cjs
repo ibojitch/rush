@@ -1,0 +1,12 @@
+const {test}=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
+const sandbox={};vm.createContext(sandbox);vm.runInContext(fs.readFileSync(path.join(__dirname,"../assets/stage03-lyrics.js"),"utf8"),sandbox);
+const lyrics=sandbox.RushLyrics,clock=(ms,epoch=1)=>({state:"playing",time:ms/1000,duration:263.56,epoch});
+test("bounded, meaningful phrase cues and real song duration",()=>{
+ assert.equal(lyrics.duration,263560);assert(lyrics.attacks.length>50);
+ for(let i=0;i<lyrics.attacks.length;i++){const [t,word]=lyrics.attacks[i];assert(t>0&&t<lyrics.duration);assert([...word].length>=2&&[...word].length<=7);if(i)assert(t-lyrics.attacks[i-1][0]>=1400);}
+ assert(lyrics.attacks.some(([t,w])=>t===93849&&w==="ありがとう"));assert(lyrics.attacks.some(([t,w])=>t===95351&&w==="さようなら"));
+});
+test("exact crossing fires once and a phrase is one event",()=>{const s=lyrics.create();assert.equal(lyrics.advance(s,clock(93800),true),null);assert.equal(lyrics.advance(s,clock(93860),true).text,"ありがとう");assert.equal(lyrics.advance(s,clock(93860),true),null);assert.equal(lyrics.advance(s,clock(93900),true),null);});
+test("entering arena, jump forward and delayed update never catch up",()=>{const s=lyrics.create();lyrics.advance(s,clock(1000),false);assert.equal(lyrics.advance(s,clock(93900),true),null);assert.equal(lyrics.advance(s,clock(95500),true),null);lyrics.advance(s,clock(97080),false);assert.equal(lyrics.advance(s,clock(97130),true),null);});
+test("pause, seek, loop, retry do not replay missed cue",()=>{const s=lyrics.create();lyrics.advance(s,clock(93800),true);assert(lyrics.advance(s,clock(93860),true));assert.equal(lyrics.advance(s,{state:"suspended"},true),null);assert.equal(lyrics.advance(s,clock(93860,2),true),null);assert.equal(lyrics.advance(s,clock(93900,2),true),null);assert.equal(lyrics.advance(s,clock(0,3),true),null);assert.equal(lyrics.advance(s,clock(13800,3),true),null);assert.equal(lyrics.advance(s,clock(13900,3),true).text,"小さな頃");});
+test("capacity, clock mismatch, cooldown and lips",()=>{const s=lyrics.create();lyrics.advance(s,clock(93800),true);assert.equal(lyrics.advance(s,clock(93855),true,2),null);assert.equal(lyrics.advance(s,clock(93900),true,0),null);assert(!lyrics.usable({...clock(93855),duration:264.76}));assert(lyrics.mouth(clock(94300))>0);assert.equal(lyrics.mouth(clock(2000)),0);assert.equal(lyrics.mouth({state:"suspended"}),0);});

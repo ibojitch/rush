@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#17152e">
-<title>いぼ次元ラッシュ v0.79 · COLOR TRAIL</title>
+<title>いぼ次元ラッシュ v0.80 · COLOR TRAIL</title>
 <style>
   *{box-sizing:border-box} html,body{margin:0;background:#141225;color:#faf5ff;font-family:system-ui,"Yu Gothic",sans-serif;min-height:100%;overscroll-behavior:none}
   body{display:grid;place-items:center;min-height:100dvh;background:radial-gradient(ellipse at top,#35305c,#141225 70%)}
@@ -26,7 +26,7 @@
 </head>
 <body>
 <div id="wrap">
-  <header class="mast"><div class="brand">いぼ次元ラッシュ　v0.79<small>© BOJIGEN</small></div><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div></header>
+  <header class="mast"><div class="brand">いぼ次元ラッシュ　v0.80<small>© BOJIGEN</small></div><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div></header>
   <div id="screen">
     <canvas id="game" width="960" height="540" aria-label="いぼ次元ラッシュ ゲーム画面"></canvas>
     <div id="mobile"><div class="pad"><div id="stick" role="slider" aria-label="移動スティック" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div id="stickKnob"></div></div></div><div class="pad"><button id="voice" aria-label="声攻撃" hidden>声</button><button id="shot" aria-label="ミサイル" hidden>SHOT</button><button id="jump" aria-label="ジャンプ">↑</button></div></div>
@@ -90,10 +90,11 @@
         <button id="debugLaunch">ここから開始</button>
       </div></div></div>
   </div>
-  <div id="hud"><span class="help" id="controlsHelp"></span><span id="status">v0.79 · COLOR TRAIL</span></div>
+  <div id="hud"><span class="help" id="controlsHelp"></span><span id="status">v0.80 · COLOR TRAIL</span></div>
 </div><div id="rotate">↻<br>横向きにして遊んでね</div>
 
-<script src="audio.js?v=0.76"></script>
+<script src="audio.js?v=0.80"></script>
+<script src="assets/stage03-lyrics.js?v=0.80"></script>
 <script>
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
@@ -506,7 +507,7 @@ const SPELLS=Object.freeze({
 const SPELL_CHARGE_MAX=550,BARRIER_DRAIN_PER_SECOND=14,SPELL_RADIUS=10,DASH_HOLD_MS=180;
 const spellImages={};
 const flowerAtlas=new Image();flowerAtlas.src="assets/flower-sprites.svg?v=0.74";
-const unkoBossAtlas=new Image();unkoBossAtlas.src="assets/unko-boss.svg?v=0.75";
+const unkoBossAtlas=new Image();unkoBossAtlas.src="assets/unko-boss.svg?v=0.80";
 for(const [name,data] of Object.entries(SPELLS)){const icon=new Image();icon.src="assets/spell-"+data.icon+".svg";spellImages[name]=icon;}
 let currentSpell=null,spellItems=[],spellHold=null,barrierActive=false,barrierLocked=false,barrierDebt=0,dashHeld=0,spellShots=[],spellNotice=0;
 function isVoiceSpell(){return currentSpell==="barrier"||currentSpell==="unko";}
@@ -739,7 +740,7 @@ function makeVoiceAttack(body,word,direction,hostile=false){
   const letters=Array.from(word.text).length,scale=hostile?.5:1;
   const speed=7.4/(1+((word.speedLetters||letters)-1)*.16),launchY=body.y-16*scale;
   const glyphWidth=word.glyphWidth||1,spacing=VOICE_SPACING*scale*glyphWidth;
-  const attack={text:word.text,x:body.x+direction*(hostile?body.w/2+18:38),y:launchY,vx:direction*speed,direction,
+  const attack={text:word.text,x:body.x+direction*(hostile?(word.mouthLaunch?4:body.w/2+18):38),y:launchY,vx:direction*speed,direction,
     w:letters*spacing,h:52*scale,range:W*word.range,travel:0,alive:true,grounded:!!body.onGround,scale,hostile,glyphWidth,spacing};
   if(attack.grounded){
     const support=level.platforms.find(p=>body.x+body.w/2>p.x&&body.x-body.w/2<p.x+p.w&&Math.abs(surfaceY(p,body.x)-body.y)<1)||null;
@@ -764,23 +765,39 @@ const UNKO_VOICE_MIN=1000,UNKO_VOICE_MAX=3000,UNKO_JUMP_MIN=1000,UNKO_JUMP_MAX=2
 const UNKO_VOICE_WORD=Object.freeze({text:"ｳﾝｺｰ",range:VOICE_WORDS.v.range,speedLetters:Array.from(VOICE_WORDS.v.text).length,glyphWidth:.58});
 function unkoJumpInterval(){return UNKO_JUMP_MIN+Math.random()*(UNKO_JUMP_MAX-UNKO_JUMP_MIN);}
 function unkoVoiceInterval(){return UNKO_VOICE_MIN+Math.random()*(UNKO_VOICE_MAX-UNKO_VOICE_MIN);}
-function fireUnkoBossVoice(e){
+function fireUnkoBossVoice(e,lyric=null){
   const direction=Math.sign(player.x-e.x)||e.facing||-1;
-  const attack=makeVoiceAttack(e,UNKO_VOICE_WORD,direction,true);
-  voiceAttacks.push(attack);sfx.voiceAttack("v");
+  // One complete word/short phrase is one projectile, never one shot per glyph.
+  const word=lyric?{...UNKO_VOICE_WORD,text:lyric,mouthLaunch:true}:UNKO_VOICE_WORD;
+  const attack=makeVoiceAttack(e,word,direction,true);
+  voiceAttacks.push(attack);
+  if(!lyric){sfx.voiceAttack("v");e.mouthFlash=180;}
   spawnVoiceFog(attack.x,attack.y-11,direction,false,"#a56742",.66,.5);
   spawnBurst(attack.x,attack.y,"#b7794b",8,.45);
 }
+function songClock(){return RushSound.stage3Clock?.()||{state:"unavailable"};}
 function updateUnkoBoss(e,dt,f){
   e.vx=0;e.facing=Math.sign(player.x-e.x)||e.facing;
-  // Start the timers once the hero reaches the visible arena. Never attack offscreen.
-  const engaged=Math.abs(player.x-e.x)<=550;
+  e.mouthFlash=Math.max(0,(e.mouthFlash||0)-dt);
+  // The boss sings/attacks only inside the arena; never replay missed cues.
+  const engaged=mode==="playing"&&!player.dead&&Math.abs(player.x-e.x)<=550;
   if(engaged){
     e.hopTimer-=dt;
     if(e.onGround&&e.hopTimer<=0){e.vy=player.jump;e.onGround=false;e.hopTimer+=unkoJumpInterval();}
   }
   moveAndCollide(e,f,level.platforms);
-  if(engaged){
+  const lyrics=globalThis.RushLyrics,clock=songClock();
+  const fallback=!lyrics||clock.state==="unavailable"||
+    (clock.state==="playing"&&!lyrics.usable(clock));
+  if(lyrics){
+    e.songSync??=lyrics.create();
+    const active=voiceAttacks.filter(v=>v.alive&&v.hostile).length;
+    const cue=lyrics.advance(e.songSync,clock,engaged&&!fallback,active);
+    if(cue)fireUnkoBossVoice(e,cue.text);
+  }
+  // Legacy/offline/unsupported audio sustains the former non-musical attack.
+  // Waiting, star music and temporarily stalled playback do not spawn backlogs.
+  if(engaged&&fallback){
     e.voiceCd-=dt;
     if(e.voiceCd<=0){e.voiceCd+=unkoVoiceInterval();fireUnkoBossVoice(e);}
   }
@@ -1519,7 +1536,16 @@ function drawUnkoBoss(e){
   ctx.scale(e.facing<0?-1:1,1);
   if(unkoBossAtlas.complete&&unkoBossAtlas.naturalWidth===112){ctx.drawImage(unkoBossAtlas,-drawW/2,-drawH,drawW,drawH);}
   else{ctx.fillStyle="#85502c";ctx.beginPath();ctx.ellipse(0,-45,45,44,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(0,-94,30,35,0,0,Math.PI*2);ctx.fill();}
-  ctx.restore();
+  // Keep the original art; the 112x144 SVG now omits its static mouth.
+  // Mouth animation uses the actual media clock, not the game simulation clock.
+  const lyrics=globalThis.RushLyrics;
+  const singing=mode==="playing"&&Math.abs(player.x-e.x)<=550?lyrics?.mouth(songClock())||0:0;
+  const open=Math.max(singing,e.mouthFlash>0?Math.min(1,e.mouthFlash/90):0);
+  ctx.save();ctx.translate(-drawW/2,-drawH);ctx.scale(drawW/112,drawH/144);
+  ctx.fillStyle="#4b281a";ctx.strokeStyle="#58301c";ctx.lineWidth=2;
+  ctx.beginPath();ctx.ellipse(60,120+open*3,12,1.2+open*6.8,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+  if(open>.38){ctx.strokeStyle="#f5d5a9";ctx.lineWidth=2.5;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(53,118+open*2);ctx.quadraticCurveTo(60,116+open*2,67,118+open*2);ctx.stroke();}
+  ctx.restore();ctx.restore();
 }
 function drawFlower(e){
   const x=e.x-cameraX;

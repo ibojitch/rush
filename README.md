@@ -1,4 +1,4 @@
-# いぼ次元ラッシュ — v0.79
+# いぼ次元ラッシュ — v0.80 (MVP)
 
 スマートフォン横持ちとPC向けの、ブラウザ2Dアクションゲームです。
 リポジトリ一式を配置して `index.html` を開きます。主アトラスは `ibojigen_sprite_atlas.webp`。外部ライブラリは不要で、Cloudflare Pages・GitHub Pages・ローカルでも動作します。
@@ -202,3 +202,11 @@ node tests/logic.cjs
 - 声ボタン長押し分類、弾の衝突矩形、2面/3面報酬処理の重複だけを共通化。ゲームバランス変更なし。
 - PNG原本は v0.78（ecab494）から復元可能。主アトラスを更新する場合は `powershell -File tools/repack_sprite_atlas.ps1 -Source <original.png>` で検証し、`ffmpeg -i <original.png> -frames:v 1 -c:v libwebp -lossless 1 -compression_level 6 -quality 100 -pix_fmt bgra <new.webp>` で別名出力、画素比較・実ブラウザテスト後に差し替える。覚醒素材などの既存PNG生成ツールは入力素材作成用として維持。
 - v0.78との素材比較: `node tests/asset-equivalence.mjs`（ローカルGit履歴・Chromeを使用。このセットの作画を変更する場合は意図した更新として新基準を設定する）。
+
+## v0.80 MVP — 3面 歌唱同期型の中ボス
+
+- 既存Opus音源（263.56秒）と事前取得した歌詞タイミングを使用。72語句の攻撃・93区間の口パクを `assets/stage03-lyrics.js` に格納。実行時に外部APIは使わない。
+- 1語句につき1発、2〜7文字、最短1.4秒間隔、最大同時2発。従来の茶色・半サイズ・射程・地形追従・空中水平・1発1ヒット・バリア・撃破時消去を維持。口元から発射し、楽曲中は既存の声SEを重ねない。
+- BGMの `HTMLMediaElement.currentTime` が正本。ゲームのヒットストップ中もBGMは進行し、450msを超える進み・シーク・再開・ループでは過ぎた攻撃を捨てる。ミュートは音量だけを消し、攻撃のタイミングは変えない。スター・ポーズ中はBGMと歌唱発射を一時停止。旧音声API・音源非対応・読込異常・音源長不一致時は従来の声攻撃へフォールバック。
+- インスト区間では歌詞弾を撃たず、既存ジャンプと接触ダメージを維持。全歌詞の攻撃化はしない。口形状は簡易開閉で、母音認識は実施しない。
+- テスト：`node --test tests/audio.cjs tests/song-sync.cjs`、`node tests/logic.cjs`、`node tests/visual-smoke.mjs`。

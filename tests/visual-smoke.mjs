@@ -204,7 +204,7 @@ try{
    assert(await ev('__tracks[0].paused'));assert(await ev('__tracks[0].currentTime')<a+.15);
    await press('pause');for(let i=0;i<30&&!(await ev('__tracks[0].currentTime>'+String(a+.05)));i++)await sleep(100);
    assert(await ev('__tracks[0].currentTime>'+String(a+.05)));
-   await press('sound');assert(await ev('__tracks[0].paused&&__tracks[0].muted'));await press('sound');
+   await press('sound');assert(await ev('!__tracks[0].paused&&__tracks[0].muted'));await press('sound');
    for(let i=0;i<30&&await ev('__tracks[0].paused');i++)await sleep(100);
    assert(await ev('!__tracks[0].paused&&!__tracks[0].muted'));
    await ev('player.starTime=600;update(16.6667)');assert(await ev('__tracks[0].paused'));
@@ -213,6 +213,17 @@ try{
    await ev('__tracks[0].currentTime=__tracks[0].duration-.15');
    for(let i=0;i<30&&!(await ev('__tracks[0].currentTime<2&&!__tracks[0].paused'));i++)await sleep(100);
    assert(await ev('__tracks[0].currentTime<2&&!__tracks[0].paused'));
+   // Position before two actual, aligned chorus phrases; neither seek nor resume may fire past words.
+   await ev('enemies=enemies.filter(e=>e.type==="unkoBoss");var songBoss=enemies[0];player.x=4540;player.y=455;player.inv=100000;cameraX=4240;songBoss.hopTimer=100000;voiceAttacks=[];__tracks[0].currentTime=93.0');
+   for(let i=0;i<60&&!(await ev('voiceAttacks.some(v=>v.text==="ありがとう"&&v.hostile)'));i++)await sleep(50);
+   assert(await ev('voiceAttacks.filter(v=>v.text==="ありがとう"&&v.hostile).length===1'));
+   assert(await ev('Math.abs(__tracks[0].currentTime-93.849)<.5 && RushLyrics.mouth(RushSound.stage3Clock())>0'));
+   await sleep(180);await image(prefix+'-unko-singing');
+   for(let i=0;i<60&&!(await ev('voiceAttacks.some(v=>v.text==="さようなら"&&v.hostile)'));i++)await sleep(50);
+   assert(await ev('voiceAttacks.filter(v=>v.text==="さようなら"&&v.hostile).length===1'));
+   assert(await ev('Math.abs(__tracks[0].currentTime-95.351)<.5'));
+   await image(prefix+'-unko-singing-second');
+   await ev('defeatEnemy(songBoss)');assert(await ev('voiceAttacks.every(v=>!v.hostile||!v.alive)'));
    await ev('setMode("clear")');assert(await ev('__tracks[0].paused'));await press('action');assert(await ev('stageIndex===3&&__tracks[0].paused'));
    await ev('debugStartStage(3,false)');for(let i=0;i<30&&await ev('__tracks[0].paused');i++)await sleep(100);
    assert(await ev('__tracks.length===1&&!__tracks[0].paused&&__tracks[0].currentTime<2'));

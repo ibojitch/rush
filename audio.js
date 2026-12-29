@@ -7,10 +7,12 @@
   // browser's media element rather than decoding the entire 4-minute song to RAM.
   const STAGE3_BGM="assets/stage03-bgm.ogg?v=0.76";
   let track=null,trackFailed=false,trackPending=false,trackWait=0,trackToken=0;
+  let trackEpoch=0,trackStall=0,trackPosition=null;
   let musicPlaying=false,musicStage=-1,musicStar=false;
   function pauseTrack(rewind=false){
-    if(track&&(trackPending||!track.paused)){trackToken++;trackPending=false;trackWait=0;track.pause();}
-    if(track&&rewind){try{track.currentTime=0;}catch{}}
+    if(track&&(trackPending||!track.paused)){trackToken++;trackEpoch++;trackPending=false;trackWait=0;track.pause();}
+    trackStall=0;trackPosition=null;
+    if(track&&rewind){trackEpoch++;try{track.currentTime=0;}catch{}}
   }
   function failTrack(){
     trackFailed=true;pauseTrack();
@@ -24,6 +26,7 @@
         if(!candidate.canPlayType('audio/ogg; codecs="opus"')){trackFailed=true;return false;}
         candidate.preload="none";candidate.loop=true;candidate.volume=MASTER_VOLUME*.72;candidate.muted=muted;
         candidate.addEventListener("error",failTrack);
+        candidate.addEventListener("seeking",()=>{trackEpoch++;trackStall=0;trackPosition=null;});
         candidate.src=STAGE3_BGM;track=candidate;
       }
       if(trackPending){
@@ -31,7 +34,15 @@
         if(trackWait>=8000){failTrack();return false;}
         return true;
       }
-      if(!track.paused)return true;
+      if(!track.paused){
+        // A stalled stream must not disable boss attacks indefinitely.
+        const position=track.currentTime;
+        if(trackPosition!==null&&position===trackPosition)trackStall+=dt;
+        else trackStall=0;
+        trackPosition=position;
+        if(trackStall>=8000){failTrack();return false;}
+        return true;
+      }
       trackPending=true;trackWait=0;const token=++trackToken;
       const started=track.play();
       Promise.resolve(started).then(()=>{
@@ -43,7 +54,7 @@
   }
   function setPlaying(playing,index,star=false){
     musicPlaying=!!playing;musicStage=index;musicStar=!!star;
-    if(musicPlaying&&musicStage===2&&!musicStar&&!muted)playStage3();
+    if(musicPlaying&&musicStage===2&&!musicStar)playStage3();
     else pauseTrack();
   }
 
@@ -66,8 +77,8 @@
     muted=!!next;const a=audio();
     if(master&&a)master.gain.setValueAtTime(muted?0:MASTER_VOLUME,a.currentTime);
     if(track)track.muted=muted;
-    if(muted)pauseTrack();
-    else if(musicPlaying&&musicStage===2&&!musicStar)playStage3();
+    // Muting audio does not stop the song clock or change game difficulty.
+    if(musicPlaying&&musicStage===2&&!musicStar)playStage3();
   }
 
   function voice(f1,f2=f1,d=.12,type="square",v=.12,options={}){
@@ -120,8 +131,8 @@
   }
   function updateMusic({dt,player,theme,stageIndex}){
     musicStage=stageIndex;musicStar=player.starTime>0;
-    if(muted){pauseTrack();return;}
     if(musicPlaying&&musicStage===2&&!musicStar&&playStage3(dt))return;
+    if(muted){pauseTrack();return;}
     pauseTrack();musicTimer-=dt;if(musicTimer>0)return;
     if(player.starTime>0){
       musicTimer=95;const starNotes=[523.25,659.25,783.99,1046.5,783.99,659.25,880,1046.5],step=musicStep%16,f=starNotes[musicStep%starNotes.length];
@@ -135,5 +146,12 @@
   }
 
   ["pointerdown","keydown","touchstart"].forEach(ev=>root.addEventListener(ev,audio,{once:true,capture:true}));
-  root.RushSound={audio,setMuted,resetMusic,updateMusic,setPlaying,sfx};
+  function stage3Clock(){
+    if(trackFailed||typeof root.Audio!=="function")return {state:"unavailable"};
+    if(!musicPlaying||musicStage!==2||musicStar)return {state:"suspended"};
+    if(!track||trackPending||track.paused||track.seeking||track.readyState<2)return {state:"waiting"};
+    if(!Number.isFinite(track.duration)||track.duration<=0)return {state:"waiting"};
+    return {state:"playing",time:track.currentTime,duration:track.duration,epoch:trackEpoch};
+  }
+  root.RushSound={audio,setMuted,resetMusic,updateMusic,setPlaying,stage3Clock,sfx};
 })(globalThis);

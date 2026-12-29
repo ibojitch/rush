@@ -11,7 +11,7 @@ function fixture(capability="probably",playResult="ok"){
   createBuffer(_,n){return {getChannelData:()=>new Float32Array(n)}} createBufferSource(){return {...node(),start(){}}} resume(){}
  }
  class Media{
-  constructor(){this.paused=true;this.currentTime=0;this.handlers={};count.created++;media.push(this)}
+  constructor(){this.paused=true;this.currentTime=0;this.duration=263.56;this.readyState=4;this.seeking=false;this.handlers={};count.created++;media.push(this)}
   canPlayType(){return capability}
   addEventListener(k,f){this.handlers[k]=f}
   play(){count.plays++;this.paused=false;if(playResult==="reject")return Promise.reject(Error("blocked"));if(playResult==="pending")return new Promise(()=>{});return Promise.resolve()}
@@ -29,7 +29,7 @@ test("stage-specific lazy playback, pause, mute, star, rewind",async()=>{
  a.resetMusic(true);a.setPlaying(true,2);await flush();const m=media[0];assert.equal(count.created,1);assert.equal(m.loop,true);assert.equal(m.preload,"none");assert.match(m.src,/stage03-bgm[.]ogg/);
  const before=count.osc;update();assert.equal(count.osc,before);m.currentTime=12;
  a.setPlaying(false,2);assert(m.paused);a.setPlaying(true,2);await flush();assert(!m.paused);assert.equal(m.currentTime,12);
- a.setMuted(true);assert(m.paused&&m.muted);a.setMuted(false);await flush();assert(!m.paused&&!m.muted);
+ a.setMuted(true);assert(!m.paused&&m.muted);assert.equal(a.stage3Clock().state,"playing");a.setMuted(false);await flush();assert(!m.paused&&!m.muted);
  update(2,1000);assert(m.paused);assert(count.osc>before);update();await flush();assert(!m.paused);
  a.resetMusic(true);assert(m.paused);assert.equal(m.currentTime,0);a.setPlaying(true,3);update(3);assert(m.paused);assert.equal(count.created,1);
 });
@@ -43,4 +43,20 @@ test("unsupported, rejected and timed-out playback fall back without retries",as
 test("media error falls back to procedural melody and stops broken track",async()=>{
  const {a,update,count,media}=fixture();a.setPlaying(true,2);await flush();media[0].handlers.error();update();
  assert(media[0].paused);assert(count.osc>0);assert.equal(count.plays,1);
+});
+
+test("stage 3 media clock state, seek, star and pause epochs",async()=>{
+ const {a,update,media}=fixture();a.setPlaying(true,2);assert.equal(a.stage3Clock().state,"waiting");await flush();
+ const m=media[0];m.currentTime=14;assert.equal(a.stage3Clock().time,14);const epoch=a.stage3Clock().epoch;
+ a.setMuted(true);m.currentTime=15;assert.equal(a.stage3Clock().time,15);
+ a.setPlaying(false,2);assert.equal(a.stage3Clock().state,"suspended");
+ a.setPlaying(true,2);await flush();assert(a.stage3Clock().epoch>epoch);const next=a.stage3Clock().epoch;
+ m.seeking=true;m.handlers.seeking();assert.equal(a.stage3Clock().state,"waiting");
+ m.seeking=false;assert(a.stage3Clock().epoch>next);
+ update(2,1000);assert.equal(a.stage3Clock().state,"suspended");update();await flush();assert.equal(a.stage3Clock().state,"playing");
+ a.resetMusic(true);assert.equal(m.currentTime,0);assert.equal(a.stage3Clock().state,"suspended");
+});
+test("a stream that stops advancing falls back after a bounded wait",async()=>{
+ const {a,update,media}=fixture();a.setPlaying(true,2);await flush();update(2,0,100);update(2,0,8000);
+ assert.equal(a.stage3Clock().state,"unavailable");assert(media[0].paused);
 });

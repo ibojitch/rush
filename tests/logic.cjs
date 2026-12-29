@@ -7,7 +7,8 @@ function losslessWebpSize(file){
 }
 const atlasSize=losslessWebpSize(require('path').join(__dirname,'..','ibojigen_sprite_atlas.webp'));
 const gameCode=html.match(/<script>([\s\S]*?)<\/script>/)[1];
-const code=audioCode+"\n"+gameCode;
+const lyricsCode=fs.readFileSync(require('path').join(__dirname,'..','assets','stage03-lyrics.js'),'utf8');
+const code=audioCode+"\n"+lyricsCode+"\n"+gameCode;
 const elements=new Map(),handlers={},storage=new Map();const gradient={addColorStop(){}};
 const ctx=new Proxy({createLinearGradient:()=>gradient,createRadialGradient:()=>gradient},{get:(o,k)=>k in o?o[k]:()=>{}});
 const audioStats={oscillators:0};
@@ -38,7 +39,7 @@ assert.equal(run('shotItemState'),'pending');run('resetLevel();mode="playing";ke
 assert.equal(run('typeof sfx.shotUnlock'),'function');
 assert.equal(run('typeof sfx.voiceAttack'),'function');
 assert.equal(run('typeof RushSound.resetMusic'),'function');
-assert(html.includes('<script src="audio.js?v=0.76"></script>'));assert(!gameCode.includes('createOscillator'));assert(!gameCode.includes('createBufferSource'));
+assert(html.includes('<script src="audio.js?v=0.80"></script>'));assert(!gameCode.includes('createOscillator'));assert(!gameCode.includes('createBufferSource'));
 run('audio();sfx.shot();RushSound.updateMusic({dt:200,player:{starTime:0},theme:{notes:[261.63,329.63,392,523.25,440]},stageIndex:0})');assert(audioStats.oscillators>0);const audioCount=audioStats.oscillators;run('RushSound.setMuted(true);sfx.jump()');assert.equal(audioStats.oscillators,audioCount);run('RushSound.setMuted(false)');
 run('stompKills=0;koeItemState="pending";shotItemState="pending"');assert(run('gameOverHintCandidates(false)').includes('敵は 上からふみつけて たおすことができるぞ'));assert(!run('gameOverHintCandidates(false)').some(h=>h.includes('ボタンをおす長さ')));assert(run('gameOverHintCandidates(false)').some(h=>h.includes('干し芋')));
 run('stompKills=1;koeItemState="collected";shotItemState="collected"');assert(!run('gameOverHintCandidates(true)').some(h=>h.includes('ふみつけて')));assert(run('gameOverHintCandidates(true)').some(h=>h.includes('ボタンをおす長さ')));assert(run('gameOverHintCandidates(true)').some(h=>h.includes('強い声')));
@@ -535,3 +536,16 @@ assert(run('gapPotato.x<=176||gapPotato.x>=384'));assert.equal(run('upperPotato.
 assert(run('level.coins.every(c=>!level.platforms.some(p=>intersectsTerrain(driedPotatoDrawRect(c),p)))'));
 run('resetLevel()');assert(run('level.coins.length===7&&!level.coins.some(c=>c.dropped)'));
 console.log('PASS: 14/7 fixed potatoes, item exclusion, one-time kill drop, normal collection, safe gap and ledge placement, retry');
+
+// Inject only the media clock, exercising real gameplay with the actual cue table.
+run('debugStartStage(3,false);enemies=enemies.filter(e=>e.type==="unkoBoss");ub=enemies[0];player.x=4550;player.y=455;player.inv=100000;ub.hopTimer=3000;voiceAttacks=[];var fakeSongClock={state:"playing",time:93.7,duration:263.56,epoch:1};RushSound.stage3Clock=()=>fakeSongClock;updateUnkoBoss(ub,16,1)');
+assert.equal(run('voiceAttacks.length'),0);
+run('fakeSongClock.time=93.86;updateUnkoBoss(ub,16,1)');assert.equal(run('voiceAttacks.length'),1);
+assert.equal(run('voiceAttacks[0].text'),'ありがとう');assert.equal(run('voiceAttacks[0].scale'),.5);
+assert.equal(run('voiceAttacks[0].range'),run('W*VOICE_WORDS.v.range'));
+assert(Math.abs(run('voiceAttacks[0].x-ub.x'))<=4.01);
+run('updateUnkoBoss(ub,16,1);fakeSongClock.time=95.35;updateUnkoBoss(ub,16,1)');assert.equal(run('voiceAttacks.length'),1);
+run('fakeSongClock.time=95.50;updateUnkoBoss(ub,16,1)');assert.equal(run('voiceAttacks.length'),2);assert.equal(run('voiceAttacks[1].text'),'さようなら');
+run('fakeSongClock.time=97.0;updateUnkoBoss(ub,16,1);fakeSongClock.time=97.20;updateUnkoBoss(ub,16,1)');assert.equal(run('voiceAttacks.length'),2);
+run('defeatEnemy(ub)');assert.equal(run('voiceAttacks.filter(v=>v.alive&&v.hostile).length'),0);
+console.log("PASS: real lyric phrase scheduler, one object per phrase, capped concurrency, mouth origin and boss-defeat cleanup");
