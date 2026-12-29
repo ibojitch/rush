@@ -241,8 +241,8 @@ try{
    await ev('setMode("title");debugPanelOpen=false;syncDebugPanel()');await press('debugToggle');await ev('document.getElementById("debugStage").value="3";document.getElementById("debugLoadout").checked=false;');await press('debugLaunch');
    for(let i=0;i<80&&!(await ev('__tracks.length===1&&__tracks[0].currentTime>.1'));i++)await sleep(100);
    assert(await ev('__tracks.length===1&&!__tracks[0].paused&&__tracks[0].loop&&__tracks[0].error===null&&Math.abs(__tracks[0].duration-263.56)<.2'));
-   const a=await ev('__tracks[0].currentTime');await press('pause');await sleep(220);
-   assert(await ev('__tracks[0].paused'));assert(await ev('__tracks[0].currentTime')<a+.15);
+   await press('pause');assert(await ev('__tracks[0].paused'));const a=await ev('__tracks[0].currentTime');await sleep(220);
+   assert(await ev('__tracks[0].paused'));assert(await ev('__tracks[0].currentTime')<a+.02);
    await press('pause');for(let i=0;i<30&&!(await ev('__tracks[0].currentTime>'+String(a+.05)));i++)await sleep(100);
    assert(await ev('__tracks[0].currentTime>'+String(a+.05)));
    await press('sound');assert(await ev('!__tracks[0].paused&&__tracks[0].muted'));await press('sound');
@@ -332,6 +332,17 @@ try{
 
 
 
+
+
+ const seeHopperHorn=async(prefix,mobile)=>{
+   await load(mobile?932:1280,mobile?430:800,mobile);
+   await ev('debugMode=true;debugStartStage(1,true);mode="visual-snapshot";cameraX=0;screenShake=0;level.coins=[];level.hearts=[];powerups=[];player.x=-2000;enemies=[];var originalFrame=spriteFrame;var originalHorn=drawHopperHorn;var hornCalls=[];spriteFrame=(o,isEnemy)=>o.testFrame??originalFrame(o,isEnemy);drawHopperHorn=function(frame,scale){const anchor=hopperHornAnchor(frame,scale),m=ctx.getTransform();hornCalls.push({name:frame.name,x:m.e,y:m.f,flip:m.a,anchor});originalHorn(frame,scale);};for(const direction of [-1,1])for(let i=0;i<8;i++){const e=makeEnemy({x:76+i*116,y:direction===-1?255:420,type:"hopper"});e.testFrame=i;e.facing=direction;e.alive=true;enemies.push(e);}enemies.push(makeEnemy({x:480,y:530}));render()');
+   const calls=await ev('hornCalls.slice(-16)');assert.equal(calls.length,16);
+   for(let i=0;i<calls.length;i++){const c=calls[i];assert(c.name.startsWith('enemy_')&&Math.abs(c.flip)==1);assert(Math.abs(c.x-(76+(i%8)*116))<.001);assert.equal(c.y,i<8?255:420);assert.equal(c.flip,i<8?1:-1);assert(c.anchor.y<0&&c.anchor.scale>0);}
+   assert.equal(new Set(calls.slice(0,8).map(c=>c.anchor.y)).size>=6,true);
+   await image(prefix+'-hopper-horn-frames');console.log('PASS '+prefix+' hopper horn attached across eight frames and both facing directions');
+ };
+ await seeHopperHorn('desktop',false);await seeHopperHorn('mobile',true);
 
  await load(430,932,true);assert(await ev('getComputedStyle(document.getElementById("rotate")).display==="grid"'));await image('mobile-portrait');
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);

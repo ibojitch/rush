@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#17152e">
-<title>いぼ次元ラッシュ v0.87 · COLOR TRAIL</title>
+<title>いぼ次元ラッシュ v0.88 · COLOR TRAIL</title>
 <style>
   *{box-sizing:border-box} html,body{margin:0;background:#141225;color:#faf5ff;font-family:system-ui,"Yu Gothic",sans-serif;min-height:100%;overscroll-behavior:none}
   body{display:grid;place-items:center;min-height:100dvh;background:radial-gradient(ellipse at top,#35305c,#141225 70%)}
@@ -32,7 +32,7 @@
 </head>
 <body>
 <div id="wrap">
-  <header class="mast" id="mast"><div class="brand">いぼ次元ラッシュ　v0.87<small>© BOJIGEN</small></div><span class="mast-help" id="controlsHelp"></span><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div><span id="status" role="status" hidden></span></header>
+  <header class="mast" id="mast"><div class="brand">いぼ次元ラッシュ　v0.88<small>© BOJIGEN</small></div><span class="mast-help" id="controlsHelp"></span><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div><span id="status" role="status" hidden></span></header>
   <div id="screen">
     <canvas id="game" width="960" height="540" aria-label="いぼ次元ラッシュ ゲーム画面"></canvas>
     <div id="mobile"><div class="pad"><div id="stick" role="slider" aria-label="移動スティック" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div id="stickKnob"></div></div></div><div class="pad"><button id="voice" aria-label="声攻撃" hidden>声</button><button id="shot" aria-label="ミサイル" hidden>SHOT</button><button id="jump" aria-label="ジャンプ">↑</button></div></div>
@@ -1739,6 +1739,29 @@ function spriteFrame(o,isEnemy){
 function playerIsGold(){
   return player.starTime>0&&(player.starTime>1000||Math.floor((1000-player.starTime)/50)%2===1);
 }
+// The hopper's horn is procedural, anchored to the current tight head bounds.
+// Draw in the same mirrored, translated sprite coordinates, after the body.
+function hopperHornAnchor(frame,scale){
+  const w=frame.w*scale;
+  return {x:-w*.055,y:-frame.h*scale+w*.085,scale:w/58};
+}
+function drawHopperHorn(frame,scale){
+  const anchor=hopperHornAnchor(frame,scale);
+  ctx.save();ctx.translate(anchor.x,anchor.y);ctx.scale(anchor.scale,anchor.scale);
+  const fill=ctx.createLinearGradient(-9,-16,10,3);
+  fill.addColorStop(0,"#fff2b3");fill.addColorStop(.46,"#f6c66d");fill.addColorStop(1,"#b87539");
+  ctx.beginPath();ctx.moveTo(-10,1);
+  ctx.bezierCurveTo(-9,-5,-6,-11,-7,-20);
+  ctx.bezierCurveTo(-3,-18,4,-13,8,-5);
+  ctx.quadraticCurveTo(11,-1,9,2);
+  ctx.quadraticCurveTo(0,6,-10,1);ctx.closePath();
+  ctx.lineJoin="round";ctx.strokeStyle="#382222";ctx.lineWidth=2.4;ctx.fillStyle=fill;ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.moveTo(-6,-2);ctx.quadraticCurveTo(-4,-9,-5,-15);
+  ctx.strokeStyle="#fff4c6";ctx.lineWidth=1.9;ctx.lineCap="round";ctx.stroke();
+  ctx.beginPath();ctx.moveTo(-8,1);ctx.quadraticCurveTo(0,4,7,1);
+  ctx.strokeStyle="#9c5e37";ctx.lineWidth=1.25;ctx.stroke();
+  ctx.restore();
+}
 function drawSprite(o,isEnemy=false){
   if(o.dounkos&&isEnemy){drawDounkos(o);return;}
   if(isEnemy&&o.type==="shieldRobot"){drawShieldRobot(o);return;}
@@ -1755,7 +1778,6 @@ function drawSprite(o,isEnemy=false){
   const bossBlink=isEnemy&&o.type==="boss"&&o.damageInv>0&&Math.floor(performance.now()/70)%2===0;
   if(!bossBlink){ctx.fillStyle="#24213925";ctx.beginPath();ctx.ellipse(0,1,24,5,0,0,Math.PI*2);ctx.fill();}
   if(isEnemy && o.type==="flyer"){ctx.fillStyle="#d9eaffbb";for(const side of [-1,1]){ctx.beginPath();ctx.ellipse(side*32,-43,20,8,side*Math.sin(o.phase*4)*.5,0,Math.PI*2);ctx.fill();}}
-  if(isEnemy && o.type==="hopper"){ctx.fillStyle="#ffcc72";ctx.beginPath();ctx.moveTo(-12,-87);ctx.lineTo(0,-103);ctx.lineTo(12,-87);ctx.fill();}
   if(o===player && player.recoil>0)ctx.rotate(-player.facing*.08*player.recoil/130);
   if(player.inv>0 && o===player && Math.floor(performance.now()/70)%2===0) ctx.globalAlpha=.35;
   if(flip) ctx.scale(-1,1);
@@ -1764,6 +1786,7 @@ function drawSprite(o,isEnemy=false){
   if(isEnemy&&o.type==="boss")ctx.filter="hue-rotate(165deg) saturate(2.4) brightness(.72) contrast(1.15)";
   if(!bossBlink){if(atlasReady) ctx.drawImage(atlas,frame.x,frame.y,frame.w,frame.h,-drawW/2,-drawH,drawW,drawH);
   else {ctx.fillStyle=isEnemy?"#f5d3a5":starGold?"#ffd84d":"#b673ff"; ctx.fillRect(-20,-70,40,70);}}
+  if(isEnemy&&o.type==="hopper"&&!bossBlink)drawHopperHorn(frame,scale);
   if(isEnemy&&o.type==="boss"){ctx.filter="none";ctx.fillStyle="#15224c";ctx.fillRect(-38,-drawH-17,76,8);ctx.fillStyle="#68d6ff";ctx.fillRect(-37,-drawH-16,74*o.hp/o.maxHp,6);ctx.strokeStyle="#d9f8ff";ctx.lineWidth=1;ctx.strokeRect(-38,-drawH-17,76,8);}
   ctx.restore();
 }
