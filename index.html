@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#17152e">
-<title>いぼ次元ラッシュ v0.85 · COLOR TRAIL</title>
+<title>いぼ次元ラッシュ v0.86 · COLOR TRAIL</title>
 <style>
   *{box-sizing:border-box} html,body{margin:0;background:#141225;color:#faf5ff;font-family:system-ui,"Yu Gothic",sans-serif;min-height:100%;overscroll-behavior:none}
   body{display:grid;place-items:center;min-height:100dvh;background:radial-gradient(ellipse at top,#35305c,#141225 70%)}
@@ -32,7 +32,7 @@
 </head>
 <body>
 <div id="wrap">
-  <header class="mast" id="mast"><div class="brand">いぼ次元ラッシュ　v0.85<small>© BOJIGEN</small></div><span class="mast-help" id="controlsHelp"></span><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div><span id="status" role="status" hidden></span></header>
+  <header class="mast" id="mast"><div class="brand">いぼ次元ラッシュ　v0.86<small>© BOJIGEN</small></div><span class="mast-help" id="controlsHelp"></span><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div><span id="status" role="status" hidden></span></header>
   <div id="screen">
     <canvas id="game" width="960" height="540" aria-label="いぼ次元ラッシュ ゲーム画面"></canvas>
     <div id="mobile"><div class="pad"><div id="stick" role="slider" aria-label="移動スティック" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div id="stickKnob"></div></div></div><div class="pad"><button id="voice" aria-label="声攻撃" hidden>声</button><button id="shot" aria-label="ミサイル" hidden>SHOT</button><button id="jump" aria-label="ジャンプ">↑</button></div></div>
@@ -198,51 +198,152 @@ const awakeningAtlas=new Image();
 awakeningAtlas.src="assets/awakening-crystal.webp";
 
 const keys = Object.create(null);
+const keyboardKeys=Object.create(null),touchKeys=Object.create(null),padKeys=Object.create(null);
+const voiceRank={touch:1,keyboard:2,pad:3};
+const voiceHeld={touch:false,keyboard:false,pad:false};
+const gameKeys=["arrowleft","arrowright","a","d"," ","x","i","z","p","s","b","v"];
+const voiceKeys=["p","s","b","v"];
+const touchResets=[];
+let voiceOwner=null,voiceStart=0,voiceWasSpell=false;
+let padIdentity=null,padPrevious={},padBlocked=new Set(),padMenuHeld=false;
+
+function syncInputKeys(){
+  // Arbitration is per action: opposite directions conflict, distinct buttons do not.
+  // A connected but neutral pad never blocks keyboard/touch input.
+  const sources=[padKeys,keyboardKeys,touchKeys];
+  const left=s=>s.arrowleft||s.a,right=s=>s.arrowright||s.d;
+  const direction=sources.find(s=>left(s)||right(s));
+  for(const k of gameKeys)keys[k]=false;
+  if(mode!=="playing")return;
+  if(direction){keys.arrowleft=!!left(direction)&&!right(direction);keys.arrowright=!!right(direction)&&!left(direction);}
+  keys[" "]=sources.some(s=>s[" "]||s.x);
+  keys.i=sources.some(s=>s.i||s.z);
+}
+function startInputVoice(source,key=null){
+  if(mode!=="playing"||quitConfirmOpen||!canUseVoice())return;
+  voiceHeld[source]=true;
+  if(Object.keys(voiceHeld).some(s=>voiceHeld[s]&&voiceRank[s]>voiceRank[source]))return;
+  if(voiceOwner&&voiceOwner!==source){cancelSpellVoice();voiceOwner=null;}
+  if(voiceOwner===source&&isVoiceSpell())return;
+  voiceOwner=source;voiceStart=performance.now();voiceWasSpell=isVoiceSpell();
+  if(voiceWasSpell)beginSpellVoice();
+  else if(key!==null)fireVoiceAttack(key);
+}
+function releaseInputVoice(source,fire){
+  voiceHeld[source]=false;
+  if(voiceOwner!==source)return;
+  voiceOwner=null;
+  if(voiceWasSpell)endSpellVoice(fire&&mode==="playing");
+  else if(fire&&source!=="keyboard"&&mode==="playing"&&!isVoiceSpell())fireVoiceAttack(chargeKey(performance.now()-voiceStart));
+}
+function clearKeys(){
+  // Never fire a charged attack while changing mode, losing focus or cancelling a pointer.
+  cancelSpellVoice();voiceOwner=null;
+  for(const source of Object.keys(voiceHeld))voiceHeld[source]=false;
+  for(const state of [keys,keyboardKeys,touchKeys,padKeys])for(const k in state)state[k]=false;
+  for(const reset of touchResets)reset();
+  document.querySelectorAll(".pressed").forEach(e=>e.classList.remove("pressed"));
+  // A pad that remains physically pressed through pause/transition must be released first.
+  padBlocked=new Set(["left","right","jump","shot","voice"]);padPrevious={};
+}
 addEventListener("keydown", e => {
   const key=e.key.toLowerCase();
+  if(key==="enter"&&e.repeat){e.preventDefault();return;}
   if(quitConfirmOpen){
     if(key==="escape"){e.preventDefault();if(!e.repeat)closeQuitConfirm(true);}
     else if(key==="tab"){e.preventDefault();const next=document.activeElement===document.getElementById("quitCancel")?"quitYes":"quitCancel";document.getElementById(next).focus?.();}
+    else if(gameKeys.includes(key)||key==="c")e.preventDefault();
     return;
   }
+  if(key==="escape"){e.preventDefault();if(!e.repeat)togglePause();return;}
+  if(mode==="paused"){if(gameKeys.includes(key)||key==="c"||e.ctrlKey&&key==="d"||debugMode&&["f",..."1234567890"].includes(key))e.preventDefault();return;}
   if(e.ctrlKey&&key==="d"){if(!e.repeat)toggleDebugMode();e.preventDefault();return;}
-  keys[key] = true;
-  if (["arrowleft","arrowright"," ","z","a","b","c","d","i","p","s","v","x"].includes(key)||debugMode&&(["f",..."1234567890"].includes(key))) e.preventDefault();
+  if(gameKeys.includes(key)||key==="c"||debugMode&&["f",..."1234567890"].includes(key))e.preventDefault();
   if(debugMode&&!e.repeat){if(key==="f"){debugFillLoadout();return;}if(/^[0-9]$/.test(key)){debugStartStage(Number(key)||10);return;}}
-  if(key==="c"&&mode==="dead"&&!e.repeat)restartCurrentStage();
-  if(e.key==="Escape" && !e.repeat) togglePause();
-  if(["i","x"].includes(key)&&!e.repeat&&mode==="clear")document.getElementById("action").click();
-  if(["p","b","s","v"].includes(key)&&!e.repeat){if(isVoiceSpell())beginSpellVoice();else fireVoiceAttack(key);}
+  if(key==="c"&&mode==="dead"&&!e.repeat){restartCurrentStage();return;}
+  if(["i","x"].includes(key)&&!e.repeat&&mode==="clear"){document.getElementById("action").click();return;}
+  if(mode!=="playing"||!gameKeys.includes(key))return;
+  // Repeated keydown after a pause/blur cannot resurrect a cleared press.
+  if(e.repeat&&!keyboardKeys[key])return;
+  keyboardKeys[key]=true;syncInputKeys();
+  if(voiceKeys.includes(key)&&!e.repeat)startInputVoice("keyboard",key);
 });
-addEventListener("keyup", e => {const key=e.key.toLowerCase();keys[key]=false;if(["p","b","s","v"].includes(key)&&!["p","b","s","v"].some(k=>keys[k]))endSpellVoice(true);});
+addEventListener("keyup", e => {
+  const key=e.key.toLowerCase();
+  keyboardKeys[key]=false;syncInputKeys();
+  if(voiceKeys.includes(key)&&!voiceKeys.some(k=>keyboardKeys[k]))releaseInputVoice("keyboard",true);
+});
 addEventListener("blur", () => { clearKeys(); if(mode==="playing") setMode("paused"); });
-document.addEventListener("visibilitychange",()=>{if(document.hidden && mode==="playing"){clearKeys();setMode("paused");}});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){clearKeys();if(mode==="playing")setMode("paused");}});
 
-function clearKeys(){cancelSpellVoice();for(const k in keys) keys[k]=false;document.querySelectorAll(".pressed").forEach(e=>e.classList.remove("pressed"));}
+function releaseCapture(el,id){if(id!==null&&el.hasPointerCapture?.(id))el.releasePointerCapture(id);}
 function bindHold(id,key){
  const el=document.getElementById(id);let pointer=null;
- el.addEventListener("pointerdown",e=>{e.preventDefault();if(pointer!==null)return;pointer=e.pointerId;el.setPointerCapture(pointer);keys[key]=true;el.classList.add("pressed");});
- const up=e=>{if(e.pointerId!==pointer)return;keys[key]=false;pointer=null;el.classList.remove("pressed");};
+ const reset=()=>{const old=pointer;pointer=null;touchKeys[key]=false;el.classList.remove("pressed");releaseCapture(el,old);};
+ touchResets.push(reset);
+ el.addEventListener("pointerdown",e=>{e.preventDefault();if(mode!=="playing"||pointer!==null)return;pointer=e.pointerId;el.setPointerCapture(pointer);touchKeys[key]=true;syncInputKeys();el.classList.add("pressed");});
+ const up=e=>{if(e.pointerId!==pointer)return;reset();syncInputKeys();};
  el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up);el.addEventListener("lostpointercapture",up);
 }
 bindHold("jump"," "); bindHold("shot","i");
 function bindStick(){
  const stick=document.getElementById("stick"),knob=document.getElementById("stickKnob");let pointer=null;
- const reset=()=>{keys.arrowleft=false;keys.arrowright=false;stick.setAttribute("aria-valuenow","0");if(knob.style)knob.style.transform="translate(0,0)";};
- const move=e=>{if(e.pointerId!==pointer)return;const r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),limit=r.width*.28,n=clamp(dx/limit,-1,1);keys.arrowleft=n<-.2;keys.arrowright=n>.2;stick.setAttribute("aria-valuenow",String(Math.round(n*100)/100));if(knob.style)knob.style.transform=`translate(${n*limit}px,0)`;};
- stick.addEventListener("pointerdown",e=>{e.preventDefault();if(pointer!==null)return;pointer=e.pointerId;stick.setPointerCapture(pointer);move(e);});
+ const reset=()=>{const old=pointer;pointer=null;touchKeys.arrowleft=false;touchKeys.arrowright=false;stick.setAttribute("aria-valuenow","0");if(knob.style)knob.style.transform="translate(0,0)";releaseCapture(stick,old);};
+ touchResets.push(reset);
+ const move=e=>{if(mode!=="playing"||e.pointerId!==pointer)return;const r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),limit=r.width*.28,n=clamp(dx/limit,-1,1);touchKeys.arrowleft=n<-.2;touchKeys.arrowright=n>.2;syncInputKeys();stick.setAttribute("aria-valuenow",String(Math.round(n*100)/100));if(knob.style)knob.style.transform="translate("+(n*limit)+"px,0)";};
+ stick.addEventListener("pointerdown",e=>{e.preventDefault();if(mode!=="playing"||pointer!==null)return;pointer=e.pointerId;stick.setPointerCapture(pointer);move(e);});
  stick.addEventListener("pointermove",move);
- const release=e=>{if(e.pointerId!==pointer)return;pointer=null;reset();};
+ const release=e=>{if(e.pointerId!==pointer)return;reset();syncInputKeys();};
  stick.addEventListener("pointerup",release);stick.addEventListener("pointercancel",release);stick.addEventListener("lostpointercapture",release);
 }
 bindStick();
 function bindVoiceButton(){
- const el=document.getElementById("voice");let pointer=null,start=0,spellPress=false;
- el.addEventListener("pointerdown",e=>{e.preventDefault();if(pointer!==null)return;pointer=e.pointerId;start=performance.now();spellPress=isVoiceSpell();if(spellPress)beginSpellVoice();el.setPointerCapture(pointer);el.classList.add("pressed");});
- const release=e=>{if(e.pointerId!==pointer)return;const held=performance.now()-start;pointer=null;el.classList.remove("pressed");if(spellPress)endSpellVoice(e.type==="pointerup");else if(e.type==="pointerup"&&mode==="playing"&&!isVoiceSpell())fireVoiceAttack(chargeKey(held));spellPress=false;};
+ const el=document.getElementById("voice");let pointer=null;
+ const reset=()=>{const old=pointer;pointer=null;el.classList.remove("pressed");releaseCapture(el,old);};
+ touchResets.push(reset);
+ el.addEventListener("pointerdown",e=>{e.preventDefault();if(mode!=="playing"||pointer!==null||!canUseVoice())return;pointer=e.pointerId;el.setPointerCapture(pointer);el.classList.add("pressed");startInputVoice("touch");});
+ const release=e=>{if(e.pointerId!==pointer)return;reset();releaseInputVoice("touch",e.type==="pointerup");};
  el.addEventListener("pointerup",release);el.addEventListener("pointercancel",release);el.addEventListener("lostpointercapture",release);
 }
 bindVoiceButton();
+// W3C Standard Gamepad mapping uses physical button positions, not printed labels.
+// Lower=jump, left=SHOT, right=voice, upper=unused; Start/+/Options=pause.
+function readStandardPad(p){
+ const button=i=>!!p.buttons?.[i]?.pressed;
+ const x=Number(p.axes?.[0])||0;
+ return {left:x<-.25||button(14),right:x>.25||button(15),jump:button(0),shot:button(2),voice:button(1),menu:button(9)};
+}
+function pollGamepad(){
+ let pads=[];try{pads=Array.from(globalThis.navigator?.getGamepads?.()||[]).filter(p=>p?.connected&&p.mapping==="standard");}catch{}
+ const pad=pads.find(p=>p.index+":"+p.id===padIdentity)||pads[0];
+ if(!pad){
+   if(padIdentity!==null){releaseInputVoice("pad",false);for(const k in padKeys)padKeys[k]=false;syncInputKeys();}
+   padIdentity=null;padPrevious={};padMenuHeld=false;return;
+ }
+ const identity=pad.index+":"+pad.id,raw=readStandardPad(pad);
+ if(identity!==padIdentity){
+   releaseInputVoice("pad",false);for(const k in padKeys)padKeys[k]=false;syncInputKeys();
+   padIdentity=identity;padPrevious={};padBlocked=new Set(["left","right","jump","shot","voice"].filter(k=>raw[k]));padMenuHeld=raw.menu;return;
+ }
+ const menuPressed=raw.menu&&!padMenuHeld;padMenuHeld=raw.menu;
+ for(const k of [...padBlocked])if(!raw[k])padBlocked.delete(k);
+ if(menuPressed&&!document.hidden){
+   if(mode==="playing"||mode==="paused")togglePause();
+   else if(mode==="title"||mode==="clear")document.getElementById("action").click();
+   else if(mode==="dead"){if(stageIndex>0)restartCurrentStage();else document.getElementById("action").click();}
+   return;
+ }
+ if(mode!=="playing"||document.hidden){
+   for(const k of ["left","right","jump","shot","voice"])if(raw[k])padBlocked.add(k);
+   return;
+ }
+ const next={};for(const k of ["left","right","jump","shot","voice"])next[k]=raw[k]&&!padBlocked.has(k);
+ padKeys.arrowleft=next.left;padKeys.arrowright=next.right;padKeys[" "]=next.jump;padKeys.i=next.shot;syncInputKeys();
+ if(next.voice&&!padPrevious.voice)startInputVoice("pad");
+ if(!next.voice&&padPrevious.voice)releaseInputVoice("pad",true);
+ padPrevious=next;
+}
+
 
 // ---- procedural music / sound effects ----
 // The Web Audio implementation lives in audio.js; gameplay keeps this small API.
@@ -480,7 +581,7 @@ function setMode(next){
  const title=document.getElementById("heading"),message=document.getElementById("message"),action=document.getElementById("action"),retry=document.getElementById("retry");
  retry.hidden=next!=="clear"&&!(next==="dead"&&stageIndex>0);
  document.getElementById("titleBack").hidden=next!=="paused";
- if(next==="title"){title.innerHTML="<span>いぼ次元</span><span>ラッシュ</span>";message.innerHTML="走って、跳んで、声こうげき！<br>10の景色をめぐる、小さな冒険。<br><strong id=\"highscore\"></strong>";action.textContent="あそぶ";updateHighScoreDisplay();}
+ if(next==="title"){title.innerHTML="<span>いぼ次元</span><span>ラッシュ</span>";message.innerHTML="走って、跳んで、声こうげき！<br>10の景色をめぐる、小さな冒険。<br><strong id=\"highscore\"></strong>";action.textContent="あそぶ";updateHighScoreDisplay();action.focus?.();}
  if(next==="paused"){title.textContent="ちょっと休憩";message.textContent="準備ができたら、冒険の続きを。";action.textContent="つづける";}
  if(next==="dead"){
    title.textContent="もう一度、いこう！";action.textContent="ステージ1から";
@@ -2453,7 +2554,7 @@ function drawHudHeart(x,y,filled){
   ctx.save();ctx.translate(x,y);ctx.scale(.76,.76);ctx.beginPath();ctx.moveTo(0,12);
   ctx.bezierCurveTo(-18,0,-16,-14,-7,-14);ctx.bezierCurveTo(-2,-14,0,-10,0,-6);
   ctx.bezierCurveTo(0,-10,2,-14,7,-14);ctx.bezierCurveTo(16,-14,18,0,0,12);
-  if(filled){const fill=ctx.createLinearGradient(0,-14,0,12);fill.addColorStop(0,"#ff9eb4");fill.addColorStop(.45,"#ff5e78");fill.addColorStop(1,"#d93665");ctx.fillStyle=fill;ctx.fill();}
+  if(filled){ctx.fillStyle="#ff0000";ctx.fill();}
   else{ctx.fillStyle="#281b35";ctx.fill();}
   ctx.strokeStyle=filled?"#ffffff":"#d6c9db";ctx.lineWidth=2.2;ctx.stroke();ctx.restore();
 }
@@ -2526,7 +2627,7 @@ function render(){
 
 let accumulator=0;
 function loop(t){
-  const dt=last?Math.min(100,t-last):16.6667; last=t;
+  const dt=last?Math.min(100,t-last):16.6667; last=t;pollGamepad();
   if(mode==="playing"){
     if(impactFreeze>0&&!awakening){impactFreeze=Math.max(0,impactFreeze-dt);accumulator=0;}
     else{
