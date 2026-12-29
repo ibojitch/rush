@@ -4,29 +4,35 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#17152e">
-<title>いぼ次元ラッシュ v0.84 · COLOR TRAIL</title>
+<title>いぼ次元ラッシュ v0.85 · COLOR TRAIL</title>
 <style>
   *{box-sizing:border-box} html,body{margin:0;background:#141225;color:#faf5ff;font-family:system-ui,"Yu Gothic",sans-serif;min-height:100%;overscroll-behavior:none}
   body{display:grid;place-items:center;min-height:100dvh;background:radial-gradient(ellipse at top,#35305c,#141225 70%)}
   #wrap{width:min(1100px,100%);padding:20px} .mast{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.brand{font-weight:900;letter-spacing:.08em}.brand small{display:block;color:#b7abd1;font-size:10px;letter-spacing:.26em;margin-top:4px}
   .tools{display:flex;gap:8px}button{font:inherit;color:inherit;border:1px solid #ffffff30;background:#ffffff10;border-radius:12px;padding:9px 14px;cursor:pointer;touch-action:none}button:focus-visible{outline:3px solid #9cf1d0}button:hover{background:#ffffff22}
   #screen{position:relative;isolation:isolate}canvas{display:block;width:100%;height:auto;border-radius:18px;box-shadow:0 20px 70px #0007;touch-action:none}
-  #hud{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:#b7abd1;padding:12px 4px}
+  .mast{position:relative;gap:12px}.brand,.tools{flex-shrink:0}.mast-help{min-width:0;flex:1;text-align:center;color:#d6cbed;font-family:system-ui,sans-serif;font-size:clamp(9px,1vw,12px);line-height:1.5;overflow-wrap:anywhere}
+  #status{position:absolute;top:100%;right:0;z-index:6;max-width:95%;background:#2a1d40;color:#fff0d1;padding:7px 10px;border:1px solid #ffc986;border-radius:8px;font-size:12px}#status[hidden]{display:none}
+  #titleBack{display:block;margin:18px auto 0;border-color:#f69b9b70;color:#ffd6d6;background:#2a1638}#titleBack[hidden]{display:none}
+  #quitConfirm{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:#10091ee0;backdrop-filter:blur(4px)}#quitConfirm[hidden]{display:none}
+  .quit-card{width:min(90%,430px);text-align:center;padding:18px 22px;border-radius:14px;border:1px solid #eab3b8;background:linear-gradient(145deg,#39264c,#1a162f);box-shadow:0 12px 40px #10091ed0}
+  .quit-card h2{margin:0 0 10px;font-size:clamp(17px,3.4cqw,28px)}.quit-card p{font-size:clamp(12px,2cqw,15px);line-height:1.5;color:#e9ddea;margin:0 0 16px}
+  .quit-buttons{display:flex;justify-content:space-between;gap:24px}.quit-buttons button{min-width:42%;padding:9px 12px}.quit-buttons #quitYes{background:#94324e;color:#fff;border-color:#f5a8b5}
   #mobile{display:none;position:absolute;inset:0;pointer-events:none;align-items:flex-end;justify-content:space-between;padding:18px 22px;z-index:2}.pad{display:flex;gap:12px}#mobile button{pointer-events:auto;width:62px;height:62px;padding:0;background:#20172b70;border:2px solid #ffffff70;border-radius:50%;font-size:24px;font-weight:800;user-select:none;-webkit-user-select:none}#mobile button.pressed{background:#aa79edb0;transform:scale(.94)}#mobile #jump{width:76px;height:76px;background:#7348b699}#mobile #shot,#mobile #voice{font-size:16px;align-self:flex-end}#mobile #voice{background:#f5bd40b8;font-size:14px}#stick{pointer-events:auto;position:relative;width:116px;height:116px;border:2px solid #ffffff55;border-radius:50%;background:radial-gradient(circle,#7c6ba344 0 38%,#20172b66 40%);box-shadow:inset 0 0 20px #ffffff22;touch-action:none}#stick::before,#stick::after{content:"";position:absolute;background:#ffffff25;left:50%;top:50%;transform:translate(-50%,-50%)}#stick::before{width:74px;height:2px}#stick::after{width:2px;height:74px}#stickKnob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border:2px solid #ffffffa8;border-radius:50%;background:#b78cf080;box-shadow:0 3px 12px #0005;transition:transform .05s ease-out;pointer-events:none}
   #overlay{position:absolute;inset:0;z-index:3;display:grid;place-items:center;border-radius:18px;background:#18132980;backdrop-filter:blur(6px)}#overlay[hidden]{display:none}.card{text-align:center;max-width:520px;padding:25px}.eyebrow{color:#b5f5cf;font-size:11px;letter-spacing:.25em}.card h1{font-size:clamp(25px,5vw,48px);margin:12px 0}.card p{color:#f0e9fa;line-height:1.7;font-size:14px;white-space:pre-line}.primary{background:#b5f5cf;color:#222033;border:0;font-weight:800;padding:13px 28px}.primary:hover{background:#d2ffe3}.secondary{margin-left:8px}#rotate{display:none}
-  @media(pointer:coarse){#mobile{display:flex}#hud .help{display:none}}
-  @media(max-height:600px) and (orientation:landscape){#wrap{width:min(100vw,calc((100dvh - 42px)*16/9));padding:0}.mast{height:36px;margin:0;padding:0 8px}.brand{font-size:12px}.brand small,#hud{display:none}.tools button{padding:4px 10px;font-size:12px}canvas,#overlay{border-radius:0}#mobile{padding:10px 18px}.card{padding:10px}.card h1{margin:7px 0}.card p{margin:8px 0}}
+  @media(pointer:coarse){#mobile{display:flex}.mast-help{display:none}}
+  @media(max-height:600px) and (orientation:landscape){#wrap{width:min(100vw,calc((100dvh - 42px)*16/9));padding:0}.mast{height:36px;margin:0;padding:0 8px}.brand{font-size:12px}.brand small{display:none}.mast-help{font-size:9px;line-height:1.15}.tools button{padding:4px 10px;font-size:12px}canvas,#overlay{border-radius:0}#mobile{padding:10px 18px}.card{padding:10px}.card h1{margin:7px 0}.card p{margin:8px 0}}
   @media(orientation:portrait) and (pointer:coarse){#rotate{display:grid;position:fixed;inset:0;z-index:10;place-content:center;text-align:center;background:#17152ef5;padding:30px;font-size:20px}}
-  #wrap:fullscreen{display:flex;flex-direction:column;align-items:center;justify-content:center;background:#141225;width:100vw;height:100dvh;padding:0}#wrap:fullscreen #screen,#wrap:fullscreen .mast{width:min(100vw,calc((100dvh - 42px)*16/9))}#wrap:fullscreen .mast{height:36px;margin:0;padding:0 8px;flex-shrink:0}#wrap:fullscreen .brand small,#wrap:fullscreen #hud{display:none}#wrap:fullscreen .tools button{padding:4px 10px;font-size:12px}
+  #wrap:fullscreen{display:flex;flex-direction:column;align-items:center;justify-content:center;background:#141225;width:100vw;height:100dvh;padding:0}#wrap:fullscreen #screen,#wrap:fullscreen .mast{width:min(100vw,calc((100dvh - 42px)*16/9))}#wrap:fullscreen .mast{height:36px;margin:0;padding:0 8px;flex-shrink:0}#wrap:fullscreen .brand small{display:none}#wrap:fullscreen .mast-help{font-size:9px;line-height:1.15}#wrap:fullscreen .tools button{padding:4px 10px;font-size:12px}
   #debugPanel{margin-top:8px;padding:5px 8px;border:1px solid #b5f5cf60;border-radius:9px;font-size:13px}#debugPanel:not([hidden]){display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
   #debugStage{font:inherit;color:#201728;background:#f4edff;border-radius:5px;padding:4px;max-width:48vw}#debugLaunch{font-size:13px;padding:4px 8px}
   @media(max-height:430px){.card h1{font-size:clamp(22px,5vw,36px)}.card p{font-size:12px;line-height:1.4}#debugToggle{padding:6px 8px}}
 </style>
-<link rel="stylesheet" href="visual.css">
+<link rel="stylesheet" href="visual.css?v=0.85">
 </head>
 <body>
 <div id="wrap">
-  <header class="mast"><div class="brand">いぼ次元ラッシュ　v0.84<small>© BOJIGEN</small></div><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div></header>
+  <header class="mast" id="mast"><div class="brand">いぼ次元ラッシュ　v0.85<small>© BOJIGEN</small></div><span class="mast-help" id="controlsHelp"></span><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div><span id="status" role="status" hidden></span></header>
   <div id="screen">
     <canvas id="game" width="960" height="540" aria-label="いぼ次元ラッシュ ゲーム画面"></canvas>
     <div id="mobile"><div class="pad"><div id="stick" role="slider" aria-label="移動スティック" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div id="stickKnob"></div></div></div><div class="pad"><button id="voice" aria-label="声攻撃" hidden>声</button><button id="shot" aria-label="ミサイル" hidden>SHOT</button><button id="jump" aria-label="ジャンプ">↑</button></div></div>
@@ -81,7 +87,7 @@
 <g stroke-linecap="round" fill="none"><path d="M574 195L548 176M563 237L527 237M844 167L871 150" stroke="#ffdf84" stroke-width="5"/><path d="M898 360l-24 15m-292-23-30 9" stroke="#a6ffe2" stroke-width="3"/></g>
  <path fill="url(#titleShade)" d="M0 0H960V540H0Z"/>
  <path d="M0 0H960V540H0Z" fill="none" stroke="#ddc9ff" stroke-width="2" opacity=".2"/>
- </svg><div class="card"><div class="eyebrow" id="eyebrow">BOJIGEN PRESENTS　/　COLOR TRAIL</div><h1 id="heading"><span>いぼ次元</span><span>ラッシュ</span></h1><p id="message">走って、跳んで、声こうげき！<br>10の景色をめぐる、小さな冒険。<br><strong id="highscore">HIGH SCORE · SCORE 000</strong></p><button class="primary" id="action">あそぶ</button><button class="secondary" id="retry" hidden>もう一度</button>
+ </svg><div class="card"><div class="eyebrow" id="eyebrow">BOJIGEN PRESENTS　/　COLOR TRAIL</div><h1 id="heading"><span>いぼ次元</span><span>ラッシュ</span></h1><p id="message">走って、跳んで、声こうげき！<br>10の景色をめぐる、小さな冒険。<br><strong id="highscore">HIGH SCORE · SCORE 000</strong></p><button class="primary" id="action">あそぶ</button><button class="secondary" id="retry" hidden>もう一度</button><button class="secondary" id="titleBack" hidden>タイトルに戻る</button>
       <button class="secondary" id="debugToggle" aria-expanded="false" aria-controls="debugPanel">テストプレイ</button>
       <div id="debugPanel" hidden><label for="debugStage">ステージ</label>
         <select id="debugStage"></select>
@@ -89,8 +95,12 @@
         <label><input id="debugSpells" type="checkbox"> 1面に魔法3種</label>
         <button id="debugLaunch">ここから開始</button>
       </div></div></div>
+    <div id="quitConfirm" role="dialog" aria-modal="true" aria-labelledby="quitHeading" aria-describedby="quitMessage" hidden>
+      <div class="quit-card"><h2 id="quitHeading">本当にやめますか？</h2><p id="quitMessage">現在の冒険は終了します。<br>ハイスコアは保存されます。</p>
+        <div class="quit-buttons"><button id="quitCancel">やめない</button><button id="quitYes">タイトルに戻る</button></div>
+      </div>
+    </div>
   </div>
-  <div id="hud"><span class="help" id="controlsHelp"></span><span id="status">v0.84 · COLOR TRAIL</span></div>
 </div><div id="rotate">↻<br>横向きにして遊んでね</div>
 
 <script src="audio.js?v=0.83"></script>
@@ -151,7 +161,7 @@ const SPRITE_TILES = [
   ]
 ];
 // `muted` is a player preference: resetLevel and stage changes must not alter it.
-let mode="title", stageIndex=0, muted=false;
+let mode="title", stageIndex=0, muted=false, quitConfirmOpen=false, quitConfirmOpened=0;
 const FLOOR_Y = 455;
 const HIGH_SCORE_KEY="ibojigen-rush-high-score";
 const VOICE_ENERGY_MAX=100;
@@ -174,7 +184,7 @@ updateHighScoreDisplay();
 const atlas = new Image();
 let atlasReady = false;
 atlas.onload = () => { atlasReady = true; };
-atlas.onerror = () => { document.getElementById("status").textContent="キャラ画像を読み込めません。再読み込みしてください。"; };
+atlas.onerror = () => { showStatus("キャラ画像を読み込めません。再読み込みしてください。"); };
 atlas.src = "ibojigen_sprite_atlas.webp";
 const dounkosAtlas=new Image();
 dounkosAtlas.src="assets/dounkos-sprites.webp";
@@ -190,12 +200,16 @@ awakeningAtlas.src="assets/awakening-crystal.webp";
 const keys = Object.create(null);
 addEventListener("keydown", e => {
   const key=e.key.toLowerCase();
+  if(quitConfirmOpen){
+    if(key==="escape"){e.preventDefault();if(!e.repeat)closeQuitConfirm(true);}
+    else if(key==="tab"){e.preventDefault();const next=document.activeElement===document.getElementById("quitCancel")?"quitYes":"quitCancel";document.getElementById(next).focus?.();}
+    return;
+  }
   if(e.ctrlKey&&key==="d"){if(!e.repeat)toggleDebugMode();e.preventDefault();return;}
   keys[key] = true;
-  if (["arrowleft","arrowright"," ","z","a","b","c","d","i","p","s","v","x","r"].includes(key)||debugMode&&(["f",..."1234567890"].includes(key))) e.preventDefault();
+  if (["arrowleft","arrowright"," ","z","a","b","c","d","i","p","s","v","x"].includes(key)||debugMode&&(["f",..."1234567890"].includes(key))) e.preventDefault();
   if(debugMode&&!e.repeat){if(key==="f"){debugFillLoadout();return;}if(/^[0-9]$/.test(key)){debugStartStage(Number(key)||10);return;}}
-  if(key==="r"&&mode!=="title")startFromStageOne();
-  if(key==="c"&&mode==="dead")restartCurrentStage();
+  if(key==="c"&&mode==="dead"&&!e.repeat)restartCurrentStage();
   if(e.key==="Escape" && !e.repeat) togglePause();
   if(["i","x"].includes(key)&&!e.repeat&&mode==="clear")document.getElementById("action").click();
   if(["p","b","s","v"].includes(key)&&!e.repeat){if(isVoiceSpell())beginSpellVoice();else fireVoiceAttack(key);}
@@ -440,11 +454,33 @@ function buildLevel(index){
  };
 }
 let level=buildLevel(0);
+function showStatus(message){const el=document.getElementById("status");el.textContent=message;el.hidden=!message;}
+function closeQuitConfirm(restoreFocus=false){
+  quitConfirmOpen=false;
+  document.getElementById("quitConfirm").hidden=true;
+  document.getElementById("overlay").inert=false;document.getElementById("mast").inert=false;
+  if(restoreFocus&&mode==="paused")document.getElementById("titleBack").focus?.();
+}
+function openQuitConfirm(){
+  if(mode!=="paused"||quitConfirmOpen)return;
+  clearKeys();quitConfirmOpen=true;quitConfirmOpened=performance.now();
+  document.getElementById("overlay").inert=true;document.getElementById("mast").inert=true;
+  document.getElementById("quitConfirm").hidden=false;
+  document.getElementById("quitCancel").focus?.();
+}
+function confirmQuit(){
+  // Require a separate, deliberate click after the modal appears.
+  if(mode!=="paused"||!quitConfirmOpen||performance.now()-quitConfirmOpened<350)return;
+  debugMode=false;debugRun=false;debugPanelOpen=false;debugStageOneSpells=false;
+  resetMusic(true);setMode("title");
+}
 function setMode(next){
- mode=next;RushSound.setPlaying?.(next==="playing",stageIndex,player.starTime>0);syncDebugPanel();clearKeys();const overlay=document.getElementById("overlay");overlay.hidden=next==="playing";overlay.setAttribute("data-mode",next);document.getElementById("eyebrow").textContent=next==="clear"?"STAGE COMPLETE":next==="dead"?"TRY AGAIN":next==="paused"?"PAUSE":"BOJIGEN PRESENTS / COLOR TRAIL";
+ closeQuitConfirm();mode=next;RushSound.setPlaying?.(next==="playing",stageIndex,player.starTime>0);syncDebugPanel();clearKeys();const overlay=document.getElementById("overlay");overlay.hidden=next==="playing";overlay.setAttribute("data-mode",next);document.getElementById("eyebrow").textContent=next==="clear"?"STAGE COMPLETE":next==="dead"?"TRY AGAIN":next==="paused"?"PAUSE":"BOJIGEN PRESENTS / COLOR TRAIL";
  document.getElementById("pause").textContent=next==="paused"?"再開":"一時停止";
  const title=document.getElementById("heading"),message=document.getElementById("message"),action=document.getElementById("action"),retry=document.getElementById("retry");
  retry.hidden=next!=="clear"&&!(next==="dead"&&stageIndex>0);
+ document.getElementById("titleBack").hidden=next!=="paused";
+ if(next==="title"){title.innerHTML="<span>いぼ次元</span><span>ラッシュ</span>";message.innerHTML="走って、跳んで、声こうげき！<br>10の景色をめぐる、小さな冒険。<br><strong id=\"highscore\"></strong>";action.textContent="あそぶ";updateHighScoreDisplay();}
  if(next==="paused"){title.textContent="ちょっと休憩";message.textContent="準備ができたら、冒険の続きを。";action.textContent="つづける";}
  if(next==="dead"){
    title.textContent="もう一度、いこう！";action.textContent="ステージ1から";
@@ -457,7 +493,7 @@ function setMode(next){
  }
  if(next==="clear"){title.textContent=stageIndex===STAGE_COUNT-1?"冒険、コンプリート！":"STAGE CLEAR!";message.textContent=`${themes[stageIndex].name} · SCORE ${totalScore}`;action.textContent=stageIndex===STAGE_COUNT-1?"最初から遊ぶ":"次のステージへ";retry.textContent="ステージ1から";}
 }
-function togglePause(){if(mode==="playing")setMode("paused");else if(mode==="paused")setMode("playing");}
+function togglePause(){if(quitConfirmOpen){closeQuitConfirm(true);return;}if(mode==="playing")setMode("paused");else if(mode==="paused")setMode("playing");}
 function startFromStageOne(){
   cancelSpellVoice();debugRun=false;debugStageOneSpells=false;
   stageIndex=0;totalScore=0;stageStartScore=0;totalIbo=0;stageStartIbo=0;runMaxHp=START_HP;stompKills=0;starMilestones.clear();
@@ -472,15 +508,19 @@ function restartCurrentStage(){
  totalScore=0;stageStartScore=0;totalIbo=0;stageStartIbo=0;starMilestones.clear();resetLevel();setMode("playing");
 }
 document.getElementById("pause").onclick=togglePause;
+document.getElementById("titleBack").onclick=openQuitConfirm;
+document.getElementById("quitCancel").onclick=()=>closeQuitConfirm(true);
+document.getElementById("quitYes").onclick=confirmQuit;
 document.getElementById("action").onclick=()=>{
+ if(quitConfirmOpen||!["title","paused","clear","dead"].includes(mode))return;
  audio();const previousMode=mode;
  if(previousMode==="paused"){setMode("playing");return;}
  if(previousMode==="clear"&&stageIndex<STAGE_COUNT-1){stageIndex++;stageStartScore=totalScore;stageStartIbo=totalIbo;resetLevel();setMode("playing");return;}
  startFromStageOne();
 };
-document.getElementById("retry").onclick=()=>mode==="dead"&&stageIndex>0?restartCurrentStage():startFromStageOne();
+document.getElementById("retry").onclick=()=>{if(quitConfirmOpen)return;if(mode==="dead"&&stageIndex>0)restartCurrentStage();else if(mode==="clear")startFromStageOne();};
 document.getElementById("sound").onclick=()=>{muted=!muted;RushSound.setMuted(muted);document.getElementById("sound").textContent=muted?"音 OFF":"音 ON";document.getElementById("sound").setAttribute("aria-pressed",String(!muted));};
-document.getElementById("fullscreen").onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.getElementById("wrap").requestFullscreen();}catch{document.getElementById("status").textContent="このブラウザでは全画面表示に対応していません";}};
+document.getElementById("fullscreen").onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.getElementById("wrap").requestFullscreen();}catch{showStatus("このブラウザでは全画面表示に対応していません");}};
 document.addEventListener("fullscreenchange",()=>{document.getElementById("fullscreen").textContent=document.fullscreenElement?"全画面終了":"全画面";});
 
 const player = {
@@ -629,7 +669,7 @@ function syncControlsHelp(){
  if(shotItemState==="collected")controls.push("I / Z ミサイル");
  if(canUseVoice())controls.push("P / S / B / V "+(isVoiceSpell()?SPELLS[currentSpell].label+"（長押し）":"声攻撃"));
  if(currentSpell==="dash")controls.push("I / Z 長押し ハゲダッシュ");
- controls.push("Esc 一時停止","R ステージ1へ","C コンティニュー（GAME OVER時）");
+ controls.push("Esc 一時停止");
  document.getElementById("controlsHelp").textContent=controls.join("　");
 }
 // Ground calls follow a static, arc-length path. Their letters are sampled
@@ -2245,9 +2285,16 @@ function drawPowerups(){
       ctx.restore();continue;
     }
     if(item.type==="maxHeart"){
-      ctx.scale(1.35,1.35);ctx.shadowColor="#ff2858";ctx.shadowBlur=22;ctx.fillStyle="#ff416d";ctx.strokeStyle="#fff";ctx.lineWidth=2.5;ctx.beginPath();
-      ctx.moveTo(0,15);ctx.bezierCurveTo(-24,1,-20,-17,-8,-17);ctx.bezierCurveTo(-2,-17,0,-12,0,-8);ctx.bezierCurveTo(0,-12,2,-17,8,-17);ctx.bezierCurveTo(20,-17,24,1,0,15);ctx.fill();ctx.stroke();
-      ctx.fillStyle="#fff";ctx.fillRect(-2,-11,4,15);ctx.fillRect(-7,-6,14,4);ctx.restore();continue;
+      ctx.shadowColor="#ffd86e";ctx.shadowBlur=18;ctx.strokeStyle="#59304e";ctx.lineWidth=2.8;
+      const medal=ctx.createLinearGradient(-27,-28,28,29);medal.addColorStop(0,"#fff3b8");medal.addColorStop(.42,"#e7a842");medal.addColorStop(1,"#925950");ctx.fillStyle=medal;
+      ctx.beginPath();ctx.moveTo(0,-29);ctx.lineTo(25,-15);ctx.lineTo(25,15);ctx.lineTo(0,29);ctx.lineTo(-25,15);ctx.lineTo(-25,-15);ctx.closePath();ctx.fill();ctx.stroke();
+      ctx.shadowBlur=0;ctx.strokeStyle="#fff5b9";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,-24);ctx.lineTo(20,-12);ctx.lineTo(20,12);ctx.lineTo(0,24);ctx.lineTo(-20,12);ctx.lineTo(-20,-12);ctx.closePath();ctx.stroke();
+      const ruby=ctx.createLinearGradient(-12,-17,14,19);ruby.addColorStop(0,"#ffe0e5");ruby.addColorStop(.35,"#ff779a");ruby.addColorStop(.7,"#df3169");ruby.addColorStop(1,"#891e52");
+      ctx.fillStyle=ruby;ctx.strokeStyle="#701b4a";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,16);ctx.bezierCurveTo(-23,1,-21,-16,-10,-16);ctx.bezierCurveTo(-5,-16,-2,-13,0,-9);ctx.bezierCurveTo(2,-13,5,-16,10,-16);ctx.bezierCurveTo(21,-16,23,1,0,16);ctx.fill();ctx.stroke();
+      ctx.strokeStyle="#fff8f4";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-13,-7);ctx.quadraticCurveTo(-12,-12,-7,-11);ctx.stroke();
+      ctx.fillStyle="#2c213d";ctx.strokeStyle="#ffeab1";ctx.lineWidth=2;ctx.beginPath();ctx.arc(18,15,11,0,Math.PI*2);ctx.fill();ctx.stroke();
+      ctx.fillStyle="#fff5d4";ctx.fillRect(16,9,4,12);ctx.fillRect(12,13,12,4);
+      ctx.restore();continue;
     }
     ctx.rotate(performance.now()/650);ctx.shadowColor="#ffd52b";ctx.shadowBlur=20;
     ctx.fillStyle="#ffe45e";ctx.strokeStyle="#fff8bd";ctx.lineWidth=3;ctx.beginPath();
@@ -2403,40 +2450,42 @@ function hudPanel(x,y,w,h,accent){
 }
 function drawUI(){
  const look=RUSH_LOOK[stageIndex],hasVoice=canUseVoice();
- hudPanel(13,12,300,hasVoice?98:76,look.floor[0]);
+ hudPanel(13,12,615,hasVoice?98:76,look.floor[0]);
  ctx.save();ctx.fillStyle="#e9e6ff";ctx.font="13px RushText, sans-serif";ctx.fillText("HP",25,37);
  for(let i=0;i<player.maxHp;i++)drawHudHeart(64+i*28,34,i<player.hp);
  ctx.font="13px RushText, sans-serif";ctx.fillStyle="#bdb3e4";ctx.fillText("SCORE",25,57);ctx.fillText("BEST",163,57);
  ctx.font="18px RushDisplay, sans-serif";ctx.fillStyle="#fff8e8";ctx.fillText(String(totalScore).padStart(3,"0"),83,61);ctx.fillText(String(highScore).padStart(3,"0"),207,61);
  if(hasVoice){ctx.fillStyle="#312746";ctx.fillRect(25,76,170,9);ctx.fillStyle="#ffe472";ctx.fillRect(25,76,170*voiceEnergy/VOICE_ENERGY_MAX,9);ctx.fillStyle="#fff1b8";ctx.font="13px RushText, sans-serif";ctx.fillText("ENERGY "+voiceEnergy,206,85);}
  const spellColor=currentSpell?SPELLS[currentSpell].color:"#988ea4";
- hudPanel(330,12,298,55,spellColor);
+ ctx.fillStyle="#b8aadd42";ctx.fillRect(318,22,1,hasVoice?76:54);
+  ctx.fillStyle=spellColor;ctx.fillRect(332,19,24,2);
  if(spellNotice>0&&currentSpell){
    const opacity=Math.min(1,spellNotice/260);
-   ctx.save();ctx.globalAlpha=opacity*.38;ctx.fillStyle=spellColor;ctx.beginPath();ctx.roundRect(330,12,298,55,10);ctx.fill();ctx.restore();
-   ctx.save();ctx.strokeStyle=spellColor;ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(330,12,298,55,10);ctx.stroke();ctx.restore();
+   ctx.save();ctx.globalAlpha=opacity*.38;ctx.fillStyle=spellColor;ctx.beginPath();ctx.roundRect(326,18,292,hasVoice?84:62,8);ctx.fill();ctx.restore();
  }
  if(currentSpell)drawSpellIcon(currentSpell,356,39,43);
  else {ctx.strokeStyle="#82788f";ctx.strokeRect(342,25,29,29);}
  ctx.fillStyle="#d8cced";ctx.font="10px RushText, sans-serif";ctx.fillText(spellNotice>0?"NEW SPELL!":"くそまほう / SLOT",382,28);
  ctx.fillStyle=currentSpell?spellColor:"#b0a6c4";ctx.font=(spellNotice>0?"22px":"18px")+" RushText, sans-serif";
  ctx.fillText(currentSpell?SPELLS[currentSpell].label+(spellNotice>0?"！":""):"未装備",382,51);
- if(spellHold){ctx.fillStyle="#372944";ctx.fillRect(382,58,232,5);ctx.fillStyle=spellColor;ctx.fillRect(382,58,232*spellHold.ms/SPELL_CHARGE_MAX,5);}
+ if(spellHold){ctx.fillStyle="#372944";ctx.fillRect(382,76,232,7);ctx.fillStyle=spellColor;ctx.fillRect(382,76,232*spellHold.ms/SPELL_CHARGE_MAX,7);}
  hudPanel(645,12,302,55,look.floor[0]);
  ctx.font="11px RushText, sans-serif";ctx.fillStyle="#a6f4d5";ctx.fillText("STAGE "+String(stageIndex+1).padStart(2,"0")+" / "+STAGE_COUNT,658,31);
  ctx.font="18px RushText, sans-serif";ctx.fillStyle="#fff9e8";ctx.fillText(themes[stageIndex].name,658,51);
- if(player.starTime>0){ctx.textAlign="right";ctx.font="16px RushDisplay, sans-serif";ctx.fillStyle="#ffec8c";ctx.strokeStyle="#292039";ctx.lineWidth=3;ctx.strokeText("★ "+Math.ceil(player.starTime/1000)+"s",W-20,92);ctx.fillText("★ "+Math.ceil(player.starTime/1000)+"s",W-20,92);ctx.textAlign="left";}
- if(debugMode||debugRun){ctx.textAlign="right";ctx.fillStyle="#fff2a5";ctx.font="12px RushText, sans-serif";ctx.strokeStyle="#251839";ctx.lineWidth=3;ctx.strokeText("[DEBUG]",W-20,player.starTime>0?112:89);ctx.fillText("[DEBUG]",W-20,player.starTime>0?112:89);ctx.textAlign="left";}
  const flowers=enemies.filter(e=>e.type==="flower");
-  const flowerRemaining=flowers.filter(e=>e.alive).length;
-  if(flowerRemaining&&flowers.some(e=>e.x>=cameraX-70&&e.x<=cameraX+W+70)){
-    hudPanel(330,78,298,43,"#f4b5de");
-    ctx.font="15px RushText, sans-serif";ctx.fillStyle="#fff2d9";ctx.fillText("中ボス：お花畑",344,98);
-    ctx.textAlign="right";ctx.fillText(flowerRemaining+" / "+flowers.length,614,98);ctx.textAlign="left";
-    for(let i=0;i<flowers.length;i++){ctx.fillStyle=flowers[i].alive?"#f4a8dc":"#402b45";ctx.fillRect(344+i*46,106,40,7);}
-  }
-  const boss=enemies.find(e=>e.alive&&(e.type==="boss"||e.dounkos||e.type==="dounkos"||e.type==="unkoBoss")&&e.x>cameraX-70&&e.x<cameraX+W+70);
- if(boss){hudPanel(330,78,298,43,"#ff909e");ctx.font="12px RushDisplay, sans-serif";ctx.fillStyle="#ffdbe3";ctx.fillText(boss.type==="unkoBoss"?"中ボス：デカうん◯":boss.dounkos?(boss.awakened?"ドウンコス / PHASE II":"ドウンコス"):"BOSS",344,99);ctx.fillStyle="#43273c";ctx.fillRect(344,105,270,7);ctx.fillStyle="#ff7d9d";ctx.fillRect(344,105,270*clamp(boss.hp/boss.maxHp,0,1),7);}
+ const flowerRemaining=flowers.filter(e=>e.alive).length;
+ const flowersVisible=flowerRemaining>0&&flowers.some(e=>e.x>=cameraX-70&&e.x<=cameraX+W+70);
+ const boss=enemies.find(e=>e.alive&&(e.type==="boss"||e.dounkos||e.type==="dounkos"||e.type==="unkoBoss")&&e.x>cameraX-70&&e.x<cameraX+W+70);
+ if(flowersVisible){
+   hudPanel(645,78,302,43,"#f4b5de");
+   ctx.font="15px RushText, sans-serif";ctx.fillStyle="#fff2d9";ctx.fillText("中ボス：お花畑",658,98);
+   ctx.textAlign="right";ctx.fillText(flowerRemaining+" / "+flowers.length,933,98);ctx.textAlign="left";
+   for(let i=0;i<flowers.length;i++){ctx.fillStyle=flowers[i].alive?"#f4a8dc":"#402b45";ctx.fillRect(658+i*46,106,40,7);}
+ }
+ if(boss){hudPanel(645,78,302,43,"#ff909e");ctx.font="12px RushDisplay, sans-serif";ctx.fillStyle="#ffdbe3";ctx.fillText(boss.type==="unkoBoss"?"中ボス：デカうん◯":boss.dounkos?(boss.awakened?"ドウンコス / PHASE II":"ドウンコス"):"BOSS",658,99);ctx.fillStyle="#43273c";ctx.fillRect(658,105,275,7);ctx.fillStyle="#ff7d9d";ctx.fillRect(658,105,275*clamp(boss.hp/boss.maxHp,0,1),7);}
+ const badgeY=flowersVisible||boss?139:92;
+ if(player.starTime>0){ctx.textAlign="right";ctx.font="16px RushDisplay, sans-serif";ctx.fillStyle="#ffec8c";ctx.lineWidth=3;ctx.strokeStyle="#292039";ctx.strokeText("★ "+Math.ceil(player.starTime/1000)+"s",W-20,badgeY);ctx.fillText("★ "+Math.ceil(player.starTime/1000)+"s",W-20,badgeY);ctx.textAlign="left";}
+ if(debugMode||debugRun){ctx.textAlign="right";ctx.font="12px RushText, sans-serif";ctx.fillStyle="#fff2a5";ctx.strokeStyle="#251839";ctx.lineWidth=3;const y=badgeY+(player.starTime>0?20:0);ctx.strokeText("[DEBUG]",W-20,y);ctx.fillText("[DEBUG]",W-20,y);ctx.textAlign="left";}
  ctx.restore();
 }
 function render(){

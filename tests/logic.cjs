@@ -35,7 +35,7 @@ const actualTiles=run('SPRITE_TILES.flat().map(({x,y,w,h})=>({x,y,w,h}))').conca
 for(const tile of actualTiles){assert(tile.x>=0&&tile.y>=0);assert(tile.x+tile.w<=1024&&tile.y+tile.h<=576)}
 assert.deepEqual(run('overlapCenter({x:10,y:20,w:30,h:20},{x:25,y:25,w:20,h:30})'),{x:32.5,y:32.5});
 assert(run('shotTrailEndpoints({x:500,y:200,vx:7,vy:0}).tailX<500'));assert(run('shotTrailEndpoints({x:500,y:200,vx:-7,vy:0}).tailX>500'));
-assert.equal(run('shotItemState'),'pending');run('resetLevel();mode="playing";keys.i=true;update(16.6667);keys.i=false');assert.equal(run('shots.length'),0);assert.equal(el('shot').hidden,true);assert(!el('controlsHelp').textContent.includes('ミサイル'));assert(el('controlsHelp').textContent.includes('C コンティニュー（GAME OVER時）'));run('shotItemState="collected";syncShotUI();syncControlsHelp()');assert(el('controlsHelp').textContent.includes('I / Z ミサイル'));
+assert.equal(run('shotItemState'),'pending');run('resetLevel();mode="playing";keys.i=true;update(16.6667);keys.i=false');assert.equal(run('shots.length'),0);assert.equal(el('shot').hidden,true);assert(!el('controlsHelp').textContent.includes('ミサイル'));assert(!el('controlsHelp').textContent.includes('コンティニュー')&&!el('controlsHelp').textContent.includes('ステージ1へ'));assert(el('controlsHelp').textContent.includes('Esc 一時停止'));run('shotItemState="collected";syncShotUI();syncControlsHelp()');assert(el('controlsHelp').textContent.includes('I / Z ミサイル'));
 assert.equal(run('typeof sfx.shotUnlock'),'function');
 assert.equal(run('typeof sfx.voiceAttack'),'function');
 assert.equal(run('typeof RushSound.resetMusic'),'function');
@@ -240,7 +240,20 @@ for(let i=0;i<2;i++){
  assert.equal(run('stageIndex'),4);assert.equal(run('player.maxHp'),3);assert.equal(run('player.hp'),3);
  assert.equal(run('currentShotGravity()'),.15);assert(Math.abs(run('player.jump')-(-17.4))<1e-9);
 }
-run('stageIndex=3;totalScore=27;stageStartScore=20;totalIbo=27;stageStartIbo=20;runMaxHp=4;mode="playing"');handlers.keydown.forEach(fn=>fn({key:'r',repeat:false,preventDefault(){}}));assert.equal(run('stageIndex'),0);assert.equal(run('totalScore'),0);assert.equal(run('totalIbo'),0);assert.equal(run('player.maxHp'),3);
+run('stageIndex=3;totalScore=27;stageStartScore=20;totalIbo=27;stageStartIbo=20;runMaxHp=4;setMode("playing")');
+ handlers.keydown.forEach(fn=>fn({key:'r',repeat:false,preventDefault(){}}));
+ assert.equal(run('stageIndex'),3);assert.equal(run('totalScore'),27);
+ assert.equal(el('titleBack').hidden,true);el('titleBack').click();assert(!run('quitConfirmOpen'));
+ run('togglePause()');assert.equal(el('titleBack').hidden,false);el('titleBack').click();
+ assert(run('quitConfirmOpen&&mode==="paused"'));assert(!el('quitConfirm').hidden&&el('mast').inert&&el('overlay').inert);
+ el('titleBack').click();el('quitYes').click();el('action').click();assert(run('quitConfirmOpen&&mode==="paused"&&stageIndex===3&&totalScore===27'));
+ handlers.keydown.forEach(fn=>fn({key:'Escape',repeat:false,preventDefault(){}}));assert(run('!quitConfirmOpen&&mode==="paused"'));
+ el('titleBack').click();el('quitCancel').click();assert(run('!quitConfirmOpen&&mode==="paused"&&stageIndex===3'));
+ const keptBest=run('highScore');el('titleBack').click();run('quitConfirmOpened=performance.now()-400');el('quitYes').click();
+ assert(run('mode==="title"&&!quitConfirmOpen&&!debugRun'));assert(el('quitConfirm').hidden&&el('titleBack').hidden&&!el('mast').inert&&!el('overlay').inert);assert.equal(el('action').textContent,'あそぶ');assert(el('heading').innerHTML.includes('<span>ラッシュ</span>'));assert.equal(run('highScore'),keptBest);
+ el('quitYes').click();assert.equal(run('mode'),'title');el('action').click();assert.equal(run('stageIndex'),0);assert.equal(run('totalScore'),0);assert.equal(run('totalIbo'),0);assert.equal(run('player.maxHp'),3);
+ run('totalScore=5');el('action').click();assert.equal(run('totalScore'),5);run('totalScore=0');
+ console.log('PASS: safe title exit, double click protection, Escape cancel, R no-op, preserved progress, title restored, new run reset');
 assert.equal(run('VOICE_ENERGY_MAX'),100);assert.equal(run('KOE_PICKUP_ENERGY'),50);assert.equal(run('enemyScore({type:"walker"})'),1);assert.equal(run('enemyScore({type:"hopper"})'),2);assert.equal(run('enemyScore({type:"flyer"})'),3);assert.equal(run('stageIndex=1;enemyScore({type:"hopper"})'),3);assert.equal(run('stageIndex=2;enemyScore({type:"flyer"})'),4);
 assert.equal(run('MAX_HP'),8);run('runMaxHp=8;player.maxHp=8;player.hp=3;powerups=[{type:"maxHeart",x:player.x,y:player.y-player.h/2,alive:true}];mode="playing";update(0)');assert.equal(run('runMaxHp'),8);assert.equal(run('player.maxHp'),8);
 run('stageIndex=0;stageStartScore=0;resetLevel();mode="playing";koeItemState="collected";voiceEnergy=43;const target={type:"walker",alive:true,id:-1};defeatEnemy(target)');assert.equal(run('totalScore'),1);assert.equal(run('voiceEnergy'),43);

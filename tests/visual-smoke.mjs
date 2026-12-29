@@ -99,6 +99,33 @@ try{
    await ev('player.x=level.goalX+5;player.y=FLOOR_Y;update(0)');
    assert.equal(await ev('mode'),'clear');
  };
+ const seePauseExit=async(prefix,mobile)=>{
+   const press=mobile?tap:click;
+   await ev('debugMode=true;debugStartStage(2,true);totalScore=42;player.hp=2;player.inv=100000;');
+   assert(await ev('document.getElementById("titleBack").hidden&&!document.getElementById("quitConfirm").hidden===false'));
+   await press('pause');assert(await ev('mode==="paused"&&!document.getElementById("titleBack").hidden'));
+   const old=await center('titleBack');await press('titleBack');
+   assert(await ev('quitConfirmOpen&&mode==="paused"&&document.getElementById("mast").inert'));
+   const yes=await ev('(()=>{const r=document.getElementById("quitYes").getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom}})()');
+   assert(!(old.x>=yes.left&&old.x<=yes.right&&old.y>=yes.top&&old.y<=yes.bottom),'dangerous confirm location overlaps initial button');
+   if(mobile){await touch('touchStart',[old]);await touch('touchEnd',[]);}
+   else{await send('Input.dispatchMouseEvent',{type:'mousePressed',...old,button:'left',clickCount:1});await send('Input.dispatchMouseEvent',{type:'mouseReleased',...old,button:'left',clickCount:1});}
+   assert(await ev('mode==="paused"&&stageIndex===1&&totalScore===42'));
+   if(!(await ev('quitConfirmOpen')))await press('titleBack');
+   await image(prefix+'-quit-confirm');
+   await press('quitCancel');assert(await ev('mode==="paused"&&!quitConfirmOpen&&stageIndex===1&&totalScore===42'));
+   await press('action');assert(await ev('mode==="playing"&&stageIndex===1&&totalScore===42&&document.getElementById("titleBack").hidden'));
+   await press('pause');await press('titleBack');await sleep(400);await press('quitYes');
+   assert(await ev('mode==="title"&&!quitConfirmOpen&&document.getElementById("action").textContent==="あそぶ"&&document.querySelectorAll("#heading span").length===2'));
+   await image(prefix+'-title-restored');await press('action');assert(await ev('mode==="playing"&&stageIndex===0&&totalScore===0&&player.maxHp===3'));
+   await ev('debugMode=true;debugStartStage(3,true);player.x=4600;player.y=455;player.onGround=true;runMaxHp=8;player.maxHp=8;player.hp=7;voiceEnergy=100;equipSpell("unko");cameraX=4240;level.hearts=[{x:4740,y:390,taken:false}];powerups=[{type:"maxHeart",x:4820,y:390,alive:true}];mode="visual-snapshot";render()');
+   await image(prefix+'-integrated-hud-heart');
+   assert(await ev('document.getElementById("controlsHelp").closest("header")!==null&&!document.querySelector("#hud")&&document.getElementById("status").hidden'));
+   if(!mobile)assert(await ev('(()=>{const h=document.getElementById("controlsHelp").getBoundingClientRect(),b=document.querySelector(".brand").getBoundingClientRect(),t=document.querySelector(".tools").getBoundingClientRect();return h.width>0&&h.left>=b.right&&h.right<=t.left})()'));
+   else assert(await ev('getComputedStyle(document.getElementById("controlsHelp")).display==="none"'));
+   await ev('startFromStageOne()');
+   console.log('PASS '+prefix+' header help, merged HUD, maximum HP art, modal click safety, cancel and title reset');
+ };
  await load(1280,800,false);await image('desktop-title');
  assert(await ev('document.getElementById("action").textContent==="あそぶ"'));
  assert(await ev('document.fonts.check("20px RushDisplay") && document.fonts.check("20px RushText")'));
@@ -106,7 +133,7 @@ try{
  await click('action');assert.equal(await ev('mode'),'playing');await sleep(450);const x0=await ev('player.x');
  await key('keyDown','d','KeyD');await sleep(240);await key('keyUp','d','KeyD');assert(await ev('player.x>'+x0));
  await key('keyDown',' ','Space');await sleep(100);assert(await ev('player.vy<0'));await key('keyUp',' ','Space');
- await click('pause');assert.equal(await ev('mode'),'paused');await click('pause');assert.equal(await ev('mode'),'playing');
+ await click('pause');assert.equal(await ev('mode'),'paused');await click('pause');assert.equal(await ev('mode'),'playing');await seePauseExit('desktop',false);
  for(let stage=1;stage<=10;stage++){await ev('debugMode=true;debugStartStage('+stage+',true);mode="visual-snapshot";player.y=FLOOR_Y;player.onGround=true;player.x='+(stage===5?4620:stage===10?4500:stage===1?280:580)+'; player.y=groundSurfaceAt(level.platforms,player.x);cameraX=Math.min(WORLD_W-W,Math.max(0,player.x-W*.36));render();');assert.equal(await ev('stageIndex'),stage-1);await sleep(80);await image('stage-'+String(stage).padStart(2,'0'))}
  await seeSlope('desktop',false);
  // Use actual game entry and the voice launch method on a representative vertical ledge.
@@ -171,7 +198,7 @@ try{
  await tap('action');assert.equal(await ev('mode'),'playing');await sleep(450);
  const x1=await ev('player.x'),stick=await center('stick');await touch('touchStart',[stick]);await touch('touchMove',[{x:stick.x+42,y:stick.y}]);await sleep(230);await touch('touchEnd',[]);assert(await ev('player.x>'+x1));
  const j=await center('jump');await touch('touchStart',[j]);await sleep(100);assert(await ev('player.vy<0'));await touch('touchEnd',[]);
- await image('mobile-stage-01');assert(await ev('getComputedStyle(document.getElementById("mobile")).display!=="none"'));assert(await ev('document.getElementById("jump").getBoundingClientRect().right <= innerWidth+1'));
+ await image('mobile-stage-01');assert(await ev('getComputedStyle(document.getElementById("mobile")).display!=="none"'));assert(await ev('document.getElementById("jump").getBoundingClientRect().right <= innerWidth+1'));await seePauseExit('mobile',true);
  await ev('debugMode=true;debugStartStage(10,true);mode="visual-snapshot";player.x=4500;player.y=FLOOR_Y;player.onGround=true;cameraX=Math.min(WORLD_W-W,Math.max(0,player.x-W*.36));render()');assert.equal(await ev('stageIndex'),9);await image('mobile-stage-10');
  await seeSlope('mobile',true);
  await seeSnake('mobile');
