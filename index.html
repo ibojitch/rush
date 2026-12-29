@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#17152e">
-<title>いぼ次元ラッシュ v0.80 · COLOR TRAIL</title>
+<title>いぼ次元ラッシュ v0.81 · COLOR TRAIL</title>
 <style>
   *{box-sizing:border-box} html,body{margin:0;background:#141225;color:#faf5ff;font-family:system-ui,"Yu Gothic",sans-serif;min-height:100%;overscroll-behavior:none}
   body{display:grid;place-items:center;min-height:100dvh;background:radial-gradient(ellipse at top,#35305c,#141225 70%)}
@@ -26,7 +26,7 @@
 </head>
 <body>
 <div id="wrap">
-  <header class="mast"><div class="brand">いぼ次元ラッシュ　v0.80<small>© BOJIGEN</small></div><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div></header>
+  <header class="mast"><div class="brand">いぼ次元ラッシュ　v0.81<small>© BOJIGEN</small></div><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div></header>
   <div id="screen">
     <canvas id="game" width="960" height="540" aria-label="いぼ次元ラッシュ ゲーム画面"></canvas>
     <div id="mobile"><div class="pad"><div id="stick" role="slider" aria-label="移動スティック" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div id="stickKnob"></div></div></div><div class="pad"><button id="voice" aria-label="声攻撃" hidden>声</button><button id="shot" aria-label="ミサイル" hidden>SHOT</button><button id="jump" aria-label="ジャンプ">↑</button></div></div>
@@ -90,11 +90,11 @@
         <button id="debugLaunch">ここから開始</button>
       </div></div></div>
   </div>
-  <div id="hud"><span class="help" id="controlsHelp"></span><span id="status">v0.80 · COLOR TRAIL</span></div>
+  <div id="hud"><span class="help" id="controlsHelp"></span><span id="status">v0.81 · COLOR TRAIL</span></div>
 </div><div id="rotate">↻<br>横向きにして遊んでね</div>
 
-<script src="audio.js?v=0.80"></script>
-<script src="assets/stage03-lyrics.js?v=0.80"></script>
+<script src="audio.js?v=0.81"></script>
+<script src="assets/stage03-lyrics.js?v=0.81"></script>
 <script>
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
@@ -507,7 +507,7 @@ const SPELLS=Object.freeze({
 const SPELL_CHARGE_MAX=550,BARRIER_DRAIN_PER_SECOND=14,SPELL_RADIUS=10,DASH_HOLD_MS=180;
 const spellImages={};
 const flowerAtlas=new Image();flowerAtlas.src="assets/flower-sprites.svg?v=0.74";
-const unkoBossAtlas=new Image();unkoBossAtlas.src="assets/unko-boss.svg?v=0.80";
+const unkoBossAtlas=new Image();unkoBossAtlas.src="assets/unko-boss.svg?v=0.81";
 for(const [name,data] of Object.entries(SPELLS)){const icon=new Image();icon.src="assets/spell-"+data.icon+".svg";spellImages[name]=icon;}
 let currentSpell=null,spellItems=[],spellHold=null,barrierActive=false,barrierLocked=false,barrierDebt=0,dashHeld=0,spellShots=[],spellNotice=0;
 function isVoiceSpell(){return currentSpell==="barrier"||currentSpell==="unko";}
@@ -737,7 +737,7 @@ function updateGroundVoice(voice,f){
   const screenX=voice.x-cameraX;if(voice.direction<0?screenX<-20:screenX>W+20)voice.alive=false;
 }
 function makeVoiceAttack(body,word,direction,hostile=false){
-  const letters=Array.from(word.text).length,scale=hostile?.5:1;
+  const letters=Array.from(word.text).length,scale=hostile?.75:1;
   const speed=7.4/(1+((word.speedLetters||letters)-1)*.16),launchY=body.y-16*scale;
   const glyphWidth=word.glyphWidth||1,spacing=VOICE_SPACING*scale*glyphWidth;
   const attack={text:word.text,x:body.x+direction*(hostile?(word.mouthLaunch?4:body.w/2+18):38),y:launchY,vx:direction*speed,direction,
@@ -767,7 +767,7 @@ function unkoJumpInterval(){return UNKO_JUMP_MIN+Math.random()*(UNKO_JUMP_MAX-UN
 function unkoVoiceInterval(){return UNKO_VOICE_MIN+Math.random()*(UNKO_VOICE_MAX-UNKO_VOICE_MIN);}
 function fireUnkoBossVoice(e,lyric=null){
   const direction=Math.sign(player.x-e.x)||e.facing||-1;
-  // One complete word/short phrase is one projectile, never one shot per glyph.
+  // One complete lyric line is one projectile, never one shot per glyph.
   const word=lyric?{...UNKO_VOICE_WORD,text:lyric,mouthLaunch:true}:UNKO_VOICE_WORD;
   const attack=makeVoiceAttack(e,word,direction,true);
   voiceAttacks.push(attack);
@@ -791,8 +791,8 @@ function updateUnkoBoss(e,dt,f){
     (clock.state==="playing"&&!lyrics.usable(clock));
   if(lyrics){
     e.songSync??=lyrics.create();
-    const active=voiceAttacks.filter(v=>v.alive&&v.hostile).length;
-    const cue=lyrics.advance(e.songSync,clock,engaged&&!fallback,active);
+    // Every sung line fires once while engaged; the song itself sets cadence.
+    const cue=lyrics.advance(e.songSync,clock,engaged&&!fallback);
     if(cue)fireUnkoBossVoice(e,cue.text);
   }
   // Legacy/offline/unsupported audio sustains the former non-musical attack.
@@ -2347,7 +2347,7 @@ function drawUI(){
     for(let i=0;i<flowers.length;i++){ctx.fillStyle=flowers[i].alive?"#f4a8dc":"#402b45";ctx.fillRect(344+i*46,106,40,7);}
   }
   const boss=enemies.find(e=>e.alive&&(e.type==="boss"||e.dounkos||e.type==="dounkos"||e.type==="unkoBoss")&&e.x>cameraX-70&&e.x<cameraX+W+70);
- if(boss){hudPanel(330,78,298,43,"#ff909e");ctx.font="12px RushDisplay, sans-serif";ctx.fillStyle="#ffdbe3";ctx.fillText(boss.type==="unkoBoss"?"中ボス：うんこ":boss.dounkos?(boss.awakened?"ドウンコス / PHASE II":"ドウンコス"):"BOSS",344,99);ctx.fillStyle="#43273c";ctx.fillRect(344,105,270,7);ctx.fillStyle="#ff7d9d";ctx.fillRect(344,105,270*clamp(boss.hp/boss.maxHp,0,1),7);}
+ if(boss){hudPanel(330,78,298,43,"#ff909e");ctx.font="12px RushDisplay, sans-serif";ctx.fillStyle="#ffdbe3";ctx.fillText(boss.type==="unkoBoss"?"中ボス：デカうんこ":boss.dounkos?(boss.awakened?"ドウンコス / PHASE II":"ドウンコス"):"BOSS",344,99);ctx.fillStyle="#43273c";ctx.fillRect(344,105,270,7);ctx.fillStyle="#ff7d9d";ctx.fillRect(344,105,270*clamp(boss.hp/boss.maxHp,0,1),7);}
  ctx.restore();
 }
 function render(){

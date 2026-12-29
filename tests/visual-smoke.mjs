@@ -177,7 +177,7 @@ try{
    assert(await ev('stageIndex===2 && spellItems.length===0 && unkoBossAtlas.complete && unkoBossAtlas.naturalWidth===112'));
    await ev('enemies=enemies.filter(e=>e.type==="unkoBoss");var ub3=enemies[0];player.x=4550;player.y=455;player.onGround=true;player.vy=0;player.inv=0;player.hp=3;cameraX=4240;ub3.hopTimer=2000;ub3.voiceCd=3000;mode="visual-snapshot";render()');
    await image(prefix+'-unko-boss');
-   await ev('fireUnkoBossVoice(ub3);render()');assert(await ev('voiceAttacks.length===1&&voiceAttacks[0].hostile&&voiceAttacks[0].grounded&&voiceAttacks[0].text==="ｳﾝｺｰ"&&voiceAttacks[0].scale===.5'));
+   await ev('fireUnkoBossVoice(ub3);render()');assert(await ev('voiceAttacks.length===1&&voiceAttacks[0].hostile&&voiceAttacks[0].grounded&&voiceAttacks[0].text==="ｳﾝｺｰ"&&voiceAttacks[0].scale===.75'));
    await image(prefix+'-unko-voice');await ev('mode="playing"');
    for(let i=0;i<50&&await ev('player.hp===3');i++)await sleep(50);
    assert(await ev('player.hp===2&&ub3.hp===10'));await image(prefix+'-unko-hit');
@@ -213,16 +213,28 @@ try{
    await ev('__tracks[0].currentTime=__tracks[0].duration-.15');
    for(let i=0;i<30&&!(await ev('__tracks[0].currentTime<2&&!__tracks[0].paused'));i++)await sleep(100);
    assert(await ev('__tracks[0].currentTime<2&&!__tracks[0].paused'));
-   // Position before two actual, aligned chorus phrases; neither seek nor resume may fire past words.
-   await ev('enemies=enemies.filter(e=>e.type==="unkoBoss");var songBoss=enemies[0];player.x=4540;player.y=455;player.inv=100000;cameraX=4240;songBoss.hopTimer=100000;voiceAttacks=[];__tracks[0].currentTime=93.0');
-   for(let i=0;i<60&&!(await ev('voiceAttacks.some(v=>v.text==="ありがとう"&&v.hostile)'));i++)await sleep(50);
-   assert(await ev('voiceAttacks.filter(v=>v.text==="ありがとう"&&v.hostile).length===1'));
-   assert(await ev('Math.abs(__tracks[0].currentTime-93.849)<.5 && RushLyrics.mouth(RushSound.stage3Clock())>0'));
-   await sleep(180);await image(prefix+'-unko-singing');
-   for(let i=0;i<60&&!(await ev('voiceAttacks.some(v=>v.text==="さようなら"&&v.hostile)'));i++)await sleep(50);
-   assert(await ev('voiceAttacks.filter(v=>v.text==="さようなら"&&v.hostile).length===1'));
-   assert(await ev('Math.abs(__tracks[0].currentTime-95.351)<.5'));
+   // Use real playback around three separate lines, including an early verse.
+   await ev('enemies=enemies.filter(e=>e.type==="unkoBoss");var songBoss=enemies[0];player.x=4460;player.y=455;player.inv=100000;cameraX=4240;songBoss.hopTimer=100000;voiceAttacks=[];__tracks[0].currentTime=13.0');
+   for(let i=0;i<65&&!(await ev('voiceAttacks.some(v=>v.text==="小さな頃の　日曜日"&&v.hostile)'));i++)await sleep(50);
+   assert(await ev('voiceAttacks.filter(v=>v.text==="小さな頃の　日曜日"&&v.hostile&&v.scale===.75&&v.h===39).length===1'));
+   assert(await ev('Math.abs(__tracks[0].currentTime-13.874)<.5&&RushLyrics.mouth(RushSound.stage3Clock())>0'));
+   await image(prefix+'-unko-singing-verse1');
+   await ev('voiceAttacks=[];__tracks[0].currentTime=93.0');
+   for(let i=0;i<65&&!(await ev('voiceAttacks.some(v=>v.text==="ありがとう　さようなら"&&v.hostile)'));i++)await sleep(50);
+   assert(await ev('voiceAttacks.filter(v=>v.text==="ありがとう　さようなら"&&v.hostile).length===1'));
+   assert(await ev('Math.abs(__tracks[0].currentTime-93.849)<.5'));
+   await image(prefix+'-unko-singing');
+   for(let i=0;i<100&&!(await ev('voiceAttacks.some(v=>v.text==="君のことは　忘れない"&&v.hostile)'));i++)await sleep(50);
+   assert(await ev('voiceAttacks.some(v=>v.text==="君のことは　忘れない"&&v.hostile&&v.scale===.75)'));
    await image(prefix+'-unko-singing-second');
+   await ev('voiceAttacks=[];__tracks[0].currentTime=126.5');
+   for(let i=0;i<65&&!(await ev('voiceAttacks.some(v=>v.text==="出そうで出ない　そんな朝には"&&v.hostile)'));i++)await sleep(50);
+   assert(await ev('voiceAttacks.some(v=>v.text==="出そうで出ない　そんな朝には"&&v.hostile)'));
+   await image(prefix+'-unko-singing-verse2');
+   await ev('voiceAttacks=[];__tracks[0].currentTime=219.6');
+   for(let i=0;i<65&&!(await ev('voiceAttacks.some(v=>v.text==="ウンコー"&&v.hostile)'));i++)await sleep(50);
+   assert(await ev('voiceAttacks.some(v=>v.text==="ウンコー"&&v.hostile&&v.scale===.75)'));
+   await image(prefix+'-unko-singing-outro');
    await ev('defeatEnemy(songBoss)');assert(await ev('voiceAttacks.every(v=>!v.hostile||!v.alive)'));
    await ev('setMode("clear")');assert(await ev('__tracks[0].paused'));await press('action');assert(await ev('stageIndex===3&&__tracks[0].paused'));
    await ev('debugStartStage(3,false)');for(let i=0;i<30&&await ev('__tracks[0].paused');i++)await sleep(100);

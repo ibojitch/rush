@@ -39,7 +39,7 @@ assert.equal(run('shotItemState'),'pending');run('resetLevel();mode="playing";ke
 assert.equal(run('typeof sfx.shotUnlock'),'function');
 assert.equal(run('typeof sfx.voiceAttack'),'function');
 assert.equal(run('typeof RushSound.resetMusic'),'function');
-assert(html.includes('<script src="audio.js?v=0.80"></script>'));assert(!gameCode.includes('createOscillator'));assert(!gameCode.includes('createBufferSource'));
+assert(html.includes('<script src="audio.js?v=0.81"></script>'));assert(!gameCode.includes('createOscillator'));assert(!gameCode.includes('createBufferSource'));
 run('audio();sfx.shot();RushSound.updateMusic({dt:200,player:{starTime:0},theme:{notes:[261.63,329.63,392,523.25,440]},stageIndex:0})');assert(audioStats.oscillators>0);const audioCount=audioStats.oscillators;run('RushSound.setMuted(true);sfx.jump()');assert.equal(audioStats.oscillators,audioCount);run('RushSound.setMuted(false)');
 run('stompKills=0;koeItemState="pending";shotItemState="pending"');assert(run('gameOverHintCandidates(false)').includes('敵は 上からふみつけて たおすことができるぞ'));assert(!run('gameOverHintCandidates(false)').some(h=>h.includes('ボタンをおす長さ')));assert(run('gameOverHintCandidates(false)').some(h=>h.includes('干し芋')));
 run('stompKills=1;koeItemState="collected";shotItemState="collected"');assert(!run('gameOverHintCandidates(true)').some(h=>h.includes('ふみつけて')));assert(run('gameOverHintCandidates(true)').some(h=>h.includes('ボタンをおす長さ')));assert(run('gameOverHintCandidates(true)').some(h=>h.includes('強い声')));
@@ -458,7 +458,7 @@ assert.equal(run('lowHop'),1000);assert(run('highHop>1999&&highHop<=2000'));asse
 run('player.x=120;var initialCd=ub.voiceCd;updateUnkoBoss(ub,2500,1)');assert.equal(run('voiceAttacks.length'),0);assert.equal(run('ub.voiceCd'),run('initialCd'));assert(run('initialCd>=1000&&initialCd<=3000'));
 run('player.x=4460;voiceEnergy=0;ub.hopTimer=2000;ub.voiceCd=1000;updateUnkoBoss(ub,999,1)');assert.equal(run('voiceAttacks.length'),0);
 run('updateUnkoBoss(ub,1,1)');assert.equal(run('voiceAttacks.length'),1);
-assert(run('voiceAttacks[0].hostile&&voiceAttacks[0].grounded&&voiceAttacks[0].text==="ｳﾝｺｰ"&&voiceAttacks[0].glyphWidth===.58&&Math.abs(voiceAttacks[0].vx)===7.4/(1+(Array.from(VOICE_WORDS.v.text).length-1)*.16)&&voiceAttacks[0].scale===.5&&voiceAttacks[0].range===W*VOICE_WORDS.v.range&&voiceAttacks[0].h===26&&voiceAttacks[0].direction===-1'));
+assert(run('voiceAttacks[0].hostile&&voiceAttacks[0].grounded&&voiceAttacks[0].text==="ｳﾝｺｰ"&&voiceAttacks[0].glyphWidth===.58&&Math.abs(voiceAttacks[0].vx)===7.4/(1+(Array.from(VOICE_WORDS.v.text).length-1)*.16)&&voiceAttacks[0].scale===.75&&voiceAttacks[0].range===W*VOICE_WORDS.v.range&&voiceAttacks[0].h===39&&voiceAttacks[0].direction===-1'));
 assert.equal(run('voiceEnergy'),0);
 run('var nextCd=ub.voiceCd;ub.hopTimer=2000;updateUnkoBoss(ub,nextCd-1,1)');assert.equal(run('voiceAttacks.length'),1);assert(run('nextCd>=1000&&nextCd<=3000'));
 run('updateUnkoBoss(ub,1,1)');assert.equal(run('voiceAttacks.length'),2);assert.equal(run('voiceEnergy'),0);
@@ -511,7 +511,7 @@ assert(run('rangedVoice.path.points.some(p=>p.y<400)&&!rangedVoice.path.blocked'
 run('for(let i=0;i<300&&rangedVoice.alive;i++)updateGroundVoice(rangedVoice,1)');
 assert(run('!rangedVoice.alive&&Math.abs(rangedVoice.travel-W*VOICE_WORDS.v.range)<1e-6'));
 run('level.platforms=[{x:0,y:455,w:220,h:85},{x:400,y:455,w:700,h:85}];var gapVoice=makeVoiceAttack(dummyUnko,VOICE_WORDS.v,1,true)');
-assert(run('gapVoice.path.points.filter(p=>p.x>235&&p.x<385).every(p=>Math.abs(p.y-(455-VOICE_HEIGHT*.5))<1e-6)'));
+assert(run('gapVoice.path.points.filter(p=>p.x>235&&p.x<385).every(p=>Math.abs(p.y-(455-VOICE_HEIGHT*.75))<1e-6)'));
 console.log('PASS: hostile voice wall climb, gap bridging, exact range');
 
 // Enemy potato rewards must not overlap existing upgrade or spell drops.
@@ -541,11 +541,17 @@ console.log('PASS: 14/7 fixed potatoes, item exclusion, one-time kill drop, norm
 run('debugStartStage(3,false);enemies=enemies.filter(e=>e.type==="unkoBoss");ub=enemies[0];player.x=4550;player.y=455;player.inv=100000;ub.hopTimer=3000;voiceAttacks=[];var fakeSongClock={state:"playing",time:93.7,duration:263.56,epoch:1};RushSound.stage3Clock=()=>fakeSongClock;updateUnkoBoss(ub,16,1)');
 assert.equal(run('voiceAttacks.length'),0);
 run('fakeSongClock.time=93.86;updateUnkoBoss(ub,16,1)');assert.equal(run('voiceAttacks.length'),1);
-assert.equal(run('voiceAttacks[0].text'),'ありがとう');assert.equal(run('voiceAttacks[0].scale'),.5);
+assert.equal(run('voiceAttacks[0].text'),'ありがとう　さようなら');assert.equal(run('voiceAttacks[0].scale'),.75);
 assert.equal(run('voiceAttacks[0].range'),run('W*VOICE_WORDS.v.range'));
 assert(Math.abs(run('voiceAttacks[0].x-ub.x'))<=4.01);
 run('updateUnkoBoss(ub,16,1);fakeSongClock.time=95.35;updateUnkoBoss(ub,16,1)');assert.equal(run('voiceAttacks.length'),1);
-run('fakeSongClock.time=95.50;updateUnkoBoss(ub,16,1)');assert.equal(run('voiceAttacks.length'),2);assert.equal(run('voiceAttacks[1].text'),'さようなら');
-run('fakeSongClock.time=97.0;updateUnkoBoss(ub,16,1);fakeSongClock.time=97.20;updateUnkoBoss(ub,16,1)');assert.equal(run('voiceAttacks.length'),2);
+run('fakeSongClock.time=95.50;updateUnkoBoss(ub,16,1)');assert.equal(run('voiceAttacks.length'),1);
+run('fakeSongClock.time=97.0;updateUnkoBoss(ub,16,1);fakeSongClock.time=97.20;updateUnkoBoss(ub,16,1)');assert.equal(run('voiceAttacks.length'),2);assert.equal(run('voiceAttacks[1].text'),'君のことは　忘れない');
 run('defeatEnemy(ub)');assert.equal(run('voiceAttacks.filter(v=>v.alive&&v.hostile).length'),0);
-console.log("PASS: real lyric phrase scheduler, one object per phrase, capped concurrency, mouth origin and boss-defeat cleanup");
+console.log("PASS: real lyric line scheduler, one object per line, all consecutive lines, mouth origin and boss-defeat cleanup");
+
+// Simulate the complete existing song in the real boss update, with normal frame steps.
+run('debugStartStage(3,false);enemies=enemies.filter(e=>e.type==="unkoBoss");ub=enemies[0];player.x=4550;player.y=455;player.inv=100000;ub.hopTimer=1000000;voiceAttacks=[];fakeSongClock.time=0;fakeSongClock.epoch=2;var fired=[];var maxActive=0;for(let ms=0;ms<=263560;ms+=16){fakeSongClock.time=ms/1000;var before=voiceAttacks.length;updateUnkoBoss(ub,16,0.96);if(voiceAttacks.length>before)fired.push(voiceAttacks.at(-1).text);for(const v of voiceAttacks){if(v.grounded)updateGroundVoice(v,.96);else{v.travel+=Math.abs(v.vx)*.96;if(v.travel>=v.range)v.alive=false;}}voiceAttacks=voiceAttacks.filter(v=>v.alive);maxActive=Math.max(maxActive,voiceAttacks.length);}');
+assert.equal(run('JSON.stringify(fired)'),run('JSON.stringify(RushLyrics.attacks.map(c=>c[1]))'));
+assert(run('maxActive<=8'));
+console.log("PASS: entire song fires every line once using live boss update and normal projectile lifetime");
