@@ -158,7 +158,7 @@ try{
    assert(await ev('voiceAttacks[0].grounded && voiceGlyphs(voiceAttacks[0]).some(g=>Math.abs(g.angle)>.12)'));
    await image(prefix+'-snake-slope');
    // Both voices launched in the air must visibly follow the same vertical wall.
-   await ev('debugMode=true;debugStartStage(3,true);level.platforms=[{x:0,y:455,w:5200,h:85},{x:600,y:300,w:180,h:22}];enemies=[];player.x=350;player.y=355;player.onGround=false;player.facing=-1;cameraX=0;fireVoiceAttack("v");var airPlayer=voiceAttacks[0];var mockBoss=makeEnemy({x:850,y:355,type:"unkoBoss"});mockBoss.onGround=false;var airBoss=makeVoiceAttack(mockBoss,{...UNKO_VOICE_WORD,text:"デカうん◯",mouthLaunch:true,glyphWidth:1},-1,true);voiceAttacks.push(airBoss);for(const v of [airPlayer,airBoss]){const p=v.path.points.find((q,i,arr)=>i>2&&i<arr.length-2&&q.x===arr[i-2].x&&q.x===arr[i+2].x&&q.y<arr[i-1].y-1);if(!p)throw Error("no vertical path");v.travel=Math.max(0,p.d-(v.hostile?v.spacing*.5:0));}mode="visual-snapshot";render()');
+   await ev('debugMode=true;debugStartStage(3,true);level.platforms=[{x:0,y:455,w:5200,h:85},{x:600,y:300,w:180,h:22}];enemies=[];player.x=350;player.y=355;player.onGround=false;player.facing=-1;cameraX=0;fireVoiceAttack("v");var airPlayer=voiceAttacks[0];var mockBoss=makeEnemy({x:850,y:355,type:"unkoBoss"});mockBoss.onGround=false;var airBoss=makeVoiceAttack(mockBoss,{...UNKO_VOICE_WORD,text:"デカうん◯",mouthLaunch:true,glyphWidth:1},-1,true);voiceAttacks.push(airBoss);for(const v of [airPlayer,airBoss]){const p=v.path.points.find((q,i,arr)=>i>2&&i<arr.length-2&&q.x===arr[i-2].x&&q.x===arr[i+2].x&&q.y<arr[i-1].y-1);if(!p)throw Error("no vertical path");v.travel=Math.max(0,p.d-(v.hostile&&!v.progressive?v.spacing*.5:0));}mode="visual-snapshot";render()');
    assert(await ev('!airPlayer.grounded&&!airBoss.grounded&&airPlayer.range===W*.7&&airBoss.range===W*1.5&&[airPlayer,airBoss].every(v=>voiceGlyphs(v).some(g=>Math.abs(g.angle)>.5))'));
    await image(prefix+'-air-wall-both');
 
@@ -257,7 +257,7 @@ try{
    // Use real playback around three separate lines, including an early verse.
    await ev('enemies=enemies.filter(e=>e.type==="unkoBoss");var songBoss=enemies[0];player.x=4460;player.y=455;player.inv=100000;cameraX=4240;songBoss.hopTimer=100000;voiceAttacks=[];__tracks[0].currentTime=13.0');
    for(let i=0;i<65&&!(await ev('voiceAttacks.some(v=>v.text==="小さな頃の"&&v.hostile)'));i++)await sleep(50);
-   assert(await ev('voiceAttacks.filter(v=>v.text==="小さな頃の"&&v.hostile&&v.scale===1&&v.h===52).length===1'));
+   assert(await ev('voiceAttacks.filter(v=>v.text==="小さな頃の"&&v.hostile&&v.scale===1&&v.h===52&&v.progressive&&voiceGlyphs(v).length>=1&&voiceGlyphs(v).length<5).length===1'));
    assert(await ev('Math.abs(__tracks[0].currentTime-13.874)<.5&&RushLyrics.mouth(RushSound.stage3Clock())>0'));
    await image(prefix+'-unko-singing-verse1');
    for(let i=0;i<100&&!(await ev('voiceAttacks.some(v=>v.text==="日曜日"&&v.hostile)'));i++)await sleep(50);
@@ -308,6 +308,27 @@ try{
    await ev('player.hp=player.maxHp-2;var hp0=player.hp;update(0)');assert(await ev('heart.taken&&player.hp===hp0+1'));console.log('PASS '+prefix+' rare healing heart fall, full HP protection and +1');
  };
  await seeHeartDrop('desktop',false);await seeHeartDrop('mobile',true);
+
+ const seeDeathDelay=async(prefix,mobile)=>{
+   await load(mobile?932:1280,mobile?430:800,mobile);
+   await ev('debugMode=true;debugStartStage(2,true);level.platforms=[{x:0,y:455,w:5200,h:85}];enemies=[];level.coins=[];level.hearts=[];player.hp=1;player.inv=0;player.starTime=0;player.x=400;player.y=455;player.onGround=true;totalScore=42;var deathObserved=null;var deathObserver=new MutationObserver(()=>{if(mode==="dead"&&deathObserved===null)deathObserved=performance.now()});deathObserver.observe(document.getElementById("overlay"),{attributes:true,attributeFilter:["hidden"]});');
+   await ev(mobile?'player.y=H+110;player.onGround=false;update(0)':'hurtPlayer(false)');
+   assert(await ev('mode==="dying"&&player.dead&&player.hp===0&&document.getElementById("overlay").hidden&&document.getElementById("pause").disabled'));
+   const deadline=await ev('deathDeadline');await image(prefix+'-death-delay');
+   await key('keyDown','c','KeyC');await key('keyUp','c','KeyC');
+   await key('keyDown','Escape','Escape');await key('keyUp','Escape','Escape');
+   await ev('hurtPlayer(true);document.getElementById("action").click();document.getElementById("retry").click()');
+   assert(await ev('mode==="dying"&&player.hp===0&&totalScore===42&&deathDeadline==='+deadline));
+   const remaining=await ev('deathDeadline-performance.now()');
+   if(remaining>150){await sleep(Math.max(0,remaining-150));assert(await ev('mode==="dying"&&document.getElementById("overlay").hidden'));}
+   for(let i=0;i<30&&!(await ev('mode==="dead"'));i++)await sleep(50);
+   assert(await ev('mode==="dead"&&!document.getElementById("overlay").hidden&&!document.getElementById("pause").disabled&&deathObserved!==null'));
+   const delay=await ev('deathObserved-('+deadline+'-1500)');assert(delay>=1490&&delay<1750,'death delay '+delay);
+   await image(prefix+'-game-over');await (mobile?tap:click)('retry');assert(await ev('mode==="playing"&&!player.dead&&player.hp===player.maxHp&&deathDeadline===null'));
+   await sleep(150);assert(await ev('mode==="playing"'));console.log('PASS '+prefix+' death to game-over '+delay.toFixed(1)+' ms, blocked inputs, retry');
+ };
+ await seeDeathDelay('desktop',false);await seeDeathDelay('mobile',true);
+
 
 
 

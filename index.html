@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#17152e">
-<title>いぼ次元ラッシュ v0.86 · COLOR TRAIL</title>
+<title>いぼ次元ラッシュ v0.87 · COLOR TRAIL</title>
 <style>
   *{box-sizing:border-box} html,body{margin:0;background:#141225;color:#faf5ff;font-family:system-ui,"Yu Gothic",sans-serif;min-height:100%;overscroll-behavior:none}
   body{display:grid;place-items:center;min-height:100dvh;background:radial-gradient(ellipse at top,#35305c,#141225 70%)}
@@ -32,7 +32,7 @@
 </head>
 <body>
 <div id="wrap">
-  <header class="mast" id="mast"><div class="brand">いぼ次元ラッシュ　v0.86<small>© BOJIGEN</small></div><span class="mast-help" id="controlsHelp"></span><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div><span id="status" role="status" hidden></span></header>
+  <header class="mast" id="mast"><div class="brand">いぼ次元ラッシュ　v0.87<small>© BOJIGEN</small></div><span class="mast-help" id="controlsHelp"></span><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div><span id="status" role="status" hidden></span></header>
   <div id="screen">
     <canvas id="game" width="960" height="540" aria-label="いぼ次元ラッシュ ゲーム画面"></canvas>
     <div id="mobile"><div class="pad"><div id="stick" role="slider" aria-label="移動スティック" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div id="stickKnob"></div></div></div><div class="pad"><button id="voice" aria-label="声攻撃" hidden>声</button><button id="shot" aria-label="ミサイル" hidden>SHOT</button><button id="jump" aria-label="ジャンプ">↑</button></div></div>
@@ -162,6 +162,7 @@ const SPRITE_TILES = [
 ];
 // `muted` is a player preference: resetLevel and stage changes must not alter it.
 let mode="title", stageIndex=0, muted=false, quitConfirmOpen=false, quitConfirmOpened=0;
+const DEATH_DELAY_MS=1500;let deathDeadline=null;
 const FLOOR_Y = 455;
 const HIGH_SCORE_KEY="ibojigen-rush-high-score";
 const VOICE_ENERGY_MAX=100;
@@ -248,6 +249,7 @@ function clearKeys(){
 }
 addEventListener("keydown", e => {
   const key=e.key.toLowerCase();
+  if(mode==="dying"){if(gameKeys.includes(key)||["escape","c","enter","f",..."1234567890"].includes(key)||e.ctrlKey&&key==="d")e.preventDefault();return;}
   if(key==="enter"&&e.repeat){e.preventDefault();return;}
   if(quitConfirmOpen){
     if(key==="escape"){e.preventDefault();if(!e.repeat)closeQuitConfirm(true);}
@@ -576,8 +578,9 @@ function confirmQuit(){
   resetMusic(true);setMode("title");
 }
 function setMode(next){
- closeQuitConfirm();mode=next;RushSound.setPlaying?.(next==="playing",stageIndex,player.starTime>0);syncDebugPanel();clearKeys();const overlay=document.getElementById("overlay");overlay.hidden=next==="playing";overlay.setAttribute("data-mode",next);document.getElementById("eyebrow").textContent=next==="clear"?"STAGE COMPLETE":next==="dead"?"TRY AGAIN":next==="paused"?"PAUSE":"BOJIGEN PRESENTS / COLOR TRAIL";
+ closeQuitConfirm();mode=next;if(next!=="dying")deathDeadline=null;RushSound.setPlaying?.(next==="playing",stageIndex,player.starTime>0);syncDebugPanel();clearKeys();const overlay=document.getElementById("overlay");overlay.hidden=next==="playing"||next==="dying";overlay.setAttribute("data-mode",next);document.getElementById("eyebrow").textContent=next==="clear"?"STAGE COMPLETE":next==="dead"?"TRY AGAIN":next==="paused"?"PAUSE":"BOJIGEN PRESENTS / COLOR TRAIL";
  document.getElementById("pause").textContent=next==="paused"?"再開":"一時停止";
+ document.getElementById("pause").disabled=next==="dying";
  const title=document.getElementById("heading"),message=document.getElementById("message"),action=document.getElementById("action"),retry=document.getElementById("retry");
  retry.hidden=next!=="clear"&&!(next==="dead"&&stageIndex>0);
  document.getElementById("titleBack").hidden=next!=="paused";
@@ -900,7 +903,7 @@ function makeVoiceAttack(body,word,direction,hostile=false){
   const speed=7.4/(1+((word.speedLetters||letters)-1)*.16),launchY=body.y-16*scale;
   const glyphWidth=word.glyphWidth||1,spacing=VOICE_SPACING*scale*glyphWidth;
   const attack={text:word.text,x:body.x+direction*(hostile?(word.mouthLaunch?4:body.w/2+18):38),y:launchY,vx:direction*speed,direction,
-    w:letters*spacing,h:52*scale,range:W*word.range,travel:0,alive:true,grounded:!!body.onGround,scale,hostile,glyphWidth,spacing,progressive:!hostile};
+    w:letters*spacing,h:52*scale,range:W*word.range,travel:0,alive:true,grounded:!!body.onGround,scale,hostile,glyphWidth,spacing,progressive:!hostile||!!word.mouthLaunch};
   attack.originX=attack.x;
   // Both airborne and grounded voices follow terrain once they meet it.
   // An airborne start keeps its launch height until a surface is encountered.
@@ -1090,6 +1093,7 @@ function makeEnemy(s) {
   };
 }
 function resetLevel() {
+  deathDeadline=null;
   totalScore=stageStartScore;totalIbo=stageStartIbo;
   level=buildLevel(stageIndex);resetMusic(true);
   Object.assign(player,{x:120,y:380,vx:0,vy:0,jump:currentPlayerJump(),onGround:false,facing:1,hp:runMaxHp,maxHp:runMaxHp,inv:0,starTime:0,shotCd:0,dead:false,clear:false,_jumpLatch:false,_shotLatch:false,coyote:0,jumpBuffer:0,airPeakY:380,safeX:120,safeY:FLOOR_Y,recoil:0});
@@ -1560,7 +1564,7 @@ function update(dt) {
         } else hurtPlayer(false);
       }
     }
-    if(awakening)return;
+    if(awakening||player.dead)return;
   }
 
   // shots
@@ -1589,7 +1593,7 @@ function update(dt) {
   for(const voice of voiceAttacks){
     if(awakening)break;
     if(!voice.alive)continue;
-    if(voice.path){updateGroundVoice(voice,f);continue;}
+    if(voice.path){updateGroundVoice(voice,f);if(player.dead)return;continue;}
     const scale=voice.scale||1,brown=voice.hostile,gas=brown?"#a56742":"#b9d94f",hitColor=brown?"#b7794b":"#d5ed84";
     const stepX=voice.vx*f,remaining=voiceLifetime(voice)-voice.travel,moveX=Math.sign(stepX)*Math.min(Math.abs(stepX),remaining);
     voice.x+=moveX;voice.travel+=Math.abs(moveX);
@@ -1601,7 +1605,7 @@ function update(dt) {
       hitPlatform=level.platforms.some(p=>intersectsTerrain(vr,p));hitPoint=voiceHitTarget(voice,vr);
       if(hitPlatform||hitPoint)break;
     }
-    if(hitPlatform||hitPoint){const point=hitPoint||{x:voice.x,y:voice.y-24*scale};voiceImpact(voice,point.x,point.y,!!hitPoint&&!brown);continue;}
+    if(hitPlatform||hitPoint){const point=hitPoint||{x:voice.x,y:voice.y-24*scale};voiceImpact(voice,point.x,point.y,!!hitPoint&&!brown);if(player.dead)return;continue;}
     if(voice.travel>=voiceLifetime(voice)){voice.alive=false;spawnVoiceFog(voice.x,voice.y-24*scale,voice.direction,true,gas,.4,scale);spawnBurst(voice.x,voice.y-24*scale,hitColor,10,scale);continue;}
     const screenX=voice.x-cameraX-(voice.progressive?voice.direction*voice.w:0);
     if(voice.direction<0?screenX<-20:screenX>W+20)voice.alive=false;
@@ -1617,7 +1621,7 @@ function update(dt) {
     beam.x+=beam.vx*f;beam.y+=beam.vy*f;beam.distance+=Math.hypot(beam.vx*f,beam.vy*f);
     const br={x:beam.x-beam.r,y:beam.y-beam.r,w:beam.r*2,h:beam.r*2};
     if(beam.distance>720||level.platforms.some(p=>intersectsTerrain(br,p))){beam.alive=false;continue;}
-    if(intersect(br,standingRect(player))){beam.alive=false;hurtPlayer(false);}
+    if(intersect(br,standingRect(player))){beam.alive=false;hurtPlayer(false);if(player.dead)return;}
   }
   enemyShots=enemyShots.filter(beam=>beam.alive);
 
@@ -1627,7 +1631,7 @@ function update(dt) {
     laser.angle=laser.direction<0?Math.PI+.68-sweep*1.36:-.68+sweep*1.36;
     if(laser.age>=laser.warn&&!laser.hit){
       const endX=laser.x+Math.cos(laser.angle)*720,endY=laser.y+Math.sin(laser.angle)*720;
-      if(pointToSegmentDistance(player.x,player.y-player.h*.52,laser.x,laser.y,endX,endY)<28){laser.hit=true;hurtPlayer(false);}
+      if(pointToSegmentDistance(player.x,player.y-player.h*.52,laser.x,laser.y,endX,endY)<28){laser.hit=true;hurtPlayer(false);if(player.dead)return;}
     }
   }
   bossLasers=bossLasers.filter(laser=>laser.age<laser.warn+laser.duration);
@@ -1655,7 +1659,7 @@ function hurtPlayer(fall){
   if(player.starTime>0){if(fall){player.x=player.safeX;player.y=player.safeY;player.vx=0;player.vy=0;}return;}
   if(!fall&&player.inv>0)return;
   player.hp--;sfx.hit();fxImpact("hurt",player.x,player.y-40,1.15);spawnBurst(player.x,player.y-40,"#ff89a4",20,1.3);spawnRing(player.x,player.y-40,"#ffb0bf",26);screenShake=Math.max(screenShake,7);
-  if(player.hp<=0){player.dead=true;setMode("dead");return;}
+  if(player.hp<=0){player.dead=true;player.vx=0;player.vy=0;deathDeadline=performance.now()+DEATH_DELAY_MS;setMode("dying");return;}
   player.inv=1200;
   if(fall){player.x=player.safeX;player.y=player.safeY;player.vx=0;player.vy=0;}
   else {player.x=clamp(player.x-player.facing*18,30,WORLD_W-30);player.vy=-6;}
@@ -1705,7 +1709,7 @@ function updateMagicShots(dt,f){
     if(hitsPlayer||level.platforms.some(p=>intersectsTerrain(box,p))||shot.age>=2350||shot.x<-40||shot.x>WORLD_W+40||shot.y<-40||shot.y>H+40){
       shot.alive=false;
       spawnBurst(shot.x,shot.y,"#b97846",10,.9);
-      if(hitsPlayer)hurtPlayer(false);
+      if(hitsPlayer){hurtPlayer(false);if(player.dead)return;}
     }
   }
   magicShots=magicShots.filter(s=>s.alive);
@@ -2625,6 +2629,13 @@ function render(){
   drawAwakeningScene();
 }
 
+function advanceDeath(now,dt){
+  if(mode!=="dying"||deathDeadline===null)return;
+  // Real elapsed time controls the dialog. Only visual effects evolve during the delay.
+  if(now>=deathDeadline){setMode("dead");return;}
+  screenShake=Math.max(0,screenShake-dt*.018);
+  updateParticles(Math.min(2.2,dt/16.6667),dt);
+}
 let accumulator=0;
 function loop(t){
   const dt=last?Math.min(100,t-last):16.6667; last=t;pollGamepad();
@@ -2635,7 +2646,7 @@ function loop(t){
       while(accumulator>=16.6667){update(16.6667);accumulator-=16.6667;
         if(mode!=="playing"||(impactFreeze>0&&!awakening)){accumulator=0;break;}}
     }
-  }else accumulator=0;
+  }else{accumulator=0;if(mode==="dying")advanceDeath(t,dt);}
   render(); requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);

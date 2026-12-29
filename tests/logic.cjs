@@ -53,7 +53,10 @@ run('resetLevel();mode="playing";player.y=455;player.onGround=false;player.coyot
 run('resetLevel();mode="playing";player.y=455;player.onGround=false;player.coyote=90;keys.x=true;update(16.6667)');assert(run('player.vy<0'));run('clearKeys()');
 run('resetLevel();mode="playing";player.x=500;player.y=455;player.onGround=true;keys.z=true;update(16.6667)');assert.equal(run('shots.length'),1);run('clearKeys()');
 run('resetLevel();player.safeX=500;player.safeY=455;player.x=900;player.y=700;hurtPlayer(true)');assert.equal(run('player.x'),500);assert.equal(run('player.hp'),2);
-run('player.hp=1;hurtPlayer(true)');assert.equal(run('mode'),'dead');el('action').click();assert.equal(run('mode'),'playing');assert.equal(run('player.hp'),3);
+run('player.hp=1;hurtPlayer(true)');assert.equal(run('mode'),'dying');assert(run('player.dead&&player.hp===0&&deathDeadline===2500'));assert.equal(el('overlay').hidden,true);assert.equal(el('pause').disabled,true);
+run('var death0=deathDeadline;hurtPlayer(true);advanceDeath(deathDeadline-1,16.6667)');assert(run('mode==="dying"&&deathDeadline===death0&&player.hp===0'));
+handlers.keydown.forEach(fn=>fn({key:'c',repeat:false,preventDefault(){}}));el('action').click();assert.equal(run('mode'),'dying');
+run('advanceDeath(deathDeadline,16.6667)');assert.equal(run('mode'),'dead');assert.equal(el('overlay').hidden,false);assert.equal(el('pause').disabled,false);el('action').click();assert.equal(run('mode'),'playing');assert.equal(run('player.hp'),3);
 assert.equal(run('STAGE_COUNT'),10);assert.equal(run('themes.length'),10);
 assert.equal(run('stageLayouts.length'),10);
 assert.equal(run('buildLevel(0).platforms.length'),14);assert.equal(run('buildLevel(0).enemySpawns.every(e=>!e.type)'),true);
@@ -237,7 +240,7 @@ assert.equal(run('player.maxHp'),4);assert.equal(run('player.hp'),4);
 assert.equal(run('koeItemState'),'collected');assert.equal(run('shotItemState'),'collected');assert(!el('shot').hidden&&!el('voice').hidden);
 assert.equal(run('currentShotGravity()'),.15);assert(Math.abs(run('player.jump')-(-17.4))<1e-9);
 for(let i=0;i<2;i++){
- run('player.hp=1;player.inv=0;player.starTime=0;hurtPlayer(false)');assert.equal(run('mode'),'dead');
+ run('player.hp=1;player.inv=0;player.starTime=0;hurtPlayer(false)');assert.equal(run('mode'),'dying');run('advanceDeath(deathDeadline,16.6667)');assert.equal(run('mode'),'dead');
  handlers.keydown.forEach(fn=>fn({key:'c',repeat:false,preventDefault(){}}));
  assert.equal(run('stageIndex'),4);assert.equal(run('player.maxHp'),4);assert.equal(run('player.hp'),4);
  assert.equal(run('currentShotGravity()'),.15);assert(Math.abs(run('player.jump')-(-17.4))<1e-9);
@@ -532,9 +535,9 @@ assert(run('gapVoice.path.points.filter(p=>p.x>235&&p.x<385).every(p=>Math.abs(p
  run('level.platforms=[{x:0,y:455,w:5200,h:85},{x:350,y:300,w:180,h:22}];var airborneBoss=makeEnemy({x:90,y:355,type:"unkoBoss"});airborneBoss.onGround=false;var airRight=makeVoiceAttack(airborneBoss,{...UNKO_VOICE_WORD,text:"テスト",mouthLaunch:true,glyphWidth:1},1,true);airborneBoss.x=780;var airLeft=makeVoiceAttack(airborneBoss,{...UNKO_VOICE_WORD,text:"テスト",mouthLaunch:true,glyphWidth:1},-1,true)');
  assert(run('!airRight.grounded&&!airLeft.grounded&&[airRight,airLeft].every(v=>v.path&&!v.path.blocked&&v.path.points.some(p=>p.y<=300-VOICE_HEIGHT)&&v.range===1.5*W)'));
  assert(run('airRight.path.points[0].y===355-VOICE_HEIGHT&&airLeft.path.points[0].y===355-VOICE_HEIGHT'));
- run('player.x=2000;player.y=455;cameraX=0;for(let n=0;n<44&&airRight.alive;n++)updateGroundVoice(airRight,1)');
+ run('player.x=2000;player.y=455;cameraX=0;for(let n=0;n<160&&airRight.alive&&!voiceGlyphs(airRight).some(g=>Math.abs(g.angle)>1);n++)updateGroundVoice(airRight,1)');
  assert(run('airRight.alive&&voiceGlyphs(airRight).some(g=>Math.abs(g.angle)>1)'));
- run('cameraX=airRight.x-W-100;updateGroundVoice(airRight,1)');assert(!run('airRight.alive'));
+ run('cameraX=airRight.x-W-airRight.w-100;updateGroundVoice(airRight,1)');assert(!run('airRight.alive'));
  console.log('PASS: hostile voice ground/air wall climb both ways, gap bridging, 1.5-screen exact range and offscreen disposal');
 
 // Enemy potato rewards must not overlap existing upgrade or spell drops.
@@ -593,6 +596,9 @@ run('debugStartStage(1,true);enemies=[];level.platforms=[{x:0,y:455,w:5200,h:85}
 assert(run('progressiveChecks.every(Boolean)'));
 assert(gameCode.indexOf('drawVoiceAttacks(false);')<gameCode.indexOf('drawSprite(player,false);'));
 console.log('PASS: progressive glyph emission and collision bounds in both directions, air, and player foreground');
+run('level.platforms=[{x:0,y:455,w:5200,h:85}];var lyricChecks=[];for(const dir of [-1,1]){const b=makeEnemy({x:2500,y:455,type:"unkoBoss"});b.onGround=true;const v=makeVoiceAttack(b,{...UNKO_VOICE_WORD,text:"小さな頃の",mouthLaunch:true,glyphWidth:1},dir,true);const letters=Array.from(v.text);for(let n=0;n<letters.length;n++){v.travel=n*v.spacing;const glyphs=voiceGlyphs(v);lyricChecks.push(glyphs.length===n+1&&glyphs.map(g=>g.text).join("")===letters.slice(0,n+1).join("")&&glyphs.every(g=>g.d>=0&&g.d<=1440));}v.travel=v.range+v.spacing;lyricChecks.push(voiceGlyphs(v).length===letters.length-1&&voiceLifetime(v)===1440+(letters.length-1)*v.spacing);v.travel=voiceLifetime(v);lyricChecks.push(voiceGlyphs(v).length===1&&voiceGlyphs(v)[0].d===1440);}')
+assert(run('lyricChecks.every(Boolean)'));
+console.log('PASS: hostile song phrases reveal prefix one character at a time in either direction, each glyph capped at 1.5 screen widths');
 
 // Inject only the media clock, exercising real gameplay with the actual cue table.
 run('debugStartStage(3,false);enemies=enemies.filter(e=>e.type==="unkoBoss");ub=enemies[0];player.x=4550;player.y=455;player.inv=100000;ub.hopTimer=3000;voiceAttacks=[];var fakeSongClock={state:"playing",time:93.7,duration:263.56,epoch:1};RushSound.stage3Clock=()=>fakeSongClock;updateUnkoBoss(ub,16,1)');
