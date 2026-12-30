@@ -76,7 +76,7 @@ SCOREは10ステージを通して累積し、BEST SCOREとしてブラウザに
   - 被ダメージ後は短時間点滅して無敵になる
   - 体当たりではボスはダメージを受けず、主人公が大きくノックバックする
 
-- ステージ10のドウンコスはHP6。杖の発光で予告し、発射の250ms前にプレイヤーの位置へ照準を固定。点線で狙いを示し、杖を振り下ろすとその位置へ回転するウンポミサイルを発射します。発射後の追尾はありません。
+- ステージ10のドウンコスはHP12、HP6で覚醒。杖の発光で予告し、発射の250ms前にプレイヤーの位置へ照準を固定。点線で狙いを示し、杖を振り下ろすとその位置へ回転するウンポミサイルを発射します。発射後の追尾はありません。
   - 通常弾・声攻撃・上からの踏みつけでダメージを与えられます。横からの接触はノックバック。
   - 撃破まではゴールが封鎖され、撃破時に残弾が消えます。
 
@@ -282,3 +282,8 @@ Stage 4: linked runner (10 HP) and runaway toilet (12 HP), chase/jump/sky respaw
 ## v0.91 - Game-over menu navigation
 
 - Continue is initially selected on stages 2-10; stage 1 has only restart. Visible focus follows keyboard arrows/WASD/Tab or the standard gamepad left stick/D-pad. Enter/X/Space and the upper face button or Start/Options confirm the selected button. Held stick input across death is ignored until a new direction; touch/click and C continue retain their behavior.
+
+## v0.92 - Dounkos phase II crystal
+
+- Final boss HP 12; awakening triggers at HP 6. The original phase I staff attack remains.
+- Phase II alternates the normal aimed shot with a crystal charge: crystal rises 84 px over 1 second, fan telegraph, then seven separated gravity-affected cartoon projectiles. Aim locks before release, crystal regenerates over 2 seconds. Projectiles disappear on player/terrain contact or timeout; barrier, invulnerability, pause and boss defeat retain their existing behavior.

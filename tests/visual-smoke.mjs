@@ -23,8 +23,8 @@ try{
 
  const load=async (w,h,mobile)=>{await send('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile,screenOrientation:{type:w>h?'landscapePrimary':'portraitPrimary',angle:w>h?90:0}});await send('Emulation.setTouchEmulationEnabled',{enabled:mobile,maxTouchPoints:mobile?5:1});await send('Page.navigate',{url:pathToFileURL(path.join(root,'index.html')).href});for(let i=0;i<80;i++){try{if(await ev('document.readyState==="complete" && typeof atlasReady!=="undefined" && atlasReady'))break}catch{}await sleep(100)}assert(await ev('atlasReady'));assert(await ev('Promise.all([atlas,dounkosAtlas,unpoAtlas,shieldAtlas,awakeningAtlas].map(i=>i.decode())).then(()=>atlas.naturalWidth===1024&&atlas.naturalHeight===576&&dounkosAtlas.naturalWidth===1536&&dounkosAtlas.naturalHeight===384&&unpoAtlas.naturalWidth===512&&unpoAtlas.naturalHeight===64&&shieldAtlas.naturalWidth===768&&shieldAtlas.naturalHeight===256&&awakeningAtlas.naturalWidth===1920&&awakeningAtlas.naturalHeight===160)'));await ev('document.fonts.ready.then(()=>true)');await sleep(250);};
  const startAwakening=async()=>{
-   await ev('debugMode=true;debugStartStage(10,true);player.x=4460;player.y=FLOOR_Y;player.onGround=true;player.inv=100000;cameraX=Math.min(WORLD_W-W,Math.max(0,player.x-W*.36));const b=enemies.find(e=>e.dounkos);b.hp=4;b.onGround=true;b.hitCooldown=0;b.damageInv=0;shots=[{x:b.x,y:b.y-65,vx:0,vy:0,r:7,alive:true,travelX:0}];update(0);');
-   assert(await ev('awakeningAtlas.complete && awakeningAtlas.naturalWidth===1920 && awakening && awakening.boss.hp===3 && awakening.boss.awakened'));
+   await ev('debugMode=true;debugStartStage(10,true);player.x=4460;player.y=FLOOR_Y;player.onGround=true;player.inv=100000;cameraX=Math.min(WORLD_W-W,Math.max(0,player.x-W*.36));const b=enemies.find(e=>e.dounkos);b.hp=7;b.onGround=true;b.hitCooldown=0;b.damageInv=0;shots=[{x:b.x,y:b.y-65,vx:0,vy:0,r:7,alive:true,travelX:0}];update(0);');
+   assert(await ev('awakeningAtlas.complete && awakeningAtlas.naturalWidth===1920 && awakening && awakening.boss.hp===6 && awakening.boss.awakened'));
  };
  const seeAwakening=async(prefix,mobile)=>{
    // Mobile case intentionally mimics a stale cached audio.js exposing the old API.
@@ -36,8 +36,18 @@ try{
    else{await key('keyDown','d','KeyD');await sleep(100);await key('keyUp','d','KeyD');}
    assert.equal(await ev('player.x'),frozen);await image(prefix+'-awakening');
    for(let i=0;i<60&&await ev('!!awakening');i++)await sleep(100);
-   assert(await ev('!awakening && enemies.find(e=>e.dounkos).awakened && enemies.find(e=>e.dounkos).hp===3'));
+   assert(await ev('!awakening && enemies.find(e=>e.dounkos).awakened && enemies.find(e=>e.dounkos).hp===6'));
    await image(prefix+'-phase2');
+   await ev('var cb=enemies.find(e=>e.dounkos);player.x=cb.x-250;player.y=FLOOR_Y;player.inv=100000;cb.onGround=true;cb.castCd=0;magicShots=[];');
+   for(let i=0;i<50&&!(await ev('cb.castKind==="cluster"&&cb.castTime!==null&&cb.castTime>=300'));i++)await sleep(50);
+   assert(await ev('cb.castKind==="cluster"&&cb.castTime!==null&&!cb.castFired&&magicShots.length===0'));
+   await image(prefix+'-cluster-rise');
+   for(let i=0;i<50&&!(await ev('cb.castFired&&magicShots.filter(s=>s.cluster).length===7'));i++)await sleep(50);
+   assert(await ev('cb.castFired&&magicShots.filter(s=>s.cluster).length===7&&cb.crystalRegen>0'));
+   await image(prefix+'-cluster-burst');
+   for(let i=0;i<60&&await ev('cb.crystalRegen>0');i++)await sleep(100);
+   assert(await ev('cb.crystalRegen===0'));
+   await image(prefix+'-cluster-regenerated');
  };
  const seeFX=async(prefix,mobile)=>{
    const prep='debugMode=true;debugStartStage(1,true);player.x=560;player.y=FLOOR_Y;player.onGround=true;player.inv=0;cameraX=Math.max(0,player.x-W*.36);impactFx=[];particles=[];rings=[];voiceFog=[];enemies=[];powerups=[];level.platforms=[{x:0,y:FLOOR_Y,w:WORLD_W,h:85}];';

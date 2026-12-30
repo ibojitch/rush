@@ -316,7 +316,7 @@ assert.equal(run('shotItemState'),'collected');
 run('highScore=0;awardScore(90)');assert.equal(run('highScore'),0);
 run('debugMode=false;awardScore(10)');assert.equal(run('highScore'),0);
 run('var dou=enemies.find(e=>e.dounkos);player.x=dou.x-250;player.y=FLOOR_Y;dou.onGround=true;dou.castCd=0;updateBossCast(dou,0)');
-assert.equal(run('dou.castTime'),0);assert.equal(run('magicShots.length'),0);
+assert.equal(run('dou.hp'),12);assert.equal(run('dou.maxHp'),12);assert.equal(run('dou.castTime'),0);assert.equal(run('magicShots.length'),0);
 run('updateBossCast(dou,874)');assert.equal(run('magicShots.length'),0);
 run('updateBossCast(dou,1)');assert.equal(run('magicShots.length'),1);
 assert(run('magicShots[0].x<dou.x'));assert(run('magicShots[0].vx<0'));
@@ -342,18 +342,40 @@ run('magicShots=[];dou.castTime=null');
 run('player.x=level.goalX+1;player.y=FLOOR_Y;update(16.6667)');assert.equal(run('mode'),'playing');
 // Missing methods reproduce a cached pre-awakening audio.js.
 run('var awakeStartOriginal=sfx.awakenStart,awakeRevealOriginal=sfx.awakenReveal;delete sfx.awakenStart;delete sfx.awakenReveal');
-run('magicShots.push({});for(let i=0;i<3;i++){dou.hitCooldown=0;dou.damageInv=0;damageEnemy(dou)}');
-assert.equal(run('dou.hp'),3);assert.equal(run('dou.awakened'),true);assert(run('awakening&&awakening.boss===dou'));assert.equal(run('magicShots.length'),0);
+run('magicShots.push({});for(let i=0;i<6;i++){dou.hitCooldown=0;dou.damageInv=0;damageEnemy(dou)}');
+assert.equal(run('dou.hp'),6);assert.equal(run('dou.awakened'),true);assert(run('awakening&&awakening.boss===dou'));assert.equal(run('magicShots.length'),0);
 run('var frozenX=player.x,frozenHp=player.hp,frozenStar=player.starTime,frozenEnergy=voiceEnergy;dou.hitCooldown=0;dou.damageInv=0;damageEnemy(dou);hurtPlayer(false);fireVoiceAttack("p");keys.arrowright=true;update(400);render()');
-assert.equal(run('dou.hp'),3);assert.equal(run('player.x'),run('frozenX'));assert.equal(run('player.hp'),run('frozenHp'));assert.equal(run('player.starTime'),run('frozenStar'));assert.equal(run('voiceEnergy'),run('frozenEnergy'));
+assert.equal(run('dou.hp'),6);assert.equal(run('player.x'),run('frozenX'));assert.equal(run('player.hp'),run('frozenHp'));assert.equal(run('player.starTime'),run('frozenStar'));assert.equal(run('voiceEnergy'),run('frozenEnergy'));
 run('togglePause();update(800)');assert.equal(run('awakening.elapsed'),400);
 run('togglePause();update(100);render()');assert.equal(run('awakening.revealed'),true);
 run('update(AWAKE_MS-500);clearKeys();render()');assert.equal(run('awakening'),null);assert.equal(run('dou.castCd'),1050);assert(run('player.inv>=650'));
+ // Phase II crystal: lift/telegraph, once-only burst, gravity, regen, alternation, and cleanup.
+ run('player.x=dou.x-230;player.y=455;player.inv=100000;dou.onGround=true;dou.castCd=0;updateBossCast(dou,0)');
+ assert(run('dou.castKind==="cluster"&&dou.castTime===0&&dou.crystalRegen===0'));
+ run('var startCrystal=dounkosClusterOrigin(dou).y;updateBossCast(dou,625);var lockedClusterX=dou.castTarget.x;player.x=dou.x+200;updateBossCast(dou,374)');
+ assert(run('dounkosClusterOrigin(dou).y<startCrystal-80&&magicShots.length===0&&dou.castTarget.x===lockedClusterX'));
+ run('updateBossCast(dou,1);render()');
+ assert(run('magicShots.length===7&&magicShots.every(s=>s.cluster&&s.alive&&Number.isFinite(s.vx)&&Number.isFinite(s.vy))&&dou.crystalRegen===2000'));
+ assert(run('magicShots.some(s=>s.vx<0)&&magicShots.some(s=>s.vx>0)'));
+ assert(run('new Set(magicShots.map(s=>s.vx)).size===7'));
+ run('var frag=magicShots[0],fragVy=frag.vy;updateMagicShots(16.6667,1);updateBossCast(dou,10)');
+ assert(run('frag.vy>fragVy&&magicShots.length===7&&dou.crystalRegen===1990'));
+ run('togglePause();var regenBefore=dou.crystalRegen;update(1000);togglePause()');assert(run('dou.crystalRegen===regenBefore'));
+ run('updateBossCast(dou,865)');assert(run('dou.castTime===null&&dou.nextCluster===false&&dou.castCd===1050'));
+ run('magicShots=[];updateBossCast(dou,1050)');assert(run('dou.castKind==="normal"&&dou.castTime===0&&dou.crystalRegen===75'));
+ run('updateBossCast(dou,875)');assert(run('magicShots.length===1&&!magicShots[0].cluster&&dou.crystalRegen===0&&dou.nextCluster'));
+ run('updateBossCast(dou,1000);magicShots=[];updateBossCast(dou,1050)');assert(run('dou.castKind==="cluster"'));
+ run('updateBossCast(dou,1000);player.inv=0;player.starTime=0;player.hp=3;player.x=magicShots[0].x;player.y=magicShots[0].y+36;updateMagicShots(0,0)');
+ assert(run('player.hp===2&&magicShots.length===0')); // overlapping spawn is at most one damage due to invincibility.
+ run('player.inv=0;player.hp=3;barrierActive=true;magicShots=[{x:player.x,y:player.y-40,vx:0,vy:0,r:11,age:0,alive:true,cluster:true}];updateMagicShots(0,0);barrierActive=false');
+ assert(run('player.hp===3&&magicShots.length===0'));
+ run('magicShots=[{x:4700,y:455+10,vx:0,vy:1,r:11,age:0,alive:true,cluster:true}];updateMagicShots(0,0)');assert(run('magicShots.length===0'));
+ console.log('PASS: Dounkos HP12, phase II at 6, seven fragment crystal burst, lock, gravity, pause, regeneration, normal alternation, damage/barrier/terrain');
 // The optional sound handlers may also fail on a particular audio device.
-run('sfx.awakenStart=()=>{throw Error("simulated audio failure")};sfx.awakenReveal=()=>{throw Error("simulated audio failure")};var savedDou=dou;var audioFailBoss=makeEnemy({type:"dounkos",x:4740,y:FLOOR_Y});audioFailBoss.hp=4;damageEnemy(audioFailBoss);update(500);update(AWAKE_MS-500);render()');
+run('sfx.awakenStart=()=>{throw Error("simulated audio failure")};sfx.awakenReveal=()=>{throw Error("simulated audio failure")};var savedDou=dou;var audioFailBoss=makeEnemy({type:"dounkos",x:4740,y:FLOOR_Y});audioFailBoss.hp=7;damageEnemy(audioFailBoss);update(500);update(AWAKE_MS-500);render()');
 assert.equal(run('awakening'),null);assert.equal(run('audioFailBoss.awakened'),true);
 run('sfx.awakenStart=awakeStartOriginal;sfx.awakenReveal=awakeRevealOriginal;dou=savedDou');
-run('for(let i=0;i<3;i++){dou.hitCooldown=0;dou.damageInv=0;damageEnemy(dou)}');assert.equal(run('awakening'),null);
+run('for(let i=0;i<6;i++){dou.hitCooldown=0;dou.damageInv=0;damageEnemy(dou)}');assert.equal(run('awakening'),null);
 assert.equal(run('bossAlive()'),false);assert.equal(run('magicShots.length'),0);
 run('player.x=level.goalX+1;player.y=FLOOR_Y;update(16.6667)');assert.equal(run('mode'),'clear');assert.equal(el('heading').textContent,'冒険、コンプリート！');
 el('action').click();assert.equal(run('stageIndex'),0);assert.equal(run('debugRun'),false);
@@ -698,3 +720,10 @@ run(prep4+'for(let i=0;i<1200;i++){updateChaseBoss(runner,16.6667,1);updateChase
 assert(run('runner.alive&&toilet.alive&&Number.isFinite(runner.x)&&Number.isFinite(toilet.x)&&enemyShots.length===0'));
 run(prep4+'runner.hp=1;damageEnemy(runner);updateChaseDefeat(700);resetLevel();updateChaseDefeat(9999)');assert(run('!chaseStarted&&chaseDefeat===null&&chasePapers.length===0&&enemies.filter(isChaseBoss).length===2&&powerups.filter(i=>i.type==="maxHeart").length===0&&spellItems.filter(i=>i.type==="barrier").length===0'));
 console.log('PASS: stage 4 pair HP, wipe and catch, paper energy/floor/hole, respawn, stomp/contact, both defeat orders, rewards and gate');
+// Arena playability: normal acquired upgrades, HP3, real movement/jump/SHOT inputs,
+// no invincibility override, no injected hits, no magic. Begin at plausible arena entry.
+run('debugMode=true;debugStartStage(10,true);enemies=enemies.filter(e=>e.dounkos);var finalBoss=enemies[0];player.x=finalBoss.x-220;player.y=FLOOR_Y;player.onGround=true;player.facing=1;clearKeys();var clusterSeen=false,normalSeen=false,duelTicks=0;');
+assert(run('player.hp===3&&player.inv===0&&finalBoss.hp===12'));
+run('for(duelTicks=0;duelTicks<3600&&finalBoss.alive&&!player.dead;duelTicks++){const gap=finalBoss.x-player.x;const incoming=magicShots.some(s=>s.alive&&Math.abs(s.x-player.x)<85&&s.y>player.y-player.h-30&&s.y<player.y+20);keys.arrowleft=gap<185;keys.arrowright=gap>255||(!keys.arrowleft&&player.facing!==1);keys[" "]=player.onGround&&incoming;keys.i=player.onGround&&player.facing===1&&player.shotCd<=0&&!player._shotLatch;update(16.6667);clusterSeen||=magicShots.some(s=>s.cluster);normalSeen||=magicShots.some(s=>!s.cluster);}clearKeys()');
+assert(run('!finalBoss.alive&&!player.dead&&player.hp>0&&clusterSeen&&normalSeen&&!bossAlive()&&magicShots.length===0'));
+console.log('PASS: phase I and II arena clear by movement/jumps/SHOT only, no infinite HP or injected hits',run('({hp:player.hp,boss:finalBoss.hp,seconds:duelTicks/60})'));

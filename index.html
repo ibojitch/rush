@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#17152e">
-<title>いぼ次元ラッシュ v0.91 · COLOR TRAIL</title>
+<title>いぼ次元ラッシュ v0.92 · COLOR TRAIL</title>
 <style>
   *{box-sizing:border-box} html,body{margin:0;background:#141225;color:#faf5ff;font-family:system-ui,"Yu Gothic",sans-serif;min-height:100%;overscroll-behavior:none}
   body{display:grid;place-items:center;min-height:100dvh;background:radial-gradient(ellipse at top,#35305c,#141225 70%)}
@@ -35,7 +35,7 @@
 </head>
 <body>
 <div id="wrap">
-  <header class="mast" id="mast"><div class="brand">いぼ次元ラッシュ　v0.91<small>© BOJIGEN</small></div><span class="mast-help" id="controlsHelp"></span><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div><span id="status" role="status" hidden></span></header>
+  <header class="mast" id="mast"><div class="brand">いぼ次元ラッシュ　v0.92<small>© BOJIGEN</small></div><span class="mast-help" id="controlsHelp"></span><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div><span id="status" role="status" hidden></span></header>
   <div id="screen">
     <canvas id="game" width="960" height="540" aria-label="いぼ次元ラッシュ ゲーム画面"></canvas>
     <div id="mobile"><div class="pad"><div id="stick" role="slider" aria-label="移動スティック" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div id="stickKnob"></div></div></div><div class="pad"><button id="voice" aria-label="声攻撃" hidden>声</button><button id="shot" aria-label="ミサイル" hidden>SHOT</button><button id="jump" aria-label="ジャンプ">↑</button></div></div>
@@ -199,6 +199,7 @@ unpoAtlas.src="assets/unpo-crystal.webp";
 const shieldAtlas=new Image();
 shieldAtlas.src="assets/shield-robot-sprites.webp";
 const DOUNKOS_CAST_MS=1875,DOUNKOS_RELEASE_MS=875,DOUNKOS_AIM_LOCK_MS=625;
+const DOUNKOS_CLUSTER_RELEASE_MS=1000,DOUNKOS_CRYSTAL_REGEN_MS=2000,DOUNKOS_CLUSTER_COUNT=7;
 const AWAKE_MS=2600;
 const awakeningAtlas=new Image();
 awakeningAtlas.src="assets/awakening-crystal.webp";
@@ -1140,9 +1141,9 @@ function makeEnemy(s) {
   const dounkos=s.type==="dounkos",isBoss=s.type==="boss"||dounkos;
   const shield=s.type==="shieldRobot",diver=s.type==="diver",flower=s.type==="flower",unkoBoss=s.type==="unkoBoss";
   const chase=isChaseBoss(s),runner=s.type==="runnerBoss";
-  const hp=chase?(runner?10:12):dounkos?6:unkoBoss?16:isBoss?3:shield?2:1;
+  const hp=chase?(runner?10:12):dounkos?12:unkoBoss?16:isBoss?3:shield?2:1;
   return {
-    type:dounkos?"boss":s.type||"walker",dounkos,awakened:false,awakeClock:0,castTime:null,castCd:1300,castFacing:-1,castFired:false,castTarget:null,walkTime:0, phase:s.x*.01, hopTimer:unkoBoss?unkoJumpInterval():900+s.x%500,voiceCd:unkoBoss?unkoVoiceInterval():Infinity,
+    type:dounkos?"boss":s.type||"walker",dounkos,awakened:false,awakeClock:0,castTime:null,castCd:1300,castFacing:-1,castFired:false,castTarget:null,castKind:"normal",nextCluster:false,crystalRegen:0,walkTime:0, phase:s.x*.01, hopTimer:unkoBoss?unkoJumpInterval():900+s.x%500,voiceCd:unkoBoss?unkoVoiceInterval():Infinity,
     beamCd:Number.isFinite(beam.cooldown)?beam.cooldown*.75+s.x%beam.variance:Infinity,
     x:s.x,y:diver?FLOOR_Y-170:s.type==="flyer"?s.y-105:s.y,w:chase?(runner?62:82):flower?40:unkoBoss?84:isBoss?78:shield?56:diver?48:42,h:chase?(runner?112:102):flower?39:unkoBoss?player.h*1.5:isBoss?118:shield?83:diver?47:72,vx:chase?(runner?3.9:3.5):flower||unkoBoss?0:isBoss?-.55:-1.0,vy:0,onGround:chase||flower||unkoBoss,
     id:nextEnemyId++,facing:chase?1:-1, alive:true,hp,maxHp:hp,hitCooldown:0,damageInv:0,laserCd:isBoss&&!dounkos?2500:Infinity,minX:s.x-(dounkos?100:isBoss?45:120),maxX:s.x+(dounkos?100:isBoss?45:120),
@@ -1397,7 +1398,7 @@ function playAwakeningSound(name){
 function beginAwakening(boss){
   endSpellVoice(false);
   boss.awakened=true;boss.awakeClock=0;
-  boss.castTime=null;boss.castTarget=null;boss.castFired=false;boss.walkTime=0;
+  boss.castTime=null;boss.castTarget=null;boss.castFired=false;boss.castKind="normal";boss.nextCluster=true;boss.crystalRegen=0;boss.walkTime=0;
   magicShots=[];screenShake=0;
   awakening={boss,elapsed:0,revealed:false};
   playAwakeningSound("awakenStart");
@@ -1915,14 +1916,34 @@ function dounkosStaffTip(e){
   const [a,x0,y0]=STAFF_TIP_KEYS[i-1],[b,x1,y1]=STAFF_TIP_KEYS[i],f=(t-a)/(b-a);
   return {x:e.x-e.castFacing*(x0+(x1-x0)*f)*1.46,y:e.y-(y0+(y1-y0)*f)*1.46};
 }
+function dounkosClusterOrigin(e,time=e.castTime){
+  return {x:e.x,y:e.y-238-84*clamp((time||0)/DOUNKOS_CLUSTER_RELEASE_MS,0,1)};
+}
+function dounkosClusterAngles(origin,target){
+  // Aim once, then leave visible gaps in the fan; no tracking after the burst.
+  const center=clamp(Math.atan2(target.x-origin.x,Math.max(100,target.y-origin.y)),-.8,.8);
+  return Array.from({length:DOUNKOS_CLUSTER_COUNT},(_,i)=>center+(i-3)*.38);
+}
+function burstDounkosCrystal(e){
+  const origin=dounkosClusterOrigin(e,DOUNKOS_CLUSTER_RELEASE_MS);
+  for(const angle of dounkosClusterAngles(origin,e.castTarget)){
+    magicShots.push({...origin,vx:Math.sin(angle)*7.2,vy:Math.cos(angle)*7.2,
+      age:0,r:11,alive:true,cluster:true});
+  }
+  e.crystalRegen=DOUNKOS_CRYSTAL_REGEN_MS;
+  spawnBurst(origin.x,origin.y,"#ffe28d",40,1.5);
+  spawnRing(origin.x,origin.y,"#ffe28d",54);screenShake=Math.max(screenShake,5);sfx.enemyShot();
+}
 function updateBossCast(e,dt){
   if(!e.dounkos)return;
+  e.crystalRegen=Math.max(0,e.crystalRegen-dt);
   if(e.castTime===null){
     const dx=player.x-e.x;
     if(Math.abs(dx)>550||Math.abs(player.y-e.y)>185||!e.onGround)return;
     e.castCd-=dt;
     if(e.castCd>0)return;
     e.castFacing=Math.sign(dx)||e.facing;e.castTime=0;e.castFired=false;e.castTarget=null;
+    e.castKind=e.awakened&&e.nextCluster&&e.crystalRegen<=0?"cluster":"normal";
     return;
   }
   e.castTime+=dt;
@@ -1930,20 +1951,26 @@ function updateBossCast(e,dt){
     e.castTarget={x:player.x,y:player.y-player.h*.52};
     e.castFacing=Math.sign(e.castTarget.x-e.x)||e.castFacing;
   }
-  if(!e.castFired&&e.castTime>=DOUNKOS_RELEASE_MS){
+  const release=e.castKind==="cluster"?DOUNKOS_CLUSTER_RELEASE_MS:DOUNKOS_RELEASE_MS;
+  if(!e.castFired&&e.castTime>=release){
     e.castFired=true;
-    const tip=dounkosStaffTip(e);
-    const dx=e.castTarget.x-tip.x,dy=e.castTarget.y-tip.y,distance=Math.hypot(dx,dy);
-    const speed=7.5;
-    magicShots.push({...tip,vx:distance<1?e.castFacing*speed:dx/distance*speed,
-      vy:distance<1?0:dy/distance*speed,age:0,r:14,alive:true});
-    spawnRing(tip.x,tip.y,"#ffd58e",15);sfx.enemyShot();
+    if(e.castKind==="cluster")burstDounkosCrystal(e);
+    else{
+      const tip=dounkosStaffTip(e);
+      const dx=e.castTarget.x-tip.x,dy=e.castTarget.y-tip.y,distance=Math.hypot(dx,dy);
+      const speed=7.5;
+      magicShots.push({...tip,vx:distance<1?e.castFacing*speed:dx/distance*speed,
+        vy:distance<1?0:dy/distance*speed,age:0,r:14,alive:true});
+      spawnRing(tip.x,tip.y,"#ffd58e",15);sfx.enemyShot();
+    }
+    if(e.awakened)e.nextCluster=e.castKind!=="cluster";
   }
-  if(e.castTime>=DOUNKOS_CAST_MS){e.castTime=null;e.castCd=e.hp<=3?1050:1600;}
+  if(e.castTime>=DOUNKOS_CAST_MS){e.castTime=null;e.castCd=e.awakened?1050:1600;}
 }
 function updateMagicShots(dt,f){
   for(const shot of magicShots){
     shot.age+=dt;
+    if(shot.cluster)shot.vy+=.13*f;
     shot.x+=shot.vx*f;
     shot.y+=shot.vy*f;
     const box={x:shot.x-shot.r,y:shot.y-shot.r,w:2*shot.r,h:2*shot.r};
@@ -2123,7 +2150,7 @@ function drawDounkos(e,cinematic=false){
     else {ctx.fillStyle="#7f57b1";ctx.fillRect(-28,-112,56,112);}
     ctx.restore();
   }
-  if(e.castTime!==null&&e.castTime<DOUNKOS_RELEASE_MS){
+  if(e.castKind!=="cluster"&&e.castTime!==null&&e.castTime<DOUNKOS_RELEASE_MS){
     const tip=dounkosStaffTip(e);
     ctx.globalAlpha=.3+.65*e.castTime/DOUNKOS_RELEASE_MS;
     ctx.strokeStyle="#ffe499";ctx.lineWidth=3;ctx.beginPath();ctx.arc(tip.x-e.x,tip.y-e.y,10+8*e.castTime/DOUNKOS_RELEASE_MS,0,Math.PI*2);ctx.stroke();
@@ -2136,7 +2163,28 @@ function drawDounkos(e,cinematic=false){
     }
     ctx.globalAlpha=1;
   }
-  if(e.awakened&&!cinematic&&!awakening)drawAwakeningCrystal(0,-238,e.awakeClock,110,1);
+  if(e.awakened&&!cinematic&&!awakening){
+    const rising=e.castKind==="cluster"&&e.castTime!==null&&!e.castFired;
+    if(rising){
+      const origin=dounkosClusterOrigin(e),y=origin.y-e.y;
+      const p=clamp(e.castTime/DOUNKOS_CLUSTER_RELEASE_MS,0,1);
+      ctx.save();ctx.strokeStyle="#ffdd8a";ctx.lineWidth=2+3*p;ctx.globalAlpha=.28+.55*p;
+      ctx.beginPath();ctx.arc(0,y,57+8*p,0,Math.PI*2);ctx.stroke();
+      if(e.castTarget){
+        // Brief rays indicate the actual fixed spread before release.
+        const release=dounkosClusterOrigin(e,DOUNKOS_CLUSTER_RELEASE_MS);
+        ctx.setLineDash([6,8]);ctx.lineWidth=1.5;ctx.globalAlpha=.55;
+        for(const angle of dounkosClusterAngles(release,e.castTarget)){
+          ctx.beginPath();ctx.moveTo(0,release.y-e.y);ctx.lineTo(Math.sin(angle)*80,release.y-e.y+Math.cos(angle)*80);ctx.stroke();
+        }
+        ctx.setLineDash([]);
+      }
+      ctx.restore();drawAwakeningCrystal(0,y,e.awakeClock,110*(1+.12*p),1);
+    }else{
+      const rebuilt=1-clamp(e.crystalRegen/DOUNKOS_CRYSTAL_REGEN_MS,0,1);
+      drawAwakeningCrystal(0,-238,e.awakeClock,110*(.3+.7*rebuilt),rebuilt);
+    }
+  }
   if(!cinematic){
   ctx.fillStyle="#261630";ctx.fillRect(-50,-172,100,8);ctx.fillStyle="#ffcc73";ctx.fillRect(-49,-171,98*e.hp/e.maxHp,6);
   ctx.strokeStyle="#ffedba";ctx.strokeRect(-50,-172,100,8);
@@ -2193,11 +2241,15 @@ function drawMagicShots(){
   for(const shot of magicShots){
     const x=shot.x-cameraX;
     for(let i=1;i<=4;i++){
-      ctx.fillStyle="rgba(246,168,86,"+(.4/i)+")";ctx.beginPath();ctx.arc(x-Math.sign(shot.vx)*i*9,shot.y,11-i*2,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle="rgba(246,168,86,"+(.4/i)+")";ctx.beginPath();
+      if(shot.cluster){const speed=Math.hypot(shot.vx,shot.vy)||1;ctx.arc(x-shot.vx/speed*i*8,shot.y-shot.vy/speed*i*8,9-i*1.5,0,Math.PI*2);}
+      else ctx.arc(x-Math.sign(shot.vx)*i*9,shot.y,11-i*2,0,Math.PI*2);
+      ctx.fill();
     }
     if(unpoAtlas.complete&&unpoAtlas.naturalWidth===512){
       const frame=Math.floor(shot.age/65)%8;
-      ctx.drawImage(unpoAtlas,64*frame,0,64,64,x-25,shot.y-25,50,50);
+      const size=shot.cluster?38:50;
+      ctx.drawImage(unpoAtlas,64*frame,0,64,64,x-size/2,shot.y-size/2,size,size);
     }else{
       ctx.fillStyle="#bb7540";ctx.beginPath();ctx.arc(x,shot.y,shot.r,0,Math.PI*2);ctx.fill();
     }
