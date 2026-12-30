@@ -1,0 +1,44 @@
+{
+  "facing": "right; horizontal flip for leftward travel",
+  "toilet": {
+    "file": "stage04-toilet.png",
+    "frameSize": [
+      180,
+      180
+    ],
+    "frames": 12,
+    "fps": 12,
+    "frameOrder": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "anchor": [
+      90,
+      171
+    ],
+    "lidAngles": [
+      0,
+      -16,
+      -35,
+      -53,
+      -56,
+      -44,
+      -20,
+      -4,
+      -8,
+      -25,
+      -44,
+      -25
+    ]
+  }
+}

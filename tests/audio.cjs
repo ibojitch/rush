@@ -31,7 +31,7 @@ test("stage-specific lazy playback, pause, mute, star, rewind",async()=>{
  a.setPlaying(false,2);assert(m.paused);a.setPlaying(true,2);await flush();assert(!m.paused);assert.equal(m.currentTime,12);
  a.setMuted(true);assert(!m.paused&&m.muted);assert.equal(a.stage3Clock().state,"playing");a.setMuted(false);await flush();assert(!m.paused&&!m.muted);
  update(2,1000);assert(m.paused);assert(count.osc>before);update();await flush();assert(!m.paused);
- a.resetMusic(true);assert(m.paused);assert.equal(m.currentTime,0);a.setPlaying(true,3);update(3);assert(m.paused);assert.equal(count.created,1);
+ a.resetMusic(true);assert(m.paused);assert.equal(m.currentTime,0);a.setPlaying(true,3);update(3);await flush();assert(m.paused);assert.equal(count.created,2);const stage4=media[1];assert.match(stage4.src,/stage04-bgm[.]ogg/);assert(!stage4.paused);stage4.currentTime=9;a.setPlaying(false,3);assert(stage4.paused);a.setPlaying(true,3);await flush();assert(!stage4.paused&&stage4.currentTime===9);a.resetMusic(true);assert(stage4.paused&&stage4.currentTime===0);a.setPlaying(true,2);await flush();assert.equal(count.created,3);assert.match(media[2].src,/stage03-bgm[.]ogg/);
 });
 test("unsupported, rejected and timed-out playback fall back without retries",async()=>{
  for(const [capability,result] of [["","ok"],["probably","reject"],["probably","pending"]]){

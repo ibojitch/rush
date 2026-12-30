@@ -280,12 +280,55 @@ try{
    await image(prefix+'-unko-singing-outro');
    await ev('defeatEnemy(songBoss)');assert(await ev('voiceAttacks.every(v=>!v.hostile||!v.alive)'));
    await ev('setMode("clear")');assert(await ev('__tracks[0].paused'));await press('action');assert(await ev('stageIndex===3&&__tracks[0].paused'));
-   await ev('debugStartStage(3,false)');for(let i=0;i<30&&await ev('__tracks[0].paused');i++)await sleep(100);
-   assert(await ev('__tracks.length===1&&!__tracks[0].paused&&__tracks[0].currentTime<2'));
-   await ev('setMode("dead")');assert(await ev('__tracks[0].paused'));
+   for(let i=0;i<30&&!(await ev('__tracks.length===2&&!__tracks[1].paused'));i++)await sleep(100);
+   assert(await ev('__tracks.length===2&&!__tracks[1].paused&&__tracks[1].src.includes("stage04-bgm.ogg")'));
+   await ev('debugStartStage(3,false)');for(let i=0;i<30&&!(await ev('__tracks.length===3&&!__tracks[2].paused'));i++)await sleep(100);
+   assert(await ev('__tracks.length===3&&!__tracks[2].paused&&__tracks[2].currentTime<2'));
+   await ev('setMode("dead")');assert(await ev('__tracks[2].paused'));
    console.log('PASS '+prefix+' real Opus playback, loop, lazy load, pause/resume, mute, star, transition, retry');
  };
  await seeStage3Music('desktop',false);await seeStage3Music('mobile',true);
+ const seeChase=async(prefix,mobile)=>{
+   await load(mobile?932:1280,mobile?430:800,mobile);
+   const press=mobile?tap:click;
+   await press('debugToggle');await ev('document.getElementById("debugStage").value="4";document.getElementById("debugLoadout").checked=true');await press('debugLaunch');
+   assert(await ev('stageIndex===3&&bossAlive()&&Promise.all([runnerAtlas.decode(),toiletAtlas.decode()]).then(()=>runnerAtlas.naturalWidth===1536&&runnerAtlas.naturalHeight===1280&&toiletAtlas.naturalWidth===2160&&toiletAtlas.naturalHeight===180)'));
+   for(let i=0;i<50&&!(await ev('__tracks.some(t=>t.src.includes("stage04-bgm.ogg")&&!t.paused&&t.currentTime>0)'));i++)await sleep(100);
+   assert(await ev('__tracks.some(t=>t.src.includes("stage04-bgm.ogg")&&!t.paused&&t.currentTime>0)'));
+   await ev('enemies=enemies.filter(isChaseBoss);var cbRunner=enemies.find(e=>e.type==="runnerBoss"),cbToilet=enemies.find(e=>e.type==="toiletBoss");player.x=4680;player.y=455;player.inv=10000;cameraX=4240;chaseStarted=true;cbRunner.x=4810;cbToilet.x=4950;cbRunner.y=cbToilet.y=455;cbRunner.onGround=cbToilet.onGround=true;mode="visual-snapshot";render()');
+   await image(prefix+'-stage4-pair');
+   await ev('mode="playing";damageEnemy(cbRunner);for(let i=0;i<22;i++)updateChaseBoss(cbRunner,16.6667,1);mode="visual-snapshot";render()');
+   assert(await ev('cbRunner.hp===9&&chasePapers.length===1&&chaseFrame(cbRunner)===27'));
+   await image(prefix+'-stage4-paper');
+   await ev('voiceEnergy=3;chasePapers[0].x=player.x;chasePapers[0].y=player.y-30;updateChasePapers(0)');
+   assert(await ev('voiceEnergy===0&&chasePapers.length===0&&player.hp===player.maxHp'));
+   await ev('cbRunner.x=41;cbRunner.y=455;cbToilet.hp=1;damageEnemy(cbToilet);var frozenX=player.x,frozenY=player.y,frozenEnergy=voiceEnergy;mode="playing"');
+   assert(await ev('bossAlive()&&chaseDefeatPhase()==="pan"&&!cbRunner.alive&&!cbToilet.alive&&!spellItems.some(i=>i.type==="barrier")'));
+   // Real keyboard and touch input, plus an emulated pad held throughout the pan.
+   await ev('window.__chasePad={connected:true,mapping:"standard",id:"cutscene",index:0,axes:[1,0],buttons:Array.from({length:17},(_,i)=>({pressed:i===0||i===1||i===2,value:0}))};Object.defineProperty(navigator,"getGamepads",{configurable:true,value:()=>[window.__chasePad]})');
+   if(mobile){const a=await center("stick"),b=await center("voice");await touch("touchStart",[{x:a.x+40,y:a.y,id:1},{...b,id:2}]);}
+   else{await key("keyDown","d","KeyD");await key("keyDown","v","KeyV");await key("keyDown"," ","Space");}
+   await sleep(100);
+   assert(await ev('player.x===frozenX&&player.y===frozenY&&voiceEnergy===frozenEnergy&&voiceOwner===null&&Object.values(keys).every(v=>!v)'));
+   if(mobile)await touch("touchEnd",[]);else{await key("keyUp","d","KeyD");await key("keyUp","v","KeyV");await key("keyUp"," ","Space");}
+   await ev('updateChaseDefeat(chaseDefeat.panMs-chaseDefeat.elapsed);mode="visual-snapshot";render()');
+   assert(await ev('chaseDefeatFrame()===24&&Math.abs(chaseDefeat.runner.x-cameraX-W/2)<.01&&Math.abs(chaseDefeat.runner.y-chaseDefeat.runner.h/2+chaseDefeat.offsetY-H/2)<.01'));
+   await image(prefix+'-stage4-accident');
+   await ev('mode="playing";updateChaseDefeat(CHASE_ACCIDENT_MS);mode="visual-snapshot";render()');
+   assert(await ev('chaseDefeatFrame()===25&&bossAlive()'));
+   await image(prefix+'-stage4-soul');
+   await ev('mode="playing";updateChaseDefeat(CHASE_DEFEAT_MS-CHASE_ACCIDENT_MS);mode="visual-snapshot";render()');
+   assert(await ev('bossAlive()&&chaseDefeatPhase()==="reward"&&spellItems.some(i=>i.type==="barrier")&&powerups.some(i=>i.type==="maxHeart")'));
+   await image(prefix+'-stage4-rewards');
+   await ev('mode="playing";updateChaseDefeat(chaseDefeatTotal()-chaseDefeat.elapsed);mode="visual-snapshot";render()');
+   assert(await ev('!bossAlive()&&cameraX===clamp(player.x-W*.36,0,WORLD_W-W)&&player.x===frozenX&&player.y===frozenY&&Object.values(keys).every(v=>!v)'));
+   await image(prefix+'-stage4-return');
+   await ev('delete navigator.getGamepads;');
+   await ev('setMode("dead")');assert(await ev('__tracks.every(t=>t.paused)'));
+   console.log('PASS '+prefix+' stage 4 actual sprite decoding, Opus playback, linked pair, paper and rewards');
+ };
+ await seeChase('desktop',false);await seeChase('mobile',true);
+
  const seePotatoDrop=async(prefix,mobile)=>{
    await load(mobile?932:1280,mobile?430:800,mobile);
    const press=mobile?tap:click;

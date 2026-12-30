@@ -266,3 +266,10 @@ node tests/logic.cjs
 ## v0.88 — ホッパーのツノ
 
 - ホッパーのツノを固定三角形から曲線・陰影付きCanvas描画に変更。8アニメーションフレームの頭頂座標および反転に追従し、当たり判定・移動仕様は変更しない。
+
+### v0.89
+
+- Stage 4 linked defeat: freeze gameplay and input, pan to runner centered in the viewport, accident (0.45s) then soul/fade (1.3s total), spawn both rewards, hold briefly and pan back before unlocking input. Pause freezes the sequence; retry resets it.
+- Paper piles: maximum 100 simultaneously present (not total throws); pickup/fall frees a slot. Paper sprite and collision size increased 1.2x.
+
+Stage 4: linked runner (10 HP) and runaway toilet (12 HP), chase/jump/sky respawn, wipe/throw at damage or catch, paper contact drains 5 ENERGY (no HP damage), paper falls into holes, both disappear when either is defeated. Rewards: barrier and MAX HP+1. Stage 4 uses local Ogg Opus 64 kbps music. The two sprite atlases preserve their approved cell sizes, pivots and paper crop. Initial chase activates near the encounter; movement and timings remain subject to playtesting.

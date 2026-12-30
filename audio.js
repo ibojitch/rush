@@ -6,7 +6,8 @@
   // Stage 3 uses a user-owned, 64 kbps Opus recording. Stream through the
   // browser's media element rather than decoding the entire 4-minute song to RAM.
   const STAGE3_BGM="assets/stage03-bgm.ogg?v=0.76", STAGE3_DURATION=263.56;
-  let track=null,trackFailed=false,trackPending=false,trackWait=0,trackToken=0;
+  const RECORDED_TRACKS={2:STAGE3_BGM,3:"assets/stage04-bgm.ogg?v=0.89"};
+  let track=null,trackStage=-1,trackFailed=false,trackPending=false,trackWait=0,trackToken=0;
   let trackEpoch=0,trackStall=0,trackPosition=null;
   let musicPlaying=false,musicStage=-1,musicStar=false;
   function pauseTrack(rewind=false){
@@ -17,17 +18,18 @@
   function failTrack(){
     trackFailed=true;pauseTrack();
   }
-  function playStage3(dt=0){
-    if(trackFailed)return false;
+  function playRecorded(dt=0){
+    if(trackStage!==musicStage){pauseTrack(true);trackToken++;track=null;trackStage=musicStage;trackFailed=false;trackPending=false;trackWait=0;}
+    if(trackFailed||!RECORDED_TRACKS[musicStage])return false;
     try{
       if(!track){
         if(typeof root.Audio!=="function"){trackFailed=true;return false;}
         const candidate=new root.Audio();
         if(!candidate.canPlayType('audio/ogg; codecs="opus"')){trackFailed=true;return false;}
         candidate.preload="none";candidate.loop=true;candidate.volume=MASTER_VOLUME*.72;candidate.muted=muted;
-        candidate.addEventListener("error",failTrack);
-        candidate.addEventListener("seeking",()=>{trackEpoch++;trackStall=0;trackPosition=null;});
-        candidate.src=STAGE3_BGM;track=candidate;
+        candidate.addEventListener("error",()=>{if(track===candidate)failTrack();});
+        candidate.addEventListener("seeking",()=>{if(track===candidate){trackEpoch++;trackStall=0;trackPosition=null;}});
+        track=candidate;candidate.src=RECORDED_TRACKS[musicStage];
       }
       if(trackPending){
         trackWait+=dt;
@@ -54,7 +56,7 @@
   }
   function setPlaying(playing,index,star=false){
     musicPlaying=!!playing;musicStage=index;musicStar=!!star;
-    if(musicPlaying&&musicStage===2&&!musicStar)playStage3();
+    if(musicPlaying&&RECORDED_TRACKS[musicStage]&&!musicStar)playRecorded();
     else pauseTrack();
   }
 
@@ -78,7 +80,7 @@
     if(master&&a)master.gain.setValueAtTime(muted?0:MASTER_VOLUME,a.currentTime);
     if(track)track.muted=muted;
     // Muting audio does not stop the song clock or change game difficulty.
-    if(musicPlaying&&musicStage===2&&!musicStar)playStage3();
+    if(musicPlaying&&RECORDED_TRACKS[musicStage]&&!musicStar)playRecorded();
   }
 
   function voice(f1,f2=f1,d=.12,type="square",v=.12,options={}){
@@ -131,7 +133,7 @@
   }
   function updateMusic({dt,player,theme,stageIndex}){
     musicStage=stageIndex;musicStar=player.starTime>0;
-    if(musicPlaying&&musicStage===2&&!musicStar&&playStage3(dt))return;
+    if(musicPlaying&&RECORDED_TRACKS[musicStage]&&!musicStar&&playRecorded(dt))return;
     if(muted){pauseTrack();return;}
     pauseTrack();musicTimer-=dt;if(musicTimer>0)return;
     if(player.starTime>0){
@@ -147,9 +149,9 @@
 
   ["pointerdown","keydown","touchstart"].forEach(ev=>root.addEventListener(ev,audio,{once:true,capture:true}));
   function stage3Clock(){
-    if(trackFailed||typeof root.Audio!=="function")return {state:"unavailable"};
+    if((trackStage===2&&trackFailed)||typeof root.Audio!=="function")return {state:"unavailable"};
     if(!musicPlaying||musicStage!==2||musicStar)return {state:"suspended"};
-    if(!track||trackPending||track.paused||track.seeking||track.readyState<2)return {state:"waiting"};
+    if(trackStage!==2||!track||trackPending||track.paused||track.seeking||track.readyState<2)return {state:"waiting"};
     const time=track.currentTime, reported=track.duration;
     if(!Number.isFinite(time)||time<0)return {state:"waiting"};
     // Cloudflare Pages ignores Range for Ogg; Chromium plays it normally but

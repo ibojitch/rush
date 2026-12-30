@@ -42,7 +42,7 @@ assert.equal(run('shotItemState'),'pending');run('resetLevel();mode="playing";ke
 assert.equal(run('typeof sfx.shotUnlock'),'function');
 assert.equal(run('typeof sfx.voiceAttack'),'function');
 assert.equal(run('typeof RushSound.resetMusic'),'function');
-assert(html.includes('<script src="audio.js?v=0.83"></script>'));assert(!gameCode.includes('createOscillator'));assert(!gameCode.includes('createBufferSource'));
+assert(html.includes('<script src="audio.js?v=0.89"></script>'));assert(!gameCode.includes('createOscillator'));assert(!gameCode.includes('createBufferSource'));
 run('audio();sfx.shot();RushSound.updateMusic({dt:200,player:{starTime:0},theme:{notes:[261.63,329.63,392,523.25,440]},stageIndex:0})');assert(audioStats.oscillators>0);const audioCount=audioStats.oscillators;run('RushSound.setMuted(true);sfx.jump()');assert.equal(audioStats.oscillators,audioCount);run('RushSound.setMuted(false)');
 run('stompKills=0;koeItemState="pending";shotItemState="pending"');assert(run('gameOverHintCandidates(false)').includes('敵は 上からふみつけて たおすことができるぞ'));assert(!run('gameOverHintCandidates(false)').some(h=>h.includes('ボタンをおす長さ')));assert(run('gameOverHintCandidates(false)').some(h=>h.includes('干し芋')));
 run('stompKills=1;koeItemState="collected";shotItemState="collected"');assert(!run('gameOverHintCandidates(true)').some(h=>h.includes('ふみつけて')));assert(run('gameOverHintCandidates(true)').some(h=>h.includes('ボタンをおす長さ')));assert(run('gameOverHintCandidates(true)').some(h=>h.includes('強い声')));
@@ -129,7 +129,7 @@ run('stageIndex=4;resetLevel();mode="playing";var contactBoss=enemies.find(e=>e.
 run('stageIndex=4;resetLevel();mode="playing";var starBoss=enemies.find(e=>e.type==="boss");player.x=starBoss.x;player.y=starBoss.y;player.starTime=8000;const hpBeforeBossContact=player.hp;update(0)');assert.equal(run('starBoss.hp'),3);assert.equal(run('player.hp'),run('hpBeforeBossContact'));assert.notEqual(run('player.x'),run('starBoss.x'));
 run('stageIndex=0;resetLevel();mode="playing";player.x=level.goalX+1;player.y=455;update(16.6667)');handlers.keydown.forEach(fn=>fn({key:'Enter',repeat:false,preventDefault(){}}));assert.equal(run('mode'),'clear');assert.equal(run('stageIndex'),0);handlers.keydown.forEach(fn=>fn({key:'x',repeat:false,preventDefault(){}}));assert.equal(run('mode'),'playing');assert.equal(run('stageIndex'),1);
 run('stageIndex=0;totalIbo=0;stageStartIbo=0;resetLevel();mode="playing"');
-for(let i=0;i<10;i++){if(i===1)run('enemies.filter(e=>e.type==="flower").forEach(e=>defeatEnemy(e))');if(i===2)run('defeatEnemy(enemies.find(e=>e.type==="unkoBoss"))');if(i===4||i===9)run('enemies.find(e=>e.type==="boss").alive=false');run('player.x=level.goalX+1;player.y=455;update(16.6667)');assert.equal(run('mode'),'clear');el('action').click();assert.equal(run('stageIndex'),(i+1)%10);run('render()');}
+for(let i=0;i<10;i++){if(i===1)run('enemies.filter(e=>e.type==="flower").forEach(e=>defeatEnemy(e))');if(i===2)run('defeatEnemy(enemies.find(e=>e.type==="unkoBoss"))');if(i===3)run('defeatEnemy(enemies.find(isChaseBoss));updateChaseDefeat(chaseDefeatTotal())');if(i===4||i===9)run('enemies.find(e=>e.type==="boss").alive=false');run('player.x=level.goalX+1;player.y=455;update(16.6667)');assert.equal(run('mode'),'clear');el('action').click();assert.equal(run('stageIndex'),(i+1)%10);run('render()');}
 run('muted=true;stageIndex=0;resetLevel();player.x=level.goalX+1;mode="playing";update(16.6667)');el('action').click();assert.equal(run('muted'),true);
 run('muted=false;stageIndex=0;resetLevel();player.x=level.goalX+1;mode="playing";update(16.6667)');el('action').click();assert.equal(run('muted'),false);
 run('togglePause()');assert.equal(run('mode'),'paused');const x=run('player.x');run('keys.arrowright=true;update(16.6667)');assert.equal(run('player.x'),x);el('action').click();assert.equal(run('mode'),'playing');
@@ -285,7 +285,7 @@ for(let stage=1;stage<10;stage++){
 }
 // Stage 2 flower field, stage 5 original boss, stage 10 final boss.
 for(let i=0;i<10;i++){
-  assert.equal(run(`buildLevel(${i}).bossGate!==null`),i===1||i===2||i===4||i===9);
+  assert.equal(run(`buildLevel(${i}).bossGate!==null`),i===1||i===2||i===3||i===4||i===9);
   assert.equal(run(`buildLevel(${i}).enemySpawns.filter(e=>e.type==="boss"||e.type==="dounkos").length`),i===4||i===9?1:0);
 }
 const path=require('path');
@@ -627,3 +627,60 @@ run('debugStartStage(3,false);enemies=enemies.filter(e=>e.type==="unkoBoss");ub=
 assert(run('ub.onGround&&ub.y===455&&455-lowBeatY>=13&&455-lowBeatY<=16'));
 run('fakeSongClock.time=1.4;updateUnkoBoss(ub,16,1);ub.hopTimer=1;fakeSongClock.time=1.44;updateUnkoBoss(ub,16,0)');assert.equal(run('ub.vy'),run('player.jump'));
 console.log("PASS: measured beat hop ~one tenth visible height, no replay, large jump priority");
+
+// Stage 4: actual game logic, linked boss HP, paper attack and rewards.
+for(let i=0;i<10;i++){
+ assert.equal(run('buildLevel('+i+').enemySpawns.filter(isChaseBoss).length'),i===3?2:0);
+ assert(!run('enemyCanShoot("runnerBoss",'+i+')||enemyCanShoot("toiletBoss",'+i+')'));
+}
+const prep4='debugMode=true;debugStartStage(4,false);enemies=enemies.filter(isChaseBoss);clearKeys();var runner=enemies.find(e=>e.type==="runnerBoss"),toilet=enemies.find(e=>e.type==="toiletBoss");chaseStarted=true;player.x=4500;player.y=455;player.onGround=true;player.inv=0;runner.x=4800;toilet.x=4960;runner.y=toilet.y=455;runner.onGround=toilet.onGround=true;';
+run(prep4);assert(run('runner.hp===10&&toilet.hp===12&&bossAlive()'));
+run('damageEnemy(runner);var stopX=runner.x;for(let i=0;i<22;i++)updateChaseBoss(runner,16.6667,1)');
+assert(run('runner.hp===9&&runner.x===stopX&&chasePapers.length===1&&runner.throws===1&&chaseFrame(runner)===27'));
+run('for(let i=0;i<12;i++)updateChaseBoss(runner,16.6667,1)');assert(run('chasePapers.length===1&&runner.wipeTime===null'));
+run(prep4+'toilet.x=runner.x+60;updateChaseBoss(runner,16.6667,1);for(let i=0;i<34;i++)updateChaseBoss(runner,16.6667,1)');assert(run('runner.throws===1'));
+run('for(let i=0;i<80;i++)updateChaseBoss(runner,16.6667,1)');assert(run('runner.throws===1'));
+for(const energy of [100,3,0]){
+ run(prep4+'voiceEnergy='+energy+';player.hp=3;chasePapers=[{x:player.x,y:player.y-30,r:8,landed:true,alive:true}];updateChasePapers(1)');
+ assert.equal(run('voiceEnergy'),Math.max(0,energy-5));assert(run('player.hp===3&&chasePapers.length===0'));
+}
+run(prep4+'chasePapers=[{x:895,y:H+60,r:8,vy:3,vx:0,landed:false,alive:true}];updateChasePapers(1)');assert.equal(run('chasePapers.length'),0);
+run(prep4+'chasePapers=[{x:4800,y:410,r:8,vy:10,vx:0,landed:false,alive:true}];for(let i=0;i<20;i++)updateChasePapers(1)');assert(run('chasePapers[0].landed&&chasePapers[0].y===447'));
+for(const who of ['runner','toilet']){
+ run(prep4+who+'.hp=5;'+who+'.x=895;'+who+'.y=H+101;'+who+'.onGround=false;updateChaseBoss('+who+',16.6667,1)');
+ assert(run(who+'.alive&&'+who+'.hp===5&&'+who+'.y===-20&&!'+who+'.onGround'));
+ run('for(let i=0;i<100;i++)updateChaseBoss('+who+',16.6667,1)');assert(run(who+'.y<=H+100'));
+ run(prep4+'player.x='+who+'.x;player.y='+who+'.y-'+who+'.h-3;player.vy=7;player.onGround=false;update(16.6667)');
+ assert(run(who+'.hp==='+ (who==='runner'?9:11)+'&&player.hp===player.maxHp&&player.vy<0'));
+ run(prep4+'player.x='+who+'.x;player.y='+who+'.y;player.vy=0;update(16.6667)');assert(run('player.hp===player.maxHp-1'));
+ run(prep4+who+'.hp=1;damageEnemy('+who+')');
+ assert(run('bossAlive()&&!runner.alive&&!toilet.alive&&runner.hp===0&&toilet.hp===0&&chaseDefeatPhase()==="pan"&&chasePapers.length===0&&powerups.filter(i=>i.type==="maxHeart").length===0&&spellItems.filter(i=>i.type==="barrier").length===0'));
+ run('defeatEnemy(runner);defeatEnemy(toilet);damageEnemy(runner);damageEnemy(toilet);player.inv=0;var beforeSceneX=player.x,beforeSceneY=player.y,beforeSceneEnergy=voiceEnergy;keys.d=true;keys.i=true;keys[" "]=true;startInputVoice("keyboard","v");startInputVoice("touch");startInputVoice("pad");update(0)');
+ assert(run('player.hp===player.maxHp&&chaseDefeat.elapsed===0&&totalScore===6&&!gameInputAllowed()&&voiceOwner===null'));
+ run('update(100);updateChaseDefeat(chaseDefeat.panMs-100)');assert(run('chaseDefeatPhase()==="show"&&chaseDefeatFrame()===24&&Math.abs(chaseDefeat.runner.x-cameraX-W/2)<.001&&Math.abs(chaseDefeat.runner.y-chaseDefeat.runner.h/2+chaseDefeat.offsetY-H/2)<.001&&player.x===beforeSceneX&&player.y===beforeSceneY&&voiceEnergy===beforeSceneEnergy'));
+ run('updateChaseDefeat(449)');assert(run('chaseDefeatFrame()===24'));
+ run('updateChaseDefeat(1)');assert(run('chaseDefeatFrame()===25&&bossAlive()'));
+ run('setMode("paused");var pausedTime=chaseDefeat.elapsed;updateChaseDefeat(2000);update(2000)');assert(run('chaseDefeat.elapsed===pausedTime&&bossAlive()'));
+ run('setMode("playing");updateChaseDefeat(849)');assert(run('chaseDefeatFrame()===25&&bossAlive()&&powerups.filter(i=>i.type==="maxHeart").length===0'));
+ run('updateChaseDefeat(1)');assert(run('bossAlive()&&chaseDefeatPhase()==="reward"&&chaseDefeatFrame()===null&&powerups.filter(i=>i.type==="maxHeart").length===1&&spellItems.filter(i=>i.type==="barrier").length===1'));
+ run('updateChaseDefeat(CHASE_REWARD_MS);var returnCam=cameraX;updateChaseDefeat(chaseDefeat.returnMs/2)');assert(run('chaseDefeatPhase()==="return"&&bossAlive()&&player.x===beforeSceneX&&cameraX!==returnCam&&!gameInputAllowed()'));
+ run('updateChaseDefeat(chaseDefeat.returnMs/2)');assert(run('!bossAlive()&&chaseDefeat===null&&gameInputAllowed()&&cameraX===clamp(player.x-W*.36,0,WORLD_W-W)&&!keys.d&&!keys.i&&!keys[" "]&&powerups.filter(i=>i.type==="maxHeart").length===1&&spellItems.filter(i=>i.type==="barrier").length===1'));
+ run('updateChaseDefeat(999);defeatEnemy(runner);defeatEnemy(toilet)');assert(run('powerups.filter(i=>i.type==="maxHeart").length===1&&spellItems.filter(i=>i.type==="barrier").length===1&&totalScore===6'));
+ run('player.x=level.goalX+20;player.y=455;mode="playing";update(0)');assert.equal(run('mode'),'clear');
+}
+run(prep4+'player.x=level.goalX+20;update(0)');assert(run('player.x<=level.bossGate&&mode==="playing"'));
+// At a stage edge or above the viewport, the dedicated view centers the runner.
+run(prep4+'runner.x=41;runner.y=-20;cameraX=4240;toilet.hp=1;damageEnemy(toilet);updateChaseDefeat(chaseDefeat.panMs)');
+assert(run('cameraX===41-W/2&&chaseDefeatFrame()===24&&chaseDefeat.runner.y-chaseDefeat.runner.h/2+chaseDefeat.offsetY===H/2'));
+run('render();updateChaseDefeat(chaseDefeatTotal());render()');assert(run('chaseDefeat===null&&cameraX===clamp(player.x-W*.36,0,WORLD_W-W)'));
+// Limit simultaneous paper, not lifetime throws. Contact or hole removes an entry.
+run(prep4+'for(let i=0;i<99;i++)emitChasePaper(runner);emitChasePaper(runner);emitChasePaper(runner)');
+assert(run('chasePapers.length===100&&runner.throws===100&&Math.abs(chasePapers[0].r-14*CHASE_RUNNER_SCALE*1.2)<1e-8'));
+run('chasePapers[0].x=player.x;chasePapers[0].y=player.y-30;updateChasePapers(0);emitChasePaper(runner)');
+assert(run('chasePapers.length===100&&runner.throws===101&&voiceEnergy===95'));
+run('chasePapers[0].y=H+100;updateChasePapers(0);emitChasePaper(runner)');
+assert(run('chasePapers.length===100&&runner.throws===102'));
+run(prep4+'for(let i=0;i<1200;i++){updateChaseBoss(runner,16.6667,1);updateChaseBoss(toilet,16.6667,1)}');
+assert(run('runner.alive&&toilet.alive&&Number.isFinite(runner.x)&&Number.isFinite(toilet.x)&&enemyShots.length===0'));
+run(prep4+'runner.hp=1;damageEnemy(runner);updateChaseDefeat(700);resetLevel();updateChaseDefeat(9999)');assert(run('!chaseStarted&&chaseDefeat===null&&chasePapers.length===0&&enemies.filter(isChaseBoss).length===2&&powerups.filter(i=>i.type==="maxHeart").length===0&&spellItems.filter(i=>i.type==="barrier").length===0'));
+console.log('PASS: stage 4 pair HP, wipe and catch, paper energy/floor/hole, respawn, stomp/contact, both defeat orders, rewards and gate');
