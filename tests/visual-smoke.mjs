@@ -60,13 +60,23 @@ try{
  const seeSlope=async(prefix,mobile)=>{
    await ev('debugMode=true;debugStartStage(1,true);enemies=[];var slopeP=level.platforms.find(p=>p.profile);player.x=slopeP.profile[1][0]+8;player.y=surfaceY(slopeP,player.x);player.onGround=true;player.vy=0;cameraX=Math.max(0,player.x-W*.36);');
    const x0=await ev('player.x'),y0=await ev('player.y');
-   if(mobile){const a=await center('stick');await touch('touchStart',[a]);await touch('touchMove',[{x:a.x+42,y:a.y}]);await sleep(620);await touch('touchEnd',[]);}
-   else{await key('keyDown','d','KeyD');await sleep(620);await key('keyUp','d','KeyD');}
+   // Stop the physical input after a measured displacement, not wall-clock duration:
+   // varying RAF rates can otherwise send the player past the slope or into a gap.
+   const walk=async(dir,target)=>{
+     const k=dir>0?'d':'a',code=dir>0?'KeyD':'KeyA';
+     if(mobile){const a=await center('stick');await touch('touchStart',[a]);await touch('touchMove',[{x:a.x+dir*42,y:a.y}]);}
+     else await key('keyDown',k,code);
+     let reached=false;
+     try{for(let i=0;i<100;i++){if(await ev(dir>0?'player.x>='+target:'player.x<='+target)){reached=true;break;}await sleep(25);}}
+     finally{if(mobile)await touch('touchEnd',[]);else await key('keyUp',k,code);}
+     assert(reached,'slope movement did not reach position '+target);
+   };
+   await walk(1,x0+55);
    assert(await ev('player.x>'+x0+'+35 && player.y<'+y0+'-6 && player.onGround && Math.abs(player.y-groundSurfaceAt(level.platforms,player.x))<1'));
    await image(prefix+'-slope-walk');
-   if(mobile){const a=await center('stick');await touch('touchStart',[a]);await touch('touchMove',[{x:a.x-42,y:a.y}]);await sleep(280);await touch('touchEnd',[]);}
-   else{await key('keyDown','a','KeyA');await sleep(280);await key('keyUp','a','KeyA');}
-   assert(await ev('player.onGround && Math.abs(player.y-groundSurfaceAt(level.platforms,player.x))<1'));
+   const x1=await ev('player.x');
+   await walk(-1,x1-25);
+   assert(await ev('player.x<'+x1+'-20 && player.onGround && Math.abs(player.y-groundSurfaceAt(level.platforms,player.x))<1'));
  };
 
  const seeFlowers=async(prefix,mobile)=>{
@@ -136,8 +146,9 @@ try{
  assert(await ev('document.fonts.check("20px RushDisplay") && document.fonts.check("20px RushText")'));
  await click('debugToggle');assert(await ev('!document.getElementById("debugPanel").hidden'));await click('debugToggle');
  await click('action');assert.equal(await ev('mode'),'playing');await sleep(450);const x0=await ev('player.x');
- await key('keyDown','d','KeyD');await sleep(240);await key('keyUp','d','KeyD');assert(await ev('player.x>'+x0));
- await key('keyDown',' ','Space');await sleep(100);assert(await ev('player.vy<0'));await key('keyUp',' ','Space');
+ const waitFor=async(expr)=>{for(let i=0;i<100;i++){if(await ev(expr))return true;await sleep(25);}return false;};
+ await key('keyDown','d','KeyD');try{assert(await waitFor('player.x>'+x0+'+10'),'desktop movement did not respond');}finally{await key('keyUp','d','KeyD');}
+ await key('keyDown',' ','Space');try{assert(await waitFor('player.vy<0'),'desktop jump did not respond');}finally{await key('keyUp',' ','Space');}
  await click('pause');assert.equal(await ev('mode'),'paused');await click('pause');assert.equal(await ev('mode'),'playing');await seePauseExit('desktop',false);
  for(let stage=1;stage<=10;stage++){await ev('debugMode=true;debugStartStage('+stage+',true);mode="visual-snapshot";player.y=FLOOR_Y;player.onGround=true;player.x='+(stage===5?4620:stage===10?4500:stage===1?280:580)+'; player.y=groundSurfaceAt(level.platforms,player.x);cameraX=Math.min(WORLD_W-W,Math.max(0,player.x-W*.36));render();');assert.equal(await ev('stageIndex'),stage-1);await sleep(80);await image('stage-'+String(stage).padStart(2,'0'))}
  await seeSlope('desktop',false);

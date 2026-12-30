@@ -127,7 +127,14 @@ run('boss.hitCooldown=0;boss.damageInv=0;damageEnemy(boss);boss.hitCooldown=0;bo
 run('player.x=level.goalX+1;update(16.6667)');assert.equal(run('mode'),'clear');
 run('stageIndex=4;resetLevel();mode="playing";var contactBoss=enemies.find(e=>e.type==="boss");player.x=contactBoss.x;player.y=contactBoss.y;player.hp=3;player.starTime=0;update(0)');assert.equal(run('contactBoss.hp'),3);assert.equal(run('player.hp'),2);assert.notEqual(run('player.x'),run('contactBoss.x'));
 run('stageIndex=4;resetLevel();mode="playing";var starBoss=enemies.find(e=>e.type==="boss");player.x=starBoss.x;player.y=starBoss.y;player.starTime=8000;const hpBeforeBossContact=player.hp;update(0)');assert.equal(run('starBoss.hp'),3);assert.equal(run('player.hp'),run('hpBeforeBossContact'));assert.notEqual(run('player.x'),run('starBoss.x'));
-run('stageIndex=0;resetLevel();mode="playing";player.x=level.goalX+1;player.y=455;update(16.6667)');handlers.keydown.forEach(fn=>fn({key:'Enter',repeat:false,preventDefault(){}}));assert.equal(run('mode'),'clear');assert.equal(run('stageIndex'),0);handlers.keydown.forEach(fn=>fn({key:'x',repeat:false,preventDefault(){}}));assert.equal(run('mode'),'playing');assert.equal(run('stageIndex'),1);
+const enterClear=()=>run('stageIndex=0;resetLevel();mode="playing";player.x=level.goalX+1;player.y=455;update(16.6667)');
+ const clearKey=(key,repeat=false)=>{let prevented=false;handlers.keydown.forEach(fn=>fn({key,repeat,preventDefault(){prevented=true}}));assert(prevented);};
+ enterClear();assert.equal(run('mode'),'clear');assert(el('retry').hidden);assert.equal(run('clearInputUnlockAt-performance.now()'),1000);
+ el('retry').click();assert.equal(run('mode'),'clear');
+ for(const key of ['z','i','x',' ']){clearKey(key);assert.equal(run('stageIndex'),0);}
+ clearKey('Enter',true);assert.equal(run('mode'),'clear');clearKey('Enter');assert.equal(run('mode'),'playing');assert.equal(run('stageIndex'),1);
+ for(const key of ['z','i','x',' ']){enterClear();run('clearInputUnlockAt=performance.now()+1');clearKey(key);assert.equal(run('mode'),'clear');run('clearInputUnlockAt=performance.now()');clearKey(key,true);assert.equal(run('mode'),'clear');clearKey(key);assert.equal(run('mode'),'playing');assert.equal(run('stageIndex'),1);}
+ console.log('PASS: clear menu single action, 1000ms guard, no key repeats, immediate Enter, Z/I/X/Space, hidden retry inert');
 run('stageIndex=0;totalIbo=0;stageStartIbo=0;resetLevel();mode="playing"');
 for(let i=0;i<10;i++){if(i===1)run('enemies.filter(e=>e.type==="flower").forEach(e=>defeatEnemy(e))');if(i===2)run('defeatEnemy(enemies.find(e=>e.type==="unkoBoss"))');if(i===3)run('defeatEnemy(enemies.find(isChaseBoss));updateChaseDefeat(chaseDefeatTotal())');if(i===4||i===9)run('enemies.find(e=>e.type==="boss").alive=false');run('player.x=level.goalX+1;player.y=455;update(16.6667)');assert.equal(run('mode'),'clear');el('action').click();assert.equal(run('stageIndex'),(i+1)%10);run('render()');}
 run('muted=true;stageIndex=0;resetLevel();player.x=level.goalX+1;mode="playing";update(16.6667)');el('action').click();assert.equal(run('muted'),true);

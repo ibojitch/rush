@@ -28,7 +28,7 @@ try{
  const padButton=async(i,on)=>{await ev('__pad.buttons['+i+'].pressed='+on);await pause();};
  const axis=async n=>{await ev('__pad.axes[0]='+n);await pause();};
  const state=expr=>ev('!!('+expr+')');
- const check=async(expr,msg)=>assert(await state(expr),msg);
+ const check=async(expr,msg)=>{if(!await state(expr))throw Error(msg+' '+JSON.stringify(await ev('({mode,stageIndex,now:performance.now(),clearInputUnlockAt,padMenuHeld,padUpperHeld,padIdentity,pad:window.__pad?.buttons.map(b=>b.pressed)})')));};
  await load(932,430,true);await tap('action');
  await ev('debugMode=true;debugStartStage(1,true);enemies=[];level.platforms=[{x:0,y:455,w:5200,h:85}];player.x=1500;player.y=455;player.onGround=true;player.inv=100000;');
  await setupPad();
@@ -80,6 +80,23 @@ try{
  await ev('voiceAttacks=[];voiceEnergy=100;koeItemState="pending";syncVoiceUI();');await padButton(1,true);await check('!voiceOwner&&!spellHold','locked voice cannot begin');await padButton(1,false);await check('voiceEnergy===100&&voiceAttacks.length===0','locked voice cannot fire');
  await ev('__pad.mapping=""');await pause();await axis(1);await check('!keys.arrowright','nonstandard controller ignored');await axis(0);
  await setupPad();await ev('equipSpell("barrier");voiceEnergy=100;');await padButton(1,true);await sleep(600);await check('barrierActive&&barrierLocked','gamepad barrier hold');await padButton(1,false);await check('!barrierActive&&!barrierLocked','gamepad barrier release');
+
+ // Clear-screen real keyboard, touch and simulated gamepad: early presses are dropped, not queued.
+ const clear=async()=>{await ev('debugMode=true;debugStartStage(1,true);enemies=[];player.x=level.goalX+10;player.y=455;player.inv=100000;update(0)');await check('mode==="clear"&&stageIndex===0&&document.getElementById("retry").hidden&&document.getElementById("retry").getClientRects().length===0&&document.activeElement.id==="action"','clear single visible action');};
+ const tapKey=async(k,code)=>{await key('keyDown',k,code);await key('keyUp',k,code);};
+ await clear();await padButton(3,true);await padButton(9,true);await check('mode==="clear"&&stageIndex===0','early upper and Start ignored');
+ await sleep(1100);await check('mode==="clear"&&stageIndex===0','held buttons do not queue a transition');
+ await padButton(3,false);await padButton(9,false);await padButton(0,true);await padButton(0,false);await check('mode==="clear"','jump cannot advance');await padButton(3,true);await check('mode==="playing"&&stageIndex===1','upper advances after guard');await padButton(3,false);
+ await clear();await padButton(9,true);await padButton(9,false);await sleep(1100);await check('mode==="clear"','early Start released still ignored');await padButton(9,true);await check('mode==="playing"&&stageIndex===1','fresh Start advances');await padButton(9,false);
+ for(const [k,c] of [['z','KeyZ'],['x','KeyX'],[' ','Space'],['i','KeyI']]){
+   await clear();await tapKey(k,c);await check('mode==="clear"&&stageIndex===0','early '+c+' ignored');await sleep(1050);
+   await send('Input.dispatchKeyEvent',{type:'keyDown',key:k,code:c,autoRepeat:true});await key('keyUp',k,c);await check('mode==="clear"','repeat '+c+' ignored');
+   await tapKey(k,c);await check('mode==="playing"&&stageIndex===1','fresh '+c+' advances');
+ }
+ await clear();await tapKey('Enter','Enter');await check('mode==="playing"&&stageIndex===1','Enter immediate');
+ await clear();await tap('action');await check('mode==="playing"&&stageIndex===1','touch immediate');
+ await ev('debugStartStage(10,true);setMode("clear")');await check('document.getElementById("retry").hidden&&stageIndex===9','final stage single action');await tapKey('Enter','Enter');await check('mode==="playing"&&stageIndex===0','completion starts new run');
+ console.log('PASS clear screen: keyboard, immediate Enter/touch, upper/Start guard, held/repeated presses, final clear');
 
  // Read actual canvas pixel from red HUD; no gradient/white outline in interior.
  const red=await ev('(()=>{const c=document.createElement("canvas").getContext("2d");new Function("ctx","return ("+drawHudHeart.toString()+")")(c)(64,34,true);return Array.from(c.getImageData(64,33,1,1).data)})()');assert.deepEqual(red,[255,0,0,255]);await image('red-hud');

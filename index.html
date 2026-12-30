@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#17152e">
-<title>いぼ次元ラッシュ v0.89 · COLOR TRAIL</title>
+<title>いぼ次元ラッシュ v0.90 · COLOR TRAIL</title>
 <style>
   *{box-sizing:border-box} html,body{margin:0;background:#141225;color:#faf5ff;font-family:system-ui,"Yu Gothic",sans-serif;min-height:100%;overscroll-behavior:none}
   body{display:grid;place-items:center;min-height:100dvh;background:radial-gradient(ellipse at top,#35305c,#141225 70%)}
@@ -32,7 +32,7 @@
 </head>
 <body>
 <div id="wrap">
-  <header class="mast" id="mast"><div class="brand">いぼ次元ラッシュ　v0.89<small>© BOJIGEN</small></div><span class="mast-help" id="controlsHelp"></span><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div><span id="status" role="status" hidden></span></header>
+  <header class="mast" id="mast"><div class="brand">いぼ次元ラッシュ　v0.90<small>© BOJIGEN</small></div><span class="mast-help" id="controlsHelp"></span><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div><span id="status" role="status" hidden></span></header>
   <div id="screen">
     <canvas id="game" width="960" height="540" aria-label="いぼ次元ラッシュ ゲーム画面"></canvas>
     <div id="mobile"><div class="pad"><div id="stick" role="slider" aria-label="移動スティック" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div id="stickKnob"></div></div></div><div class="pad"><button id="voice" aria-label="声攻撃" hidden>声</button><button id="shot" aria-label="ミサイル" hidden>SHOT</button><button id="jump" aria-label="ジャンプ">↑</button></div></div>
@@ -163,6 +163,8 @@ const SPRITE_TILES = [
 // `muted` is a player preference: resetLevel and stage changes must not alter it.
 let mode="title", stageIndex=0, muted=false, quitConfirmOpen=false, quitConfirmOpened=0;
 const DEATH_DELAY_MS=1500;let deathDeadline=null;
+const CLEAR_INPUT_GUARD_MS=1000;let clearInputUnlockAt=0;
+function clearInputReady(){return performance.now()>=clearInputUnlockAt;}
 const FLOOR_Y = 455;
 const HIGH_SCORE_KEY="ibojigen-rush-high-score";
 const VOICE_ENERGY_MAX=100;
@@ -206,7 +208,7 @@ const gameKeys=["arrowleft","arrowright","a","d"," ","x","i","z","p","s","b","v"
 const voiceKeys=["p","s","b","v"];
 const touchResets=[];
 let voiceOwner=null,voiceStart=0,voiceWasSpell=false;
-let padIdentity=null,padPrevious={},padBlocked=new Set(),padMenuHeld=false;
+let padIdentity=null,padPrevious={},padBlocked=new Set(),padMenuHeld=false,padUpperHeld=false;
 
 function gameInputAllowed(){return mode==="playing"&&!chaseDefeat;}
 function syncInputKeys(){
@@ -265,7 +267,12 @@ addEventListener("keydown", e => {
   if(gameKeys.includes(key)||key==="c"||debugMode&&["f",..."1234567890"].includes(key))e.preventDefault();
   if(debugMode&&!e.repeat){if(key==="f"){debugFillLoadout();return;}if(/^[0-9]$/.test(key)){debugStartStage(Number(key)||10);return;}}
   if(key==="c"&&mode==="dead"&&!e.repeat){restartCurrentStage();return;}
-  if(["i","x"].includes(key)&&!e.repeat&&mode==="clear"){document.getElementById("action").click();return;}
+  // Enter is a deliberate menu action; gameplay keys need a fresh press after the guard.
+  if(mode==="clear"&&["enter","i","z","x"," "].includes(key)){
+    e.preventDefault();
+    if(!e.repeat&&(key==="enter"||clearInputReady()))document.getElementById("action").click();
+    return;
+  }
   if(mode!=="playing"||!gameKeys.includes(key))return;
   // Repeated keydown after a pause/blur cannot resurrect a cleared press.
   if(e.repeat&&!keyboardKeys[key])return;
@@ -274,6 +281,7 @@ addEventListener("keydown", e => {
 });
 addEventListener("keyup", e => {
   const key=e.key.toLowerCase();
+  if(mode==="clear"&&["enter","i","z","x"," "].includes(key))e.preventDefault();
   keyboardKeys[key]=false;syncInputKeys();
   if(voiceKeys.includes(key)&&!voiceKeys.some(k=>keyboardKeys[k]))releaseInputVoice("keyboard",true);
 });
@@ -311,29 +319,35 @@ function bindVoiceButton(){
 }
 bindVoiceButton();
 // W3C Standard Gamepad mapping uses physical button positions, not printed labels.
-// Lower=jump, left=SHOT, right=voice, upper=unused; Start/+/Options=pause.
+// Lower=jump, left=SHOT, right=voice, upper=clear confirm; Start/+/Options=pause or menu confirm.
 function readStandardPad(p){
  const button=i=>!!p.buttons?.[i]?.pressed;
  const x=Number(p.axes?.[0])||0;
- return {left:x<-.25||button(14),right:x>.25||button(15),jump:button(0),shot:button(2),voice:button(1),menu:button(9)};
+ return {left:x<-.25||button(14),right:x>.25||button(15),jump:button(0),shot:button(2),voice:button(1),upper:button(3),menu:button(9)};
 }
 function pollGamepad(){
  let pads=[];try{pads=Array.from(globalThis.navigator?.getGamepads?.()||[]).filter(p=>p?.connected&&p.mapping==="standard");}catch{}
  const pad=pads.find(p=>p.index+":"+p.id===padIdentity)||pads[0];
  if(!pad){
    if(padIdentity!==null){releaseInputVoice("pad",false);for(const k in padKeys)padKeys[k]=false;syncInputKeys();}
-   padIdentity=null;padPrevious={};padMenuHeld=false;return;
+   padIdentity=null;padPrevious={};padMenuHeld=false;padUpperHeld=false;return;
  }
  const identity=pad.index+":"+pad.id,raw=readStandardPad(pad);
  if(identity!==padIdentity){
    releaseInputVoice("pad",false);for(const k in padKeys)padKeys[k]=false;syncInputKeys();
-   padIdentity=identity;padPrevious={};padBlocked=new Set(["left","right","jump","shot","voice"].filter(k=>raw[k]));padMenuHeld=raw.menu;return;
+   padIdentity=identity;padPrevious={};padBlocked=new Set(["left","right","jump","shot","voice"].filter(k=>raw[k]));padMenuHeld=raw.menu;padUpperHeld=raw.upper;return;
  }
- const menuPressed=raw.menu&&!padMenuHeld;padMenuHeld=raw.menu;
+ const menuPressed=raw.menu&&!padMenuHeld,upperPressed=raw.upper&&!padUpperHeld;padMenuHeld=raw.menu;padUpperHeld=raw.upper;
  for(const k of [...padBlocked])if(!raw[k])padBlocked.delete(k);
- if(menuPressed&&!document.hidden){
+  if(mode==="clear"){
+    for(const k of ["left","right","jump","shot","voice"])if(raw[k])padBlocked.add(k);
+    // Sample held buttons even while locked; never queue an early or held press.
+    if(!document.hidden&&clearInputReady()&&(menuPressed||upperPressed))document.getElementById("action").click();
+    return;
+  }
+  if(menuPressed&&!document.hidden){
    if(mode==="playing"||mode==="paused")togglePause();
-   else if(mode==="title"||mode==="clear")document.getElementById("action").click();
+   else if(mode==="title")document.getElementById("action").click();
    else if(mode==="dead"){if(stageIndex>0)restartCurrentStage();else document.getElementById("action").click();}
    return;
  }
@@ -580,11 +594,11 @@ function confirmQuit(){
   resetMusic(true);setMode("title");
 }
 function setMode(next){
- closeQuitConfirm();mode=next;if(next!=="dying")deathDeadline=null;RushSound.setPlaying?.(next==="playing",stageIndex,player.starTime>0);syncDebugPanel();clearKeys();const overlay=document.getElementById("overlay");overlay.hidden=next==="playing"||next==="dying";overlay.setAttribute("data-mode",next);document.getElementById("eyebrow").textContent=next==="clear"?"STAGE COMPLETE":next==="dead"?"TRY AGAIN":next==="paused"?"PAUSE":"BOJIGEN PRESENTS / COLOR TRAIL";
+ closeQuitConfirm();mode=next;clearInputUnlockAt=next==="clear"?performance.now()+CLEAR_INPUT_GUARD_MS:0;if(next!=="dying")deathDeadline=null;RushSound.setPlaying?.(next==="playing",stageIndex,player.starTime>0);syncDebugPanel();clearKeys();const overlay=document.getElementById("overlay");overlay.hidden=next==="playing"||next==="dying";overlay.setAttribute("data-mode",next);document.getElementById("eyebrow").textContent=next==="clear"?"STAGE COMPLETE":next==="dead"?"TRY AGAIN":next==="paused"?"PAUSE":"BOJIGEN PRESENTS / COLOR TRAIL";
  document.getElementById("pause").textContent=next==="paused"?"再開":"一時停止";
  document.getElementById("pause").disabled=next==="dying";
  const title=document.getElementById("heading"),message=document.getElementById("message"),action=document.getElementById("action"),retry=document.getElementById("retry");
- retry.hidden=next!=="clear"&&!(next==="dead"&&stageIndex>0);
+ retry.hidden=!(next==="dead"&&stageIndex>0);
  document.getElementById("titleBack").hidden=next!=="paused";
  if(next==="title"){title.innerHTML="<span>いぼ次元</span><span>ラッシュ</span>";message.innerHTML="走って、跳んで、声こうげき！<br>10の景色をめぐる、小さな冒険。<br><strong id=\"highscore\"></strong>";action.textContent="あそぶ";updateHighScoreDisplay();action.focus?.();}
  if(next==="paused"){title.textContent="ちょっと休憩";message.textContent="準備ができたら、冒険の続きを。";action.textContent="つづける";}
@@ -597,7 +611,7 @@ function setMode(next){
    message.textContent=`${retryMessage}\n\nヒント：${selectGameOverHint()}`;
    retry.textContent="コンティニュー";
  }
- if(next==="clear"){title.textContent=stageIndex===STAGE_COUNT-1?"冒険、コンプリート！":"STAGE CLEAR!";message.textContent=`${themes[stageIndex].name} · SCORE ${totalScore}`;action.textContent=stageIndex===STAGE_COUNT-1?"最初から遊ぶ":"次のステージへ";retry.textContent="ステージ1から";}
+ if(next==="clear"){title.textContent=stageIndex===STAGE_COUNT-1?"冒険、コンプリート！":"STAGE CLEAR!";message.textContent=`${themes[stageIndex].name} · SCORE ${totalScore}`;action.textContent=stageIndex===STAGE_COUNT-1?"最初から遊ぶ":"次のステージへ";action.focus?.();}
 }
 function togglePause(){if(quitConfirmOpen){closeQuitConfirm(true);return;}if(mode==="playing")setMode("paused");else if(mode==="paused")setMode("playing");}
 function startFromStageOne(){
@@ -624,7 +638,7 @@ document.getElementById("action").onclick=()=>{
  if(previousMode==="clear"&&stageIndex<STAGE_COUNT-1){stageIndex++;stageStartScore=totalScore;stageStartIbo=totalIbo;resetLevel();setMode("playing");return;}
  startFromStageOne();
 };
-document.getElementById("retry").onclick=()=>{if(quitConfirmOpen)return;if(mode==="dead"&&stageIndex>0)restartCurrentStage();else if(mode==="clear")startFromStageOne();};
+document.getElementById("retry").onclick=()=>{if(quitConfirmOpen)return;if(mode==="dead"&&stageIndex>0)restartCurrentStage();};
 document.getElementById("sound").onclick=()=>{muted=!muted;RushSound.setMuted(muted);document.getElementById("sound").textContent=muted?"音 OFF":"音 ON";document.getElementById("sound").setAttribute("aria-pressed",String(!muted));};
 document.getElementById("fullscreen").onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.getElementById("wrap").requestFullscreen();}catch{showStatus("このブラウザでは全画面表示に対応していません");}};
 document.addEventListener("fullscreenchange",()=>{document.getElementById("fullscreen").textContent=document.fullscreenElement?"全画面終了":"全画面";});

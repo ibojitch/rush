@@ -273,3 +273,8 @@ node tests/logic.cjs
 - Paper piles: maximum 100 simultaneously present (not total throws); pickup/fall frees a slot. Paper sprite and collision size increased 1.2x.
 
 Stage 4: linked runner (10 HP) and runaway toilet (12 HP), chase/jump/sky respawn, wipe/throw at damage or catch, paper contact drains 5 ENERGY (no HP damage), paper falls into holes, both disappear when either is defeated. Rewards: barrier and MAX HP+1. Stage 4 uses local Ogg Opus 64 kbps music. The two sprite atlases preserve their approved cell sizes, pivots and paper crop. Initial chase activates near the encounter; movement and timings remain subject to playtesting.
+
+## v0.90 - Clear screen input
+
+- Clear screen has one action only (next stage, or restart after the final stage); the game-over Continue option is unchanged.
+- Enter and the central pointer/touch action advance immediately. Standard gamepad upper face and Start/Options, keyboard Z/I/X/Space advance after a 1000 ms guard. Early or held/repeated presses are discarded, not queued. The upper face button remains unused during gameplay.
