@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#17152e">
-<title>いぼ次元ラッシュ v0.90 · COLOR TRAIL</title>
+<title>いぼ次元ラッシュ v0.91 · COLOR TRAIL</title>
 <style>
   *{box-sizing:border-box} html,body{margin:0;background:#141225;color:#faf5ff;font-family:system-ui,"Yu Gothic",sans-serif;min-height:100%;overscroll-behavior:none}
   body{display:grid;place-items:center;min-height:100dvh;background:radial-gradient(ellipse at top,#35305c,#141225 70%)}
@@ -13,6 +13,9 @@
   #screen{position:relative;isolation:isolate}canvas{display:block;width:100%;height:auto;border-radius:18px;box-shadow:0 20px 70px #0007;touch-action:none}
   .mast{position:relative;gap:12px}.brand,.tools{flex-shrink:0}.mast-help{min-width:0;flex:1;text-align:center;color:#d6cbed;font-family:system-ui,sans-serif;font-size:clamp(9px,1vw,12px);line-height:1.5;overflow-wrap:anywhere}
   #status{position:absolute;top:100%;right:0;z-index:6;max-width:95%;background:#2a1d40;color:#fff0d1;padding:7px 10px;border:1px solid #ffc986;border-radius:8px;font-size:12px}#status[hidden]{display:none}
+  /* A controller focus change must be visible even without :focus-visible. */
+  #overlay[data-mode=dead] #action,#overlay[data-mode=dead] #retry{background:#18112dbb;color:#f0e7ff;border:1px solid #b2a2e879}
+  #overlay[data-mode=dead][data-dead-choice=action] #action,#overlay[data-mode=dead][data-dead-choice=retry] #retry{background:#b5f5cf;color:#222033;border-color:#b5f5cf;outline:3px solid #9cf1d0;outline-offset:3px;font-weight:800}
   #titleBack{display:block;margin:18px auto 0;border-color:#f69b9b70;color:#ffd6d6;background:#2a1638}#titleBack[hidden]{display:none}
   #quitConfirm{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:#10091ee0;backdrop-filter:blur(4px)}#quitConfirm[hidden]{display:none}
   .quit-card{width:min(90%,430px);text-align:center;padding:18px 22px;border-radius:14px;border:1px solid #eab3b8;background:linear-gradient(145deg,#39264c,#1a162f);box-shadow:0 12px 40px #10091ed0}
@@ -32,7 +35,7 @@
 </head>
 <body>
 <div id="wrap">
-  <header class="mast" id="mast"><div class="brand">いぼ次元ラッシュ　v0.90<small>© BOJIGEN</small></div><span class="mast-help" id="controlsHelp"></span><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div><span id="status" role="status" hidden></span></header>
+  <header class="mast" id="mast"><div class="brand">いぼ次元ラッシュ　v0.91<small>© BOJIGEN</small></div><span class="mast-help" id="controlsHelp"></span><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div><span id="status" role="status" hidden></span></header>
   <div id="screen">
     <canvas id="game" width="960" height="540" aria-label="いぼ次元ラッシュ ゲーム画面"></canvas>
     <div id="mobile"><div class="pad"><div id="stick" role="slider" aria-label="移動スティック" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div id="stickKnob"></div></div></div><div class="pad"><button id="voice" aria-label="声攻撃" hidden>声</button><button id="shot" aria-label="ミサイル" hidden>SHOT</button><button id="jump" aria-label="ジャンプ">↑</button></div></div>
@@ -208,7 +211,16 @@ const gameKeys=["arrowleft","arrowright","a","d"," ","x","i","z","p","s","b","v"
 const voiceKeys=["p","s","b","v"];
 const touchResets=[];
 let voiceOwner=null,voiceStart=0,voiceWasSpell=false;
-let padIdentity=null,padPrevious={},padBlocked=new Set(),padMenuHeld=false,padUpperHeld=false;
+let padIdentity=null,padPrevious={},padBlocked=new Set(),padMenuHeld=false,padUpperHeld=false,padNavHeld=0;
+let deadMenuChoice="action";
+function selectDeadMenu(choice,focus=true){
+  if(mode!=="dead")return;
+  deadMenuChoice=choice==="retry"&&stageIndex>0?"retry":"action";
+  document.getElementById("overlay").setAttribute("data-dead-choice",deadMenuChoice);
+  if(focus)document.getElementById(deadMenuChoice).focus?.();
+}
+function moveDeadMenu(direction){selectDeadMenu(direction>0?"retry":"action");}
+function confirmDeadMenu(){if(mode==="dead")document.getElementById(deadMenuChoice).click();}
 
 function gameInputAllowed(){return mode==="playing"&&!chaseDefeat;}
 function syncInputKeys(){
@@ -267,6 +279,18 @@ addEventListener("keydown", e => {
   if(gameKeys.includes(key)||key==="c"||debugMode&&["f",..."1234567890"].includes(key))e.preventDefault();
   if(debugMode&&!e.repeat){if(key==="f"){debugFillLoadout();return;}if(/^[0-9]$/.test(key)){debugStartStage(Number(key)||10);return;}}
   if(key==="c"&&mode==="dead"&&!e.repeat){restartCurrentStage();return;}
+  if(mode==="dead"){
+    const back=["arrowleft","arrowup","a","w"].includes(key),forward=["arrowright","arrowdown","d","s"].includes(key);
+    if(back||forward||["enter","x"," ","tab"].includes(key)){
+      e.preventDefault();
+      if(!e.repeat){
+        if(["enter","x"," "].includes(key))confirmDeadMenu();
+        else if(key==="tab")moveDeadMenu(deadMenuChoice==="retry"?-1:1);
+        else moveDeadMenu(forward?1:-1);
+      }
+      return;
+    }
+  }
   // Enter is a deliberate menu action; gameplay keys need a fresh press after the guard.
   if(mode==="clear"&&["enter","i","z","x"," "].includes(key)){
     e.preventDefault();
@@ -281,7 +305,7 @@ addEventListener("keydown", e => {
 });
 addEventListener("keyup", e => {
   const key=e.key.toLowerCase();
-  if(mode==="clear"&&["enter","i","z","x"," "].includes(key))e.preventDefault();
+  if(mode==="clear"&&["enter","i","z","x"," "].includes(key)||mode==="dead"&&["enter","arrowleft","arrowright","arrowup","arrowdown","a","w","d","s","tab","x"," "].includes(key))e.preventDefault();
   keyboardKeys[key]=false;syncInputKeys();
   if(voiceKeys.includes(key)&&!voiceKeys.some(k=>keyboardKeys[k]))releaseInputVoice("keyboard",true);
 });
@@ -322,23 +346,34 @@ bindVoiceButton();
 // Lower=jump, left=SHOT, right=voice, upper=clear confirm; Start/+/Options=pause or menu confirm.
 function readStandardPad(p){
  const button=i=>!!p.buttons?.[i]?.pressed;
- const x=Number(p.axes?.[0])||0;
- return {left:x<-.25||button(14),right:x>.25||button(15),jump:button(0),shot:button(2),voice:button(1),upper:button(3),menu:button(9)};
+ const x=Number(p.axes?.[0])||0,y=Number(p.axes?.[1])||0;
+ return {left:x<-.25||button(14),right:x>.25||button(15),up:y<-.25||button(12),down:y>.25||button(13),jump:button(0),shot:button(2),voice:button(1),upper:button(3),menu:button(9)};
 }
 function pollGamepad(){
  let pads=[];try{pads=Array.from(globalThis.navigator?.getGamepads?.()||[]).filter(p=>p?.connected&&p.mapping==="standard");}catch{}
  const pad=pads.find(p=>p.index+":"+p.id===padIdentity)||pads[0];
  if(!pad){
    if(padIdentity!==null){releaseInputVoice("pad",false);for(const k in padKeys)padKeys[k]=false;syncInputKeys();}
-   padIdentity=null;padPrevious={};padMenuHeld=false;padUpperHeld=false;return;
+   padIdentity=null;padPrevious={};padMenuHeld=false;padUpperHeld=false;padNavHeld=0;return;
  }
  const identity=pad.index+":"+pad.id,raw=readStandardPad(pad);
+ const back=raw.left||raw.up,forward=raw.right||raw.down;
+ const nav=back===forward?0:forward?1:-1;
  if(identity!==padIdentity){
    releaseInputVoice("pad",false);for(const k in padKeys)padKeys[k]=false;syncInputKeys();
-   padIdentity=identity;padPrevious={};padBlocked=new Set(["left","right","jump","shot","voice"].filter(k=>raw[k]));padMenuHeld=raw.menu;padUpperHeld=raw.upper;return;
+   padIdentity=identity;padPrevious={};padBlocked=new Set(["left","right","jump","shot","voice"].filter(k=>raw[k]));padMenuHeld=raw.menu;padUpperHeld=raw.upper;padNavHeld=nav;return;
  }
- const menuPressed=raw.menu&&!padMenuHeld,upperPressed=raw.upper&&!padUpperHeld;padMenuHeld=raw.menu;padUpperHeld=raw.upper;
+ const menuPressed=raw.menu&&!padMenuHeld,upperPressed=raw.upper&&!padUpperHeld,navPressed=nav!==0&&nav!==padNavHeld;padMenuHeld=raw.menu;padUpperHeld=raw.upper;padNavHeld=nav;
  for(const k of [...padBlocked])if(!raw[k])padBlocked.delete(k);
+  if(mode==="dead"){
+    for(const k of ["left","right","jump","shot","voice"])if(raw[k])padBlocked.add(k);
+    if(!document.hidden){
+      // Navigation is edge-triggered; a held stick at death cannot change the default.
+      if(navPressed)moveDeadMenu(nav);
+      else if(menuPressed||upperPressed)confirmDeadMenu();
+    }
+    return;
+  }
   if(mode==="clear"){
     for(const k of ["left","right","jump","shot","voice"])if(raw[k])padBlocked.add(k);
     // Sample held buttons even while locked; never queue an early or held press.
@@ -348,7 +383,6 @@ function pollGamepad(){
   if(menuPressed&&!document.hidden){
    if(mode==="playing"||mode==="paused")togglePause();
    else if(mode==="title")document.getElementById("action").click();
-   else if(mode==="dead"){if(stageIndex>0)restartCurrentStage();else document.getElementById("action").click();}
    return;
  }
  if(!gameInputAllowed()||document.hidden){
@@ -610,6 +644,7 @@ function setMode(next){
      : "ステージ1からリトライします。";
    message.textContent=`${retryMessage}\n\nヒント：${selectGameOverHint()}`;
    retry.textContent="コンティニュー";
+    selectDeadMenu(stageIndex>0?"retry":"action");
  }
  if(next==="clear"){title.textContent=stageIndex===STAGE_COUNT-1?"冒険、コンプリート！":"STAGE CLEAR!";message.textContent=`${themes[stageIndex].name} · SCORE ${totalScore}`;action.textContent=stageIndex===STAGE_COUNT-1?"最初から遊ぶ":"次のステージへ";action.focus?.();}
 }
@@ -627,6 +662,7 @@ function restartCurrentStage(){
  runMaxHp=continueMaxHp();
  totalScore=0;stageStartScore=0;totalIbo=0;stageStartIbo=0;starMilestones.clear();resetLevel();setMode("playing");
 }
+for(const id of ["action","retry"])document.getElementById(id).addEventListener("focus",()=>selectDeadMenu(id,false));
 document.getElementById("pause").onclick=togglePause;
 document.getElementById("titleBack").onclick=openQuitConfirm;
 document.getElementById("quitCancel").onclick=()=>closeQuitConfirm(true);

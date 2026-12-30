@@ -278,3 +278,7 @@ Stage 4: linked runner (10 HP) and runaway toilet (12 HP), chase/jump/sky respaw
 
 - Clear screen has one action only (next stage, or restart after the final stage); the game-over Continue option is unchanged.
 - Enter and the central pointer/touch action advance immediately. Standard gamepad upper face and Start/Options, keyboard Z/I/X/Space advance after a 1000 ms guard. Early or held/repeated presses are discarded, not queued. The upper face button remains unused during gameplay.
+
+## v0.91 - Game-over menu navigation
+
+- Continue is initially selected on stages 2-10; stage 1 has only restart. Visible focus follows keyboard arrows/WASD/Tab or the standard gamepad left stick/D-pad. Enter/X/Space and the upper face button or Start/Options confirm the selected button. Held stick input across death is ignored until a new direction; touch/click and C continue retain their behavior.

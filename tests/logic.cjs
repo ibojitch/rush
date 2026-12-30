@@ -239,7 +239,14 @@ run('debugRun=false;highScore=0;stageIndex=0;stageStartScore=9;resetLevel();mode
 run('const star=powerups.find(p=>p.type==="star");player.x=star.x;player.y=star.y+player.h/2;update(0)');assert.equal(run('player.starTime'),8000);const hp=run('player.hp');run('hurtPlayer(false)');assert.equal(run('player.hp'),hp);run('player.starTime=975');assert.equal(run('playerIsGold()'),false);run('player.starTime=925');assert.equal(run('playerIsGold()'),true);
 run('const bigHeart=powerups.find(p=>p.type==="maxHeart");player.hp=1;player.x=bigHeart.x;player.y=bigHeart.y+player.h/2;update(0)');assert.equal(run('player.maxHp'),4);assert.equal(run('player.hp'),4);assert.equal(run('runMaxHp'),4);
 run('stageIndex=3;totalScore=27;stageStartScore=20;totalIbo=27;stageStartIbo=20;runMaxHp=4;mode="dead"');handlers.keydown.forEach(fn=>fn({key:'c',repeat:false,preventDefault(){}}));assert.equal(run('stageIndex'),3);assert.equal(run('totalScore'),0);assert.equal(run('totalIbo'),0);assert.equal(run('player.maxHp'),4);assert.equal(run('player.hp'),4);
-run('stageIndex=0;mode="dead";setMode("dead")');assert.equal(el('retry').hidden,true);
+run('stageIndex=2;runMaxHp=5;setMode("dead")');assert.equal(run('deadMenuChoice'),'retry');
+ const deadKey=(key,repeat=false)=>{let prevented=false;handlers.keydown.forEach(fn=>fn({key,repeat,preventDefault(){prevented=true}}));assert(prevented);};
+ deadKey('ArrowLeft');assert.equal(run('deadMenuChoice'),'action');deadKey('ArrowRight',true);assert.equal(run('deadMenuChoice'),'action');
+ deadKey('ArrowDown');assert.equal(run('deadMenuChoice'),'retry');deadKey('Enter');assert(run('mode==="playing"&&stageIndex===2&&runMaxHp===4'));
+ run('stageIndex=2;runMaxHp=5;setMode("dead")');deadKey('ArrowUp');assert.equal(run('deadMenuChoice'),'action');deadKey('Enter');assert(run('mode==="playing"&&stageIndex===0&&runMaxHp===3'));
+ run('stageIndex=0;setMode("dead")');deadKey('ArrowRight');assert.equal(run('deadMenuChoice'),'action');deadKey('Enter');assert(run('mode==="playing"&&stageIndex===0'));
+ console.log('PASS: game-over defaults, keyboard directions, selected confirmation, continue HP, stage-1 only');
+ run('stageIndex=0;mode="dead";setMode("dead")');assert.equal(el('retry').hidden,true);
  run('stageIndex=2;runMaxHp=3;setMode("dead")');assert.match(el('message').textContent,/最大HP 3/);el('retry').click();assert(run('player.maxHp===3&&player.hp===3&&stageIndex===2'));
  for(const [before,after] of [[3,3],[4,4],[5,4],[6,5],[7,6],[8,7]]){run("runMaxHp="+before);assert.equal(run("continueMaxHp()"),after);}
 // Go through the actual game-over routes, not just resetLevel.

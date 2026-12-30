@@ -98,6 +98,20 @@ try{
  await ev('debugStartStage(10,true);setMode("clear")');await check('document.getElementById("retry").hidden&&stageIndex===9','final stage single action');await tapKey('Enter','Enter');await check('mode==="playing"&&stageIndex===0','completion starts new run');
  console.log('PASS clear screen: keyboard, immediate Enter/touch, upper/Start guard, held/repeated presses, final clear');
 
+ // Game-over menu: real focus/visible selection, keyboard and pad navigation.
+ const dead=async(n=3)=>{await ev('debugMode=true;debugStartStage('+n+',true);runMaxHp=5;setMode("dead")');await check('mode==="dead"&&stageIndex==='+ (n-1),'game-over stage');};
+ const choice=async(id)=>await check('deadMenuChoice==="'+id+'"&&document.activeElement.id==="'+id+'"&&document.getElementById("overlay").getAttribute("data-dead-choice")==="'+id+'"&&getComputedStyle(document.getElementById("'+id+'")).outlineStyle==="solid"','visible selected '+id);
+ await dead();await choice('retry');await image('continue-default');
+ await tapKey('ArrowLeft','ArrowLeft');await choice('action');
+ await tapKey('ArrowDown','ArrowDown');await choice('retry');await tapKey(' ','Space');await check('mode==="playing"&&stageIndex===2&&runMaxHp===4','keyboard continue');
+ await dead();await tapKey('ArrowUp','ArrowUp');await choice('action');await tapKey('x','KeyX');await check('mode==="playing"&&stageIndex===0&&runMaxHp===3','keyboard selected restart');
+ await dead();await axis(-1);await choice('action');await sleep(350);await choice('action');await axis(0);await axis(1);await choice('retry');await axis(0);await padButton(9,true);await check('mode==="playing"&&stageIndex===2&&runMaxHp===4','Start selected continue');await padButton(9,false);
+ await dead();await ev('__pad.axes[1]=-1');await pause();await choice('action');await ev('__pad.axes[1]=0');await pause();await padButton(13,true);await choice('retry');await padButton(13,false);
+ await padButton(14,true);await choice('action');await padButton(14,false);await padButton(3,true);await check('mode==="playing"&&stageIndex===0','upper selected restart');await padButton(3,false);
+ await ev('debugMode=true;debugStartStage(3,true)');await axis(-1);await ev('setMode("dead")');await pause();await choice('retry');await axis(0);await axis(-1);await choice('action');await axis(0);
+ await dead(1);await choice('action');await axis(1);await choice('action');await axis(0);await tapKey('Enter','Enter');await check('mode==="playing"&&stageIndex===0','stage-one only');
+ console.log('PASS game over: default continue focus and outline, arrows, horizontal/vertical stick, d-pad, held stick guard, selected keyboard/pad confirm, stage-one only');
+
  // Read actual canvas pixel from red HUD; no gradient/white outline in interior.
  const red=await ev('(()=>{const c=document.createElement("canvas").getContext("2d");new Function("ctx","return ("+drawHudHeart.toString()+")")(c)(64,34,true);return Array.from(c.getImageData(64,33,1,1).data)})()');assert.deepEqual(red,[255,0,0,255]);await image('red-hud');
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
