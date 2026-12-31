@@ -1,6 +1,6 @@
 // Fictional 2D cartoon vehicle artwork; no physics or weapon logic.
 function drawBojigenTank(ctx,x,y,opt={}){
-  const {scale=1,facing=1,angle=-12,phase=0,atlas=null,pilot=true,duck=false}=opt;
+  const {scale=1,facing=1,angle=-12,phase=0,atlas=null,pilot=true,duck=false,flashAge=null}=opt;
   const poly=(pts,fill,stroke='#1a2430',lw=2.8)=>{ctx.beginPath();pts.forEach(([px,py],i)=>i?ctx.lineTo(px,py):ctx.moveTo(px,py));ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke()}};
   const grad=(x0,y0,x1,y1,stops)=>{const g=ctx.createLinearGradient(x0,y0,x1,y1);for(const [p,c] of stops)g.addColorStop(p,c);return g};
   const round=(x,y,w,h,r,fill,stroke,lw=2)=>{ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke()}};
@@ -60,6 +60,10 @@ function drawBojigenTank(ctx,x,y,opt={}){
   round(-9,-9,58,18,5,tube,'#1e3137',2.7);round(47,-8,45,16,3,tube,'#233a3d',2.5);
   round(85,-11,16,22,3,'#536c72','#1b2f38',2.5);round(94,-8,7,16,2,'#182a34','#a4bda7',1.6);
   ctx.strokeStyle='#e2efc4';ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(4,-6);ctx.lineTo(82,-5);ctx.stroke();
+  // Optional golden starburst: artwork only, in the existing sprite transform.
+  if(flashAge!==null&&flashAge>=0&&flashAge<.12){
+    globalThis.IboStage6FXMia?.drawImpact(ctx,106,0,.055+flashAge*3.4,{scale:1.15,kind:'goldenFlash',seed:7});
+  }
   ctx.restore();
   ctx.fillStyle='#a2bd9a';ctx.strokeStyle='#253e40';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(52,-94,10,0,Math.PI*2);ctx.fill();ctx.stroke();bolt(52,-94,4);
   // Small restrained gold chevrons and antenna.

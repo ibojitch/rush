@@ -29,7 +29,7 @@ function tank6StampTerrain(x,raise=false){
  const p=level.platforms[0];if(!tank6On()||!p?.base||!Number.isFinite(x))return;
  for(let i=1;i<p.profile.length-1;i++){
    const radius=raise?92:70,dist=Math.abs(p.profile[i][0]-x);if(dist>=radius)continue;
-   const amount=raise==="wreck"?10:raise?16:8,step=amount*(1-dist/radius)**2;
+   const amount=raise==="wreck"?5:raise?16:8,step=amount*(1-dist/radius)**2;
    p.profile[i][1]=clamp(p.profile[i][1]+(raise?-step:step),p.base[i][1]-32,p.base[i][1]+32);
  }
  for(const c of [...level.coins,...level.hearts])if(!c.taken)c.y=surfaceY(p,c.x)-40;
@@ -202,6 +202,16 @@ function updateTank6AirCues(dt){
  }
  a.airCues=a.airCues.filter(c=>!c.done);
 }
+// Arcade obstacle interaction only: overlap of existing cartoon sprites.
+// No change to their movement, selection, or other gameplay rules.
+function tank6BreakRockOnOverlap(a,r,box){
+ for(const sprites of [a.arcs??[],a.airCues??[]]){
+   const i=sprites.findIndex(s=>!s.dead&&!s.done&&Number.isFinite(s.x)&&Number.isFinite(s.y)&&intersect(box,{x:s.x-8,y:s.y-8,w:16,h:16}));
+   if(i<0)continue;
+   sprites.splice(i,1);r.done=true;tank6Effect(r.x,r.y,"#ffe4a3","impact");return true;
+ }
+ return false;
+}
 function tank6RockHazards(dt,previousX){
  const a=tank6;
  // A natural-disaster stage gimmick; unrelated to vehicle combat.
@@ -220,6 +230,7 @@ function tank6RockHazards(dt,previousX){
    const prev=r.y,u=clamp((r.age-r.delay)/900,0,1);
    r.y=-420+(floor+420)*u*u;
    const span={x:r.x-13,y:Math.min(prev,r.y)-13,w:26,h:Math.abs(r.y-prev)+26};
+   if(tank6BreakRockOnOverlap(a,r,span))continue;
    if(!r.harmless&&!r.supportPending){
      if(!r.hit&&intersect(span,tank6PilotBox())){r.hit=true;tank6Harm();if(player.dead)return;}
      // Natural falling debris affects every cartoon actor it overlaps, once per actor.
@@ -373,6 +384,7 @@ function updateTank6(dt){
    a.enemyArtTilt+=clamp(pose-a.enemyArtTilt,-dt*.0011,dt*.0011);
  }
  if(a.started&&a.bossHp>0){
+  tank6BossEncore(a);
   a.enemyClock+=dt;a.droneClock+=dt;
   if(a.enemyClock>=3100){a.enemyClock=0;tank6NewArc(true);}
   if(a.rescue.joined&&a.droneClock>=2200&&a.drones.filter(d=>d.dead===null).length<2){a.droneClock=0;const n=a.nextDrone++,homeX=3540+(n%2)*700,top=-(H*(1-a.zoom)-(isTouchInterface()?160:0))/a.zoom-115;const fromX=n%2?Math.max(homeX+160,cameraX+W/a.zoom+125):homeX;const fromY=n%2?100:Math.min(-115,top);a.drones.push({x:fromX,y:fromY,homeX,fromX,fromY,phase:n*.9,age:0,dead:null,mark:-1400,kind:n%2?"ufo":"wisp",spark:n%4===2,hp:n%2?6:1});}
@@ -383,18 +395,21 @@ function updateTank6(dt){
   // Scripted, telegraphed arcade hazards occupy fixed arena lanes.
   if(d.age-d.mark>(d.kind==="ufo"?3300:2600)){
     d.mark=d.age;
-    const isUfo=d.kind==="ufo",pattern=d.artPattern??Math.round((d.phase??0)*2)%3;
-    // Use authored screen lanes to make the warning visible in the play area.
-    const x=isUfo?clamp(cameraX+W/a.zoom*[.34,.50,.66][pattern%3],30,TANK6_LAYOUT.worldWidth-30):d.x;
-    if(isUfo)d.artPattern=pattern+1;
-    if(d.spark&&!isUfo){
+    const isUfo=d.kind==="ufo";
+    if(isUfo){
+      // All three existing fantasy light lanes appear on the same animation beat.
+      for(const fraction of [.34,.50,.66]){
+        const x=clamp(cameraX+W/a.zoom*fraction,30,TANK6_LAYOUT.worldWidth-30);
+        a.hazards.push({x,y:groundSurfaceAt(level.platforms,x),artFromX:d.x,drawX:d.x,fromY:d.y+28,drawY:d.y+28,age:0,hit:false,kind:"redDrop"});
+      }
+    }else if(d.spark){
       // Three pre-authored, glowing arcade danger zones, with separate warning pulses.
       // They are decorative fantasy effects with no player aiming or physical model.
       for(let j=0;j<3;j++){
         const lane=clamp(d.x+(j-1)*38,30,TANK6_LAYOUT.worldWidth-30);
         a.hazards.push({x:lane,y:groundSurfaceAt(level.platforms,lane),fromY:d.y+28,age:-j*150,hit:false,kind:"wisp",spark:true});
       }
-    }else a.hazards.push({x,y:groundSurfaceAt(level.platforms,x),artFromX:d.x,drawX:d.x,fromY:d.y+28,drawY:d.y+28,age:0,hit:false,kind:isUfo?"redDrop":"wisp"});
+    }else a.hazards.push({x:d.x,y:groundSurfaceAt(level.platforms,d.x),artFromX:d.x,drawX:d.x,fromY:d.y+28,drawY:d.y+28,age:0,hit:false,kind:"wisp"});
   }
  }
  updateTank6AirCues(dt);
@@ -405,7 +420,10 @@ function updateTank6(dt){
    if(u===1){w.done=true;a.groundRocks.push({x:w.x,seed:w.seed,scale:1,wreck:true});a.dust.push({x:w.x,age:0,grey:true});}
  }
  a.wrecks=a.wrecks.filter(w=>!w.done);
- tank6LayoutAirSprites(a.drones,cameraX+W/a.zoom*.55,dt,TANK6_LAYOUT.worldWidth);
+ // Cartoon scene composition: when a UFO is on screen, frame the sprite group
+ // above the avatar rather than the fixed center of the scrolling background.
+ const airArtCenter=a.drones.some(d=>d.dead===null&&d.kind==="ufo")?player.x:cameraX+W/a.zoom*.55;
+ tank6LayoutAirSprites(a.drones,airArtCenter,dt,TANK6_LAYOUT.worldWidth);
  a.drones=a.drones.filter(d=>d.dead===null||a.elapsed-d.dead<850);
  for(const h of a.hazards){
    h.age+=dt;
@@ -632,7 +650,7 @@ function renderTank6(){
  }
  for(const c of a.airCues){if(window.IboStage6FXMia)window.IboStage6FXMia.drawSAM(ctx,c.x,c.y,{angle:c.angle,scale:.65,time:a.elapsed/1000,trail:true});}
  for(const s of a.arcs){const art=s;if(window.IboStage6FXMia)window.IboStage6FXMia.drawShell(ctx,art.x,art.y,{angle:art.artAngle||0,scale:.65,time:a.elapsed/1000,enemy:s.hostile,trail:true});else{ctx.fillStyle=s.hostile?"#f4a1f3":"#ffe7a6";ctx.beginPath();ctx.arc(art.x,art.y,8,0,Math.PI*2);ctx.fill();}}
- drawTank6AllyWorld(a);drawTank6AllyLaunch(a);if(!player.dead){ctx.save();if(player.inv>0&&Math.floor(player.inv/100)%2)ctx.globalAlpha=.5;const pose=tank6Pose(player.x);ctx.translate(pose.x,pose.y);ctx.rotate(pose.pitch);drawBojigenTank(ctx,0,0,{scale:TANK6_SCALE,facing:player.facing,angle:-a.angle,phase:a.travel,atlas,pilot:true,duck:a.duck>0});ctx.restore();}
+ drawTank6AllyWorld(a);drawTank6AllyLaunch(a);if(!player.dead){ctx.save();if(player.inv>0&&Math.floor(player.inv/100)%2)ctx.globalAlpha=.5;const pose=tank6Pose(player.x);ctx.translate(pose.x,pose.y);ctx.rotate(pose.pitch);drawBojigenTank(ctx,0,0,{scale:TANK6_SCALE,facing:player.facing,angle:-a.angle,phase:a.travel,atlas,pilot:true,duck:a.duck>0,flashAge:a.shotWait>0?(TANK6_SHOT_COOLDOWN-a.shotWait)/1000:null});ctx.restore();}
  for(const e of a.effects){const fx=window.IboStage6FXMia;
    if(fx&&(e.type==="big"||e.type==="playerBig")){fx.drawVehicleExplosion(ctx,e.x,e.y,e.age/1000,{scale:1.2,seed:e.seed,armor:e.type==="playerBig"?"green":"purple"});continue;}
    if(fx&&e.type!=="air"){fx.drawImpact(ctx,e.x,e.y,e.age/1000,{scale:e.type==="impact"?1.35:.8,seed:e.seed,kind:e.type==="samHit"?"sam":"shell"});continue;}

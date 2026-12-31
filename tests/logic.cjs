@@ -45,7 +45,7 @@ assert.equal(run('shotItemState'),'pending');run('resetLevel();mode="playing";ke
 assert.equal(run('typeof sfx.shotUnlock'),'function');
 assert.equal(run('typeof sfx.voiceAttack'),'function');
 assert.equal(run('typeof RushSound.resetMusic'),'function');
-assert(html.includes('<script src="audio.js?v=0.95"></script>'));assert(!gameCode.includes('createOscillator'));assert(!gameCode.includes('createBufferSource'));
+assert(html.includes('<script src="audio.js?v=0.96"></script>'));assert(!gameCode.includes('createOscillator'));assert(!gameCode.includes('createBufferSource'));
 run('audio();sfx.shot();RushSound.updateMusic({dt:200,player:{starTime:0},theme:{notes:[261.63,329.63,392,523.25,440]},stageIndex:0})');assert(audioStats.oscillators>0);const audioCount=audioStats.oscillators;run('RushSound.setMuted(true);sfx.jump()');assert.equal(audioStats.oscillators,audioCount);run('RushSound.setMuted(false)');
 run('stompKills=0;koeItemState="pending";shotItemState="pending"');assert(run('gameOverHintCandidates(false)').includes('敵は 上からふみつけて たおすことができるぞ'));assert(!run('gameOverHintCandidates(false)').some(h=>h.includes('ボタンをおす長さ')));assert(run('gameOverHintCandidates(false)').some(h=>h.includes('芋')));
 run('stompKills=1;koeItemState="collected";shotItemState="collected"');assert(!run('gameOverHintCandidates(true)').some(h=>h.includes('ふみつけて')));assert(run('gameOverHintCandidates(true)').some(h=>h.includes('ボタンをおす長さ')));assert(run('gameOverHintCandidates(true)').some(h=>h.includes('強い声')));
@@ -917,7 +917,7 @@ assert(run('tank6.soilPatches.includes(600)&&!tank6.groundRocks.some(r=>r.x===60
 run('renderTank6();debugStartStage(6,false)');
 assert(run('tank6.groundRocks.length===12&&tank6.fallingRocks.length===0&&tank6.wrecks.length===0&&tank6.soilPatches.length===0&&tank6.eruptionNo===0&&level.platforms[0].base.every((p,i)=>p[1]===level.platforms[0].profile[i][1])'));
 run('var g0=surfaceY(level.platforms[0],600);tank6StampTerrain(600,"wreck")');
-assert.equal(run('g0-surfaceY(level.platforms[0],600)'),10);
+assert.equal(run('g0-surfaceY(level.platforms[0],600)'),5);
 run('for(let i=0;i<40;i++)tank6StampTerrain(600,"wreck")');
 assert.equal(run('g0-surfaceY(level.platforms[0],600)'),32);
 run('for(let i=0;i<50;i++)tank6StampTerrain(600)');

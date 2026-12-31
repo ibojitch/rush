@@ -3,16 +3,23 @@
 function resetTank6Ally(a){
  a.rescue={startedAt:null,reinforcedAt:null,calledAt:null,voiceEndAt:null,joinedAt:null,joined:false};
  a.ally=null;
+ a.bossEncore=false;
 }
 // Scripted enemy sprite waves for the staged rescue cut-in. All positions
 // are fixed screen-art slots; no actual drone behavior or flight model.
-function tank6RescueWave(a,count,offset=0){
+function tank6RescueWave(a,count,offset=0,leftEntry=false){
  const top=-(H*(1-a.zoom)-(isTouchInterface()?160:0))/a.zoom-115,view=W/a.zoom;
  for(let i=0;i<count;i++){
-   const homeX=clamp(cameraX+view*(.25+.58*(i+.5)/count),90,TANK6_LAYOUT.worldWidth-90);
-   const fromY=Math.min(-115,top)-((i+offset)%5)*28,kind=(i+offset)%2?"ufo":"wisp";
-   a.drones.push({x:homeX,y:fromY,homeX,fromX:homeX,fromY,phase:(i+offset)*.9,age:0,dead:null,mark:-500,kind,spark:kind==="wisp"&&i===Math.min(count-1,2-offset%2),hp:kind==="ufo"?6:1});
+   const homeX=clamp(cameraX+view*(leftEntry ? .10+.40*(i+.5)/count : .25+.58*(i+.5)/count),90,TANK6_LAYOUT.worldWidth-90);
+   const fromX=leftEntry?cameraX-125-i*75:homeX;
+   const fromY=leftEntry?100+i*18:Math.min(-115,top)-((i+offset)%5)*28,kind=(i+offset)%2?"ufo":"wisp";
+   a.drones.push({x:fromX,y:fromY,homeX,fromX,fromY,phase:(i+offset)*.9,age:0,dead:null,mark:-500,kind,spark:kind==="wisp"&&i===Math.min(count-1,2-offset%2),hp:kind==="ufo"?6:1});
  }
+}
+// One-shot second-half game event. Reusing the existing sprite entrance animation.
+function tank6BossEncore(a){
+ if(a.bossEncore||!a.started||a.bossHp<=0||a.bossHp>50)return;
+ a.bossEncore=true;tank6RescueWave(a,2,20,true);
 }
 function updateTank6Ally(dt){
  const a=tank6,r=a.rescue;if(!r||player.dead)return;
@@ -53,14 +60,14 @@ function updateTank6Ally(dt){
    // Never trigger on scenery, loose rocks, wrecks or lingering obstacle art.
    const enemy=a.drones.find(o=>o.dead===null&&(o.kind==="wisp"||o.kind==="ufo")&&visible(o));
    if(enemy){
-     k.nextSupport=a.elapsed+3600;k.showUntil=a.elapsed+520;k.launchAt=a.elapsed+260;k.effectAt=a.elapsed+720;k.launchArt=null;k.effect={kind:"wisp",sprite:enemy};
+     k.nextSupport=a.elapsed+2016;k.showUntil=a.elapsed+520;k.launchAt=a.elapsed+260;k.effectAt=a.elapsed+720;k.launchArt=null;k.effect={kind:"wisp",sprite:enemy};
    }
  }
  if(k.effect&&(k.effect.sprite.dead!==null||!a.drones.includes(k.effect.sprite))){k.effect=null;k.launchArt=null;k.showUntil=0;}
  if(k.effect&&a.elapsed>=k.launchAt&&!k.launchArt){const foot=groundSurfaceAt(level.platforms,k.x),art=window.KirejitchManpadMia?.muzzle(k.x,foot,{scale:.86,facing:k.facing,mode:"fire",fireAge:0,time:a.elapsed/1000});k.launchArt={x:art?.x??k.x,y:art?.y??foot-30,facing:k.facing,angle:art?.angle??-1.05,at:a.elapsed};sfx.shot();}
  if(k.effect&&a.elapsed>=k.effectAt){
    const e=k.effect,o=e.sprite;k.effect=null;k.launchArt=null;
-   if(e.kind==="wisp"&&o.dead===null){tank6DroneDamage(o,2);}
+   if(e.kind==="wisp"&&o.dead===null){tank6DroneDamage(o,3);}
  }
  if(k.showUntil>a.elapsed)k.pose=k.showUntil-a.elapsed>260?"aim":"fire";
 }

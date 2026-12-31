@@ -65,11 +65,11 @@ function drawImpact(c,x,y,age,{scale=1,kind='shell',seed=1}={}){
  transform(c,x,y,scale);const u=age/durations.impact;
  // flash, individual fire petals, rim and short sparks
  let bright=Math.max(0,1-u*2.1);let radius=5+u*41;
- if(bright>0){c.save();c.globalAlpha*=bright;ell(c,0,0,radius,radius,radial(c,0,0,radius,[[0,'#ffffed'],[.22,'#fff1a2'],[.6,'#ffb547'],[1,'#ff713800']]));c.restore()}
+ if(bright>0){c.save();c.globalAlpha*=bright;ell(c,0,0,radius,radius,radial(c,0,0,radius,(kind==='goldenFlash'?[[0,'#fffff7'],[.22,'#ffffb6'],[.6,'#ffd957'],[1,'#ffc53000']]:[[0,'#ffffed'],[.22,'#fff1a2'],[.6,'#ffb547'],[1,'#ff713800']])));c.restore()}
  for(let i=0;i<7;i++){const a=i*TAU/7+seed*.27,r=(5+rand(i,seed)*8)*u;cloud(c,Math.cos(a)*r,Math.sin(a)*r,5+u*9,(1-u)*.83,u<.55);}
- c.save();c.globalAlpha*=1-u;ring(c,0,0,5+u*32,kind==='sam'?'#99ffeb':'#ffcf72',Math.max(.8,2.5*(1-u)));
+ c.save();c.globalAlpha*=1-u;ring(c,0,0,5+u*32,kind==='goldenFlash'?'#ffe575':kind==='sam'?'#99ffeb':'#ffcf72',Math.max(.8,2.5*(1-u)));
  for(let i=0;i<14;i++){const a=rand(i+17,seed)*TAU,dist=(12+rand(i+36,seed)*55)*u;
- ray(c,0,0,Math.max(0,dist-9*(1-u)),dist,a,i%4===0&&kind==='sam'?'#a4fdef':i%2===0?'#ffe7a5':'#ff9d55',1+2*(1-u));}
+ ray(c,0,0,Math.max(0,dist-9*(1-u)),dist,a,i%4===0&&kind==='sam'?'#a4fdef':kind==='goldenFlash'?'#fff09a':i%2===0?'#ffe7a5':'#ff9d55',1+2*(1-u));}
  c.restore();c.restore();
 }
 function drawVehicleExplosion(c,x,y,age,{scale=1,seed=1,armor='purple'}={}){

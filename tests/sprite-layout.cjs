@@ -64,3 +64,20 @@ test('crowd variants are mixed in each scripted rescue wave without replacing th
    assert(a.drones.some(d=>d.kind==="wisp"&&!d.spark));
  }
 });
+
+
+test('boss half-health scene introduces a single wave from the left',()=>{
+ const env={W:960,H:540,cameraX:3000,TANK6_LAYOUT:{worldWidth:5200},isTouchInterface:()=>false,clamp:(v,lo,hi)=>Math.max(lo,Math.min(hi,v))};
+ vm.createContext(env);
+ vm.runInContext(fs.readFileSync(path.join(__dirname,'../assets/tanks/stage6-ally.js'),'utf8'),env);
+ const a={zoom:.78,started:true,bossHp:51,drones:[]};env.resetTank6Ally(a);
+ env.tank6BossEncore(a);assert.equal(a.drones.length,0);
+ a.bossHp=50;env.tank6BossEncore(a);assert.equal(a.drones.length,2);
+ assert(a.drones.every(d=>d.fromX<env.cameraX&&d.x===d.fromX&&d.homeX>env.cameraX));
+ assert.equal(a.drones.filter(d=>d.kind==='ufo').length,1);
+ assert.equal(a.drones.filter(d=>d.kind==='wisp').length,1);
+ a.bossHp=49;env.tank6BossEncore(a);assert.equal(a.drones.length,2);
+ env.resetTank6Ally(a);a.drones=[];a.bossHp=0;env.tank6BossEncore(a);assert.equal(a.drones.length,0);
+ a.bossHp=45;a.started=false;env.tank6BossEncore(a);assert.equal(a.drones.length,0);
+ a.started=true;env.tank6BossEncore(a);assert.equal(a.drones.length,2);
+});

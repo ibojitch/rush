@@ -315,3 +315,13 @@ Stage 4: linked runner (10 HP) and runaway toilet (12 HP), chase/jump/sky respaw
 - Stage 6: flying sprite crowds use multiple rows, variant spark art, volcano debris (up to four per eruption, first landing at 3.6 seconds, existing debris cap), smaller wreck terrain rise, and continued eruptions after boss defeat. Death stops gameplay updates before a supply can be collected.
 - Campfire ending: eight lines with color/alignment by speaker, joyful hops, Stage 3 recording at 60% of its usual game volume, skip controls and clear guard. Stage 7 onward, Kire follows as a separate companion; shared enemy damage eligibility prevents false hit effects.
 - Release QA (2026-12-31): owner completed PC playtests of Stages 6 and 10 and approved release after the two review fixes. The old fixed-input clear routines are retained as automated diagnostics; they previously failed with the new stage/companion design. The explicit PowerShell setting `$env:RUSH_MANUAL_CLEAR_STAGES='6,10'` substitutes the owner's manual QA for only those two routines; they print SKIP, never PASS. All remaining logic assertions and individual visual/audio tests must pass. Without manual evidence, leave the variable unset.
+
+
+## v0.96 - Stage 6 gameplay polish
+
+- Reuse the existing golden impact artwork as a brief player vehicle flash.
+- UFO light effects use three existing screen lanes simultaneously. The half-health boss event introduces one UFO and one Wisp only once from the left.
+- Kire's Stage 6 support cooldown is 2.016 seconds and the in-game damage value is 3; Stage 7 onward is unchanged.
+- Falling volcanic obstacles disappear when they overlap the existing action sprites. No change to the existing selection logic. Wreck terrain rise is 5 pixels; ordinary rocks and terrain limits are unchanged.
+- Versioned Stage 6 script links prevent older cached artwork from mixing with this release.
+- Release QA (2026-12-31): the owner confirmed the newest local Stage 6 clear and approved publishing. Stage 10 gameplay source is unchanged from the previously owner-verified v0.95. Both old fixed-input clear diagnostics remain failing when run without substitution; `RUSH_MANUAL_CLEAR_STAGES=6,10` explicitly skips only those two checks and does not count them as automated passes.

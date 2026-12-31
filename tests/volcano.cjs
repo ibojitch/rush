@@ -28,7 +28,24 @@ test('wreck terrain rise is halved; ordinary rocks and terrain cap are unchanged
  reset();env.stageIndex=5;env.spellItems=[];
  const p={base:[[0,455],[20,455],[40,455],[60,455],[80,455]],profile:[[0,455],[20,455],[40,455],[60,455],[80,455]]};
  env.level={platforms:[p],coins:[],hearts:[]};
- run('tank6StampTerrain(40,"wreck")');assert.equal(p.profile[2][1],445);
+ run('tank6StampTerrain(40,"wreck")');assert.equal(p.profile[2][1],450);
  p.profile=p.base.map(o=>o.slice());run('tank6StampTerrain(40,true)');assert.equal(p.profile[2][1],439);
  p.profile=p.base.map(o=>o.slice());run('for(let i=0;i<10;i++)tank6StampTerrain(40,"wreck")');assert.equal(p.profile[2][1],423);
+});
+
+
+test('falling obstacle disappears only on an active cartoon sprite overlap',()=>{
+ const old=env.intersect;
+ env.intersect=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+ try{
+  for(const group of ['arcs','airCues']){
+   reset();run('tank6.effects=[];tank6.fxSeed=0;tank6.arcs=[];tank6.airCues=[]');
+   run(`tank6.${group}=[{x:100,y:100,done:true},{x:500,y:500},{x:100,y:100}]`);
+   assert.equal(run('tank6BreakRockOnOverlap(tank6,{x:0,y:0},{x:0,y:0,w:26,h:26})'),false);
+   assert.equal(run('var rock={x:100,y:100};tank6BreakRockOnOverlap(tank6,rock,{x:87,y:87,w:26,h:26})'),true);
+   assert.equal(run('rock.done'),true);
+   assert.equal(run(`tank6.${group}.length`),2);
+   assert.equal(run('tank6.effects.length'),1);
+  }
+ }finally{env.intersect=old;}
 });
