@@ -3,6 +3,14 @@ let kireCompanion=null;
 function resetKireCompanion(){
  kireCompanion=stageIndex>=6?{type:"companion",x:Math.max(35,player.x-95),y:player.y,vx:0,vy:0,w:42,h:72,onGround:false,facing:1,beamWait:4200,beam:null}:null;
 }
+function stunKireCompanion(duration){
+ const k=kireCompanion;if(stageIndex<6||!k)return false;
+ k.stun=Math.max(k.stun||0,duration);k.beam=null;k.vx=0;return true;
+}
+function stunKireOnOverlap(rect,duration=1000){
+ const k=kireCompanion;
+ return stageIndex>=6&&!!k&&intersect(rect,standingRect(k))&&stunKireCompanion(duration);
+}
 function kireSafeGround(x){
  const floor=level.platforms.filter(p=>p.y===FLOOR_Y&&p.w>=80);
  if(!floor.length)return clamp(player.safeX,35,WORLD_W-35);
@@ -11,6 +19,7 @@ function kireSafeGround(x){
 }
 function updateKireCompanion(dt,f){
  const k=kireCompanion;if(!k||player.dead)return;
+ if(k.stun>0){k.stun=Math.max(0,k.stun-dt);k.vx=0;k.beam=null;moveAndCollide(k,f,level.platforms);return;}
  if(k.beam){k.beam.age+=dt;if(k.beam.age>=280)k.beam=null;}
  const desired=clamp(player.x-player.facing*115,35,WORLD_W-35),gap=desired-k.x;
  const dir=Math.sign(gap);k.vx=Math.abs(gap)>18?dir*Math.min(9,Math.max(2,Math.abs(gap)*.035)):0;
@@ -40,9 +49,18 @@ function updateKireCompanion(dt,f){
    }
  }
 }
+function kireStunStars(remaining){
+ const t=(3000-remaining)*Math.PI*2/850;
+ return Array.from({length:3},(_,i)=>{const a=t+i*Math.PI*2/3;return {x:Math.cos(a)*26,y:Math.sin(a)*8,alpha:.75+.25*(Math.sin(a)+1)/2};});
+}
 function drawKireCompanion(){
  const k=kireCompanion;if(!k)return;
  drawSprite(k,true);
+ if(k.stun>0){
+   ctx.save();ctx.translate(k.x-cameraX,k.y-k.h-10);ctx.font="bold 15px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+   for(const star of kireStunStars(k.stun)){ctx.globalAlpha=star.alpha;ctx.fillStyle="#fff5a0";ctx.strokeStyle="#8b591b";ctx.lineWidth=1.6;ctx.strokeText("★",star.x,star.y);ctx.fillText("★",star.x,star.y);}
+   ctx.restore();
+ }
  if(k.beam){
    const b=k.beam,u=clamp(b.age/280,0,1);ctx.save();ctx.globalAlpha=1-u;
    ctx.lineCap="round";ctx.strokeStyle="#ffb955";ctx.shadowColor="#ffd975";ctx.shadowBlur=15;ctx.lineWidth=13*(1-u)+2;

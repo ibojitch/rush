@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#17152e">
-<title>いぼ次元ラッシュ v0.96 · COLOR TRAIL</title>
+<title>いぼ次元ラッシュ v0.97 · COLOR TRAIL</title>
 <style>
   *{box-sizing:border-box} html,body{margin:0;background:#141225;color:#faf5ff;font-family:system-ui,"Yu Gothic",sans-serif;min-height:100%;overscroll-behavior:none}
   body{display:grid;place-items:center;min-height:100dvh;background:radial-gradient(ellipse at top,#35305c,#141225 70%)}
@@ -35,7 +35,7 @@
 </head>
 <body>
 <div id="wrap">
-  <header class="mast" id="mast"><div class="brand">いぼ次元ラッシュ　v0.96<small>© BOJIGEN</small></div><span class="mast-help" id="controlsHelp"></span><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div><span id="status" role="status" hidden></span></header>
+  <header class="mast" id="mast"><div class="brand">いぼ次元ラッシュ　v0.97<small>© BOJIGEN</small></div><span class="mast-help" id="controlsHelp"></span><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div><span id="status" role="status" hidden></span></header>
   <div id="screen">
     <canvas id="game" width="960" height="540" aria-label="いぼ次元ラッシュ ゲーム画面"></canvas>
     <div id="mobile"><div class="pad"><div id="stick" role="slider" aria-label="移動スティック" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div id="stickKnob"></div></div></div><div class="pad"><button id="voice" aria-label="声攻撃" hidden>声</button><button id="shot" aria-label="ミサイル" hidden>SHOT</button><button id="jump" aria-label="ジャンプ">↑</button></div></div>
@@ -106,7 +106,7 @@
   </div>
 </div><div id="rotate">↻<br>横向きにして遊んでね</div>
 
-<script src="audio.js?v=0.96"></script>
+<script src="audio.js?v=0.97"></script>
 <script src="assets/stage03-lyrics.js?v=0.83"></script>
 <script src="assets/tanks/player-tank-render.js?v=0.96"></script>
 <script src="assets/tanks/enemy-tank-render.js"></script>
@@ -115,10 +115,10 @@
 <script src="assets/tanks/stage6-fx-mia.js?v=0.96"></script>
 <script src="assets/tanks/mia-ufo-art.js"></script>
 <script src="assets/tanks/kire-v2.js"></script>
-<script src="assets/tanks/stage6-ally.js?v=0.96"></script>
-<script src="assets/kire-companion.js"></script>
+<script src="assets/tanks/stage6-ally.js?v=0.97"></script>
+<script src="assets/kire-companion.js?v=0.97"></script>
 <script src="assets/tanks/stage6-campfire.js"></script>
-<script src="assets/tanks/stage6-arcade.js?v=0.96"></script>
+<script src="assets/tanks/stage6-arcade.js?v=0.97"></script>
 <script>
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
@@ -217,6 +217,7 @@ awakeningAtlas.src="assets/awakening-crystal.webp";
 
 const keys = Object.create(null);
 const keyboardKeys=Object.create(null),touchKeys=Object.create(null),padKeys=Object.create(null);
+let gameplayInputSource=null;
 const voiceRank={touch:1,keyboard:2,pad:3};
 const voiceHeld={touch:false,keyboard:false,pad:false};
 const gameKeys=["arrowup","arrowdown","arrowleft","arrowright","a","d"," ","x","i","z","p","s","b","v"];
@@ -243,6 +244,8 @@ function syncInputKeys(){
   const direction=sources.find(s=>left(s)||right(s));
   for(const k of gameKeys)keys[k]=false;
   if(!gameInputAllowed())return;
+  const activeSource=sources.findIndex(source=>Object.values(source).some(Boolean));
+  if(activeSource!==-1)gameplayInputSource=["pad","keyboard","touch"][activeSource];
   if(direction){keys.arrowleft=!!left(direction)&&!right(direction);keys.arrowright=!!right(direction)&&!left(direction);}
   if(tank6On()){const aim=sources.find(s=>s.arrowup||s.arrowdown);if(aim){keys.arrowup=!!aim.arrowup&&!aim.arrowdown;keys.arrowdown=!!aim.arrowdown&&!aim.arrowup;}}
   keys[" "]=sources.some(s=>s[" "]||s.x);
@@ -518,7 +521,7 @@ const stageLayouts=[
     floors:[[0,1000],[1120,620],[1860,670],[2650,1000],[3790,530],[4440,760]],
     ledges:[[560,360,240],[900,312,260],[1270,368,260],[1510,300,220],[1940,360,220],[2250,300,240],[2760,372,260],[3100,310,240],[3420,360,280],[3880,352,250],[4560,340,260]],
     coins:[[600,320],[950,272],[1040,272],[1310,328],[1570,260],[1990,320],[2300,260],[2380,260],[2810,332],[3150,270],[3500,320],[3930,312],[4610,300],[4700,300]],
-    enemies:[[750,FLOOR_Y,"walker"],[1230,FLOOR_Y,"shieldRobot"],[1620,FLOOR_Y,"flyer"],[2060,360,"walker"],[2420,FLOOR_Y,"hopper"],[2900,FLOOR_Y,"flyer"],[3200,FLOOR_Y,"screwBat"],[3550,360,"hopper"],[4140,FLOOR_Y,"walker"],[4750,FLOOR_Y,"flyer"]],
+    enemies:[[750,FLOOR_Y,"walker"],[1230,FLOOR_Y,"shieldRobot"],[1620,FLOOR_Y,"flyer"],[2060,360,"walker"],[2420,FLOOR_Y,"hopper"],[2900,FLOOR_Y,"flyer"],[3200,FLOOR_Y,"screwBat"],[3550,360,"hopper"],[4140,FLOOR_Y,"walker"],[4750,FLOOR_Y,"flyer"],[4930,FLOOR_Y,"copterBoss"]],
     heart:[2820,410]
   }),
   stageLayout({
@@ -618,7 +621,7 @@ function buildLevel(index){
    hearts:source.hearts.map(heart=>({...heart,y:shift(heart.x,heart.y),taken:false})),
    enemySpawns:source.enemySpawns.map(enemy=>({...enemy,skin:index>=6&&["walker","hopper"].includes(enemy.type||"walker")?((enemy.type==="hopper")?"rockHopper":"rockWalker"):null,y:enemy.y===FLOOR_Y&&enemy.type!=="flyer"&&enemy.type!=="diver"&&enemy.type!=="screwBat"?groundSurfaceAt(platforms,enemy.x):enemy.y})),
    goalX:source.goalX,
-   bossGate:source.enemySpawns.some(e=>e.type==="boss"||e.type==="dounkos"||e.type==="flower"||e.type==="unkoBoss"||isChaseBoss(e))?source.goalX-70:null
+   bossGate:source.enemySpawns.some(e=>e.type==="boss"||e.type==="dounkos"||e.type==="flower"||e.type==="unkoBoss"||e.type==="copterBoss"||isChaseBoss(e))?source.goalX-70:null
  };
 }
 let level=buildLevel(0);
@@ -643,7 +646,7 @@ function confirmQuit(){
   resetMusic(true);setMode("title");
 }
 function setMode(next){
- closeQuitConfirm();mode=next;clearInputUnlockAt=next==="clear"?performance.now()+CLEAR_INPUT_GUARD_MS:0;if(next!=="dying")deathDeadline=null;RushSound.setPlaying?.(next==="playing"||next==="campfire",stageIndex,player.starTime>0,next==="campfire");syncDebugPanel();clearKeys();const overlay=document.getElementById("overlay");overlay.hidden=next==="playing"||next==="dying"||next==="campfire";document.getElementById("screen").setAttribute("data-cutscene",next==="campfire"?"1":"0");overlay.setAttribute("data-mode",next);const joined=next==="clear"&&stageIndex===5&&!!tank6?.campfire?.finished;document.getElementById("allyJoin").hidden=!joined;overlay.setAttribute("data-allyjoin",joined?"1":"0");document.getElementById("eyebrow").textContent=next==="clear"?"STAGE COMPLETE":next==="dead"?"TRY AGAIN":next==="paused"?"PAUSE":"BOJIGEN PRESENTS / COLOR TRAIL";
+ closeQuitConfirm();mode=next;clearInputUnlockAt=next==="clear"?performance.now()+CLEAR_INPUT_GUARD_MS:0;if(next!=="dying")deathDeadline=null;RushSound.setPlaying?.(next==="playing"||next==="campfire",stageIndex,player.starTime>0,next==="campfire",next==="clear");syncDebugPanel();clearKeys();const overlay=document.getElementById("overlay");overlay.hidden=next==="playing"||next==="dying"||next==="campfire";document.getElementById("screen").setAttribute("data-cutscene",next==="campfire"?"1":"0");overlay.setAttribute("data-mode",next);const joined=next==="clear"&&stageIndex===5&&!!tank6?.campfire?.finished;document.getElementById("allyJoin").hidden=!joined;overlay.setAttribute("data-allyjoin",joined?"1":"0");document.getElementById("eyebrow").textContent=next==="clear"?"STAGE COMPLETE":next==="dead"?"TRY AGAIN":next==="paused"?"PAUSE":"BOJIGEN PRESENTS / COLOR TRAIL";
  document.getElementById("pause").textContent=next==="paused"?"再開":"一時停止";
  document.getElementById("pause").disabled=next==="dying"||next==="campfire";
  const title=document.getElementById("heading"),message=document.getElementById("message"),action=document.getElementById("action"),retry=document.getElementById("retry");
@@ -702,6 +705,7 @@ const player = {
 };
 
 let chasePapers=[],chaseStarted=false,chaseDefeat=null;
+let stage7Copters=[],stage7RearLatched=false;
 let enemies=[], shots=[], voiceAttacks=[], enemyShots=[], bossLasers=[], magicShots=[], powerups=[], particles=[], rings=[], voiceFog=[], cameraX=0, last=0, clearPlayed=false, screenShake=0, goalPulse=0;
 let awakening=null;
 let impactFx=[],impactFreeze=0,damageVignette=0,fxSeed=0x73518d;
@@ -723,6 +727,9 @@ const flowerAtlas=new Image();flowerAtlas.src="assets/flower-sprites.svg?v=0.74"
 const unkoBossAtlas=new Image();unkoBossAtlas.src="assets/unko-boss.svg?v=0.83";
 const runnerAtlas=new Image();runnerAtlas.src="assets/stage04-runner.png?v=0.89";
 const toiletAtlas=new Image();toiletAtlas.src="assets/stage04-toilet.png?v=0.89";
+const copterWalkAtlas=new Image();copterWalkAtlas.src="assets/stage07-robot-walk.png";
+const copterDeployAtlas=new Image();copterDeployAtlas.src="assets/stage07-robot-deploy.png";
+const copterAtlas=new Image();copterAtlas.src="assets/stage07-copter.png";
 for(const [name,data] of Object.entries(SPELLS)){const icon=new Image();icon.src="assets/spell-"+data.icon+".svg";spellImages[name]=icon;}
 let currentSpell=null,spellItems=[],spellHold=null,barrierActive=false,barrierLocked=false,barrierDebt=0,dashHeld=0,spellShots=[],spellNotice=0;
 function isVoiceSpell(){return currentSpell==="barrier"||currentSpell==="unko";}
@@ -812,8 +819,11 @@ function debugStartStage(stageNumber,fullLoadout=false,stageOneSpells=false){
   currentSpell=null;resetLevel();if(fullLoadout)debugFillLoadout();setMode("playing");
 }
 function isTouchInterface(){return typeof matchMedia==="function"&&matchMedia("(pointer: coarse)").matches;}
+// Stage 6 accessibility balance: connected standard pads and physical keyboard use normal difficulty.
+function stage6TouchAssist(){return isTouchInterface()&&padIdentity===null&&gameplayInputSource!=="keyboard";}
+function stage6SupportInterval(){return stage6TouchAssist()?1500:2016;}
 function gameOverHintCandidates(isTouch=isTouchInterface()){
- if(stageIndex===5)return ["戦車は移動するだけでも ENERGY が少しずつへる","補給品を取ると ENERGY が10回復する","ENERGYが0になると 戦車がばくはつする","前半のドローンラッシュをしのぐと キレジッチが助けに来る"];
+ if(stageIndex===5)return ["戦車は移動するだけでも ENERGY が少しずつへる","補給品を取ると ENERGY が10回復する","ENERGYが0になると 戦車がばくはつする","前半のドローンラッシュをしのぐと キレジッチが助けに来る","敵戦車の弱点は、上部のどこか","SAMは、空中の敵を攻撃できる"];
   const hints=[];
   if(stompKills===0)hints.push("敵は 上からふみつけて たおすことができるぞ");
   if(koeItemState==="collected"&&isTouch)hints.push("声こうげきは、ボタンをおす長さで いりょくが かわる");
@@ -1149,7 +1159,7 @@ function beamTuning(stage){
   ][stage];
 }
 function enemyCanShoot(type,stage=stageIndex){
-  if(type==="shieldRobot"||type==="diver"||type==="screwBat"||type==="flower"||type==="unkoBoss"||type==="runnerBoss"||type==="toiletBoss")return false;
+  if(type==="shieldRobot"||type==="diver"||type==="screwBat"||type==="flower"||type==="unkoBoss"||type==="copterBoss"||type==="runnerBoss"||type==="toiletBoss")return false;
   if(stage===1)return type==="hopper";
   if(stage===2)return type==="hopper"||type==="flyer";
   return stage>=3;
@@ -1159,23 +1169,208 @@ function makeEnemy(s) {
   const beam=beamTuning(stageIndex);
   const dounkos=s.type==="dounkos",isBoss=s.type==="boss"||dounkos;
   const shield=s.type==="shieldRobot",diver=s.type==="diver",screwBat=s.type==="screwBat",flower=s.type==="flower",unkoBoss=s.type==="unkoBoss";
-  const chase=isChaseBoss(s),runner=s.type==="runnerBoss";
-  const hp=chase?(runner?10:12):dounkos?12:unkoBoss?16:isBoss?3:shield?2:1;
+  const chase=isChaseBoss(s),runner=s.type==="runnerBoss",copterBoss=s.type==="copterBoss";
+  const hp=chase?(runner?10:12):dounkos?12:unkoBoss?16:copterBoss?12:isBoss?3:shield?2:1;
   return {
     type:dounkos?"boss":s.type||"walker",skin:s.skin||null,dounkos,awakened:false,awakeClock:0,castTime:null,castCd:1300,castFacing:-1,castFired:false,castTarget:null,castKind:"normal",nextCluster:false,crystalRegen:0,walkTime:0, phase:s.x*.01, hopTimer:unkoBoss?unkoJumpInterval():900+s.x%500,voiceCd:unkoBoss?unkoVoiceInterval():Infinity,
     beamCd:Number.isFinite(beam.cooldown)?beam.cooldown*.75+s.x%beam.variance:Infinity,
-    x:s.x,y:screwBat?FLOOR_Y-220:diver?FLOOR_Y-170:s.type==="flyer"?s.y-105:s.y,w:chase?(runner?62:82):flower?40:unkoBoss?84:isBoss?78:shield?56:screwBat?48:diver?48:42,h:chase?(runner?112:102):flower?39:unkoBoss?player.h*1.5:isBoss?118:shield?83:screwBat?54:diver?47:72,vx:chase?(runner?3.9:3.5):flower||unkoBoss?0:isBoss?-.55:-1.0,vy:0,onGround:chase||flower||unkoBoss,
+    x:s.x,y:screwBat?FLOOR_Y-220:diver?FLOOR_Y-170:s.type==="flyer"?s.y-105:s.y,w:chase?(runner?62:82):flower?40:unkoBoss?84:copterBoss?63:isBoss?78:shield?56:screwBat?48:diver?48:42,h:chase?(runner?112:102):flower?39:unkoBoss?player.h*1.5:copterBoss?112:isBoss?118:shield?83:screwBat?54:diver?47:72,vx:chase?(runner?3.9:3.5):flower||unkoBoss?0:isBoss?-.55:-1.0,vy:0,onGround:chase||flower||unkoBoss,
     id:nextEnemyId++,facing:chase?1:-1, alive:true,hp,maxHp:hp,hitCooldown:0,damageInv:0,laserCd:isBoss&&!dounkos?2500:Infinity,minX:s.x-(dounkos?100:isBoss?45:120),maxX:s.x+(dounkos?100:isBoss?45:120),
-    homeX:s.x,chaseDirection:1,chaseTurn:0,chaseJump:650+s.x%500,chaseRun:0,wipeTime:null,wipePending:0,throws:0,catchLatch:false,catchCd:0,flowerColor:flower?Math.round((s.x-4670)/54)%6:0,diveState:"hover",diveClock:0,diveCooldown:760,blockFlash:0
+    homeX:s.x,copterClock:0,copterDeploy:null,copterWait:1500,copterGuard:0,copterGuardCooldown:0,chaseDirection:1,chaseTurn:0,chaseJump:650+s.x%500,chaseRun:0,wipeTime:null,wipePending:0,throws:0,catchLatch:false,catchCd:0,flowerColor:flower?Math.round((s.x-4670)/54)%6:0,diveState:"hover",diveClock:0,diveCooldown:760,blockFlash:0
   };
 }
+// Stage 7: small cartoon robot and authored sprite animation in the valley arena.
+const COPTER_ROBOT_SCALE=.66,COPTER_CELL_SIZE=50.82,COPTER_DEPLOY_MS=1080,COPTER_QUICK_MS=600;
+const COPTER_GUARD_MS=1200,COPTER_GUARD_RECOVERY=2800;
+const COPTER_LIFE_MS=120000,COPTER_SCENE_MS=4250,COPTER_MAX_ACTIVE=20;
+function copterBossFrame(e){
+  return e.copterDeploy===null?Math.floor(e.copterClock/125)%4:Math.min(5,Math.floor(e.copterDeploy/(e.copterFast?COPTER_QUICK_MS/6:COPTER_DEPLOY_MS/6)));
+}
+function updateCopterBoss(e,dt,f){
+  if(e.copterGuard>0){
+    e.copterGuard=Math.max(0,e.copterGuard-dt);e.vx=0;
+    if(e.copterGuard===0)e.copterGuardCooldown=COPTER_GUARD_RECOVERY;
+    return;
+  }
+  e.copterGuardCooldown=Math.max(0,e.copterGuardCooldown-dt);
+  if(Math.abs(player.x-e.x)>620&&e.copterDeploy===null)return;
+  // Give the close-range guard priority over the hatch animation, but
+  // retain a fixed vulnerable recovery interval after each guard.
+  if(e.copterGuardCooldown===0&&Math.abs(player.x-e.x)<175&&Math.abs(player.y-e.y)<120){
+    e.copterDeploy=null;e.copterWait=370;e.copterGuard=COPTER_GUARD_MS;e.vx=0;return;
+  }
+  if(e.copterDeploy!==null){
+    e.vx=0;e.copterDeploy+=dt;
+    if(e.copterDeploy>=(e.copterFast?COPTER_QUICK_MS:COPTER_DEPLOY_MS)){
+      // A short, authored cartoon animation. Staggered start times keep
+      // successive sprites separated in the screen composition.
+      const handX=e.x+e.copterPose*48,handY=e.y-86;
+      if(stage7Copters.length<COPTER_MAX_ACTIVE){
+        const path=e.copterFast?[[handX,handY],[handX+e.copterPose*160,handY+26]]:stage7CopterScenePath(handX,handY,e.copterPose);
+        stage7Copters.push({age:0,path,x:handX,y:handY,direct:!!e.copterFast});
+      }
+      e.copterDeploy=null;e.copterWait=e.copterFast?140:370;e.vx=e.copterPose;e.copterFast=false;
+    }
+    return;
+  }
+  if(e.x<=4910)e.vx=1.1;if(e.x>=4960)e.vx=-1.1;
+  if(!e.vx)e.vx=-1.1;
+  e.facing=Math.sign(e.vx);
+  e.copterClock+=dt;moveAndCollide(e,f,level.platforms);
+  e.copterWait=Math.max(0,e.copterWait-dt);
+  if(stage7Copters.length<COPTER_MAX_ACTIVE&&e.copterWait===0&&Math.abs(player.x-e.x)<460){
+    const side=player.x<=e.x?-1:1;
+    e.copterFast=side===e.facing&&Math.abs(player.x-e.x)<210&&Math.abs(player.y-e.y)<110;
+    e.copterPose=side;e.facing=e.copterPose;e.copterDeploy=0;
+  }
+}
+// Cartoon animation palette: authored screen/world rectangles above the
+// valley ledge, and open spaces to either side of it. Sample visual keyframes
+// within these art regions; the sequence does not chase a moving target.
+function stage7CopterScenePath(x,y,side){
+  const box=(l,t,r,b)=>[l+(r-l)*Math.random(),t+(b-t)*Math.random()];
+  const rise=[x,145+Math.random()*95];
+  const options=side<0?[
+    [box(4670,150,4780,245),box(4480,160,4520,250),box(4470,388,4520,415)],
+    [box(4630,100,4760,175),box(4480,105,4520,210),box(4470,388,4520,415)],
+    [box(4680,220,4800,275),box(4480,195,4520,265),box(4470,388,4520,415)],
+    [box(4750,150,4800,220),box(4850,170,4890,248),box(4848,375,4880,414)],
+    [box(4680,100,4780,220),box(4850,140,4890,245),box(4848,375,4880,414)],
+    [box(4760,225,4820,265),box(4850,160,4910,230),box(4848,375,4880,414)]
+  ]:[
+    [box(5040,120,5150,210),box(5070,205,5160,275),box(5050,385,5160,415)],
+    [box(5050,210,5155,255),box(5010,100,5100,190),box(5030,385,5160,415)],
+    [box(5010,90,5140,160),box(5070,135,5150,230),box(5050,385,5160,415)]
+  ];
+  const frames=options[Math.floor(Math.random()*options.length)];
+  return [[x,y],rise,...frames];
+}
+function stage7CopterDrawPosition(path,age){
+  const times=[0,850,1750,2900,4250];
+  let i=1;while(i<times.length-1&&age>times[i])i++;
+  const t=clamp((age-times[i-1])/(times[i]-times[i-1]),0,1);
+  // Soft cubic visual interpolation between illustrated keyframes; avoids the
+  // hard stop at each keyframe while keeping the curve in the authored region.
+  const p=path[i-1],q=path[i],a=path[Math.max(0,i-2)],b=path[Math.min(path.length-1,i+1)];
+  const blend=j=>{
+    const m=(q[j]-a[j])*.35,n=(b[j]-p[j])*.35;
+    return (2*t*t*t-3*t*t+1)*p[j]+(t*t*t-2*t*t+t)*m+(-2*t*t*t+3*t*t)*q[j]+(t*t*t-t*t)*n;
+  };
+  return {x:blend(0),y:blend(1)};
+}
+function popStage7Copter(rect){
+  if(stageIndex!==6)return false;
+  const a=stage7Copters.find(a=>!a.done&&intersect(rect,{x:a.x-14,y:a.y-14,w:28,h:28}));
+  if(!a)return false;
+  a.done=true;spawnBurst(a.x,a.y,"#e0b66e",16,1.2);spawnRing(a.x,a.y,"#ffe0a4",22);sfx.hit();
+  return true;
+}
+function stage7CopterStandby(){
+  // Three decorative waiting sprites on the encounter screen. They are
+  // instantiated once per stage attempt, not regenerated by the update loop.
+  return [[4530,205],[4690,158],[4850,215]].map(([x,y],i)=>({x,y,baseY:y,age:0,waitClock:i*210,waiting:true,entranceDelay:i*280}));
+}
+function stage7RearScene(){
+  // The stage-side cue remains available while the hero is in the boss area.
+  // Two existing sprites can occupy the authored rear animation at once.
+  if(player.x<4690)stage7RearLatched=false;
+  if(player.x<4760||player.x>4980||!bossAlive())return;
+  let active=stage7Copters.filter(a=>!a.done&&(a.rearQueued||a.rearPath)).length;
+  for(const a of stage7Copters){
+    if(active>=2)break;
+    if(a.done||a.waiting||a.direct||a.rearPlayed||a.rearQueued||a.x>=4760||(a.y>300&&a.x>4530))continue;
+    a.rearQueued={delay:active===0?0:1200,row:active};
+    active++;stage7RearLatched=true;
+  }
+}
+function stage7RearPose(a,age){
+  const path=a.rearPath,frames=[0,700,1450,2200];
+  const i=age<frames[1]?0:age<frames[2]?1:2;
+  const t=clamp((age-frames[i])/(frames[i+1]-frames[i]),0,1);
+  const f=i===2?t:t*t*(3-2*t),p=path[i],q=path[i+1];
+  return {x:p[0]+(q[0]-p[0])*f,y:p[1]+(q[1]-p[1])*f};
+}
+function updateStage7Copter(dt){
+  if(stageIndex!==6)return;
+  stage7RearScene();
+  for(const a of stage7Copters){
+    if(a.done)continue;
+    if(a.waiting){
+      a.waitClock+=dt;a.y=a.baseY+Math.sin(a.waitClock/360)*7;
+      if(player.x<4440)continue;
+      a.entranceDelay=Math.max(0,a.entranceDelay-dt);
+      if(a.entranceDelay>0)continue;
+      a.waiting=false;a.path=stage7CopterScenePath(a.x,a.y,-1);a.age=0;
+    }
+    a.age+=dt;
+    if(a.age>=COPTER_LIFE_MS){
+      a.done=true;spawnBurst(a.x,a.y,"#d4ac67",18,1.3);spawnRing(a.x,a.y,"#ffe0a4",25);sfx.hit();continue;
+    }
+    // Play the authored cartoon animation forward and backward, with no
+    // teleport between loops. Its own lifetime is independent of its pose.
+    if(a.rearQueued){
+      a.rearQueued.delay-=dt;
+      if(a.rearQueued.delay<=0){
+        const y=396+a.rearQueued.row*10;
+        a.rearPath=[[a.x,a.y],[4490,Math.min(250,a.y)],[4490,y],[4990,y]];
+        a.rearAge=0;a.rearQueued=null;a.rearPlayed=true;
+      }
+    }
+    if(a.rearPath){
+      a.rearAge+=dt;
+      const pos=stage7RearPose(a,a.rearAge);a.x=pos.x;a.y=pos.y;
+      if(a.rearAge>=2200){
+        a.rearPath=null;a.path=stage7CopterScenePath(a.x,a.y,-1);a.sceneStartAge=a.age;
+      }
+    }else if(a.direct){
+      // Short, horizontal cartoon rush across the adjacent ground lane.
+      const u=a.age%1400,v=u<=700?u/700:(1400-u)/700,p=a.path[0],q=a.path[1];
+      a.x=p[0]+(q[0]-p[0])*v;a.y=p[1]+(q[1]-p[1])*v;
+    }else{
+      const u=(a.age-(a.sceneStartAge||0))%(COPTER_SCENE_MS*2),sceneAge=u<=COPTER_SCENE_MS?u:COPTER_SCENE_MS*2-u;
+      const pos=stage7CopterDrawPosition(a.path,sceneAge);a.x=pos.x;a.y=pos.y;
+    }
+    const rect={x:a.x-14,y:a.y-14,w:28,h:28};
+    if(level.platforms.some(p=>intersectsTerrain(rect,p))){a.done=true;continue;}
+    const k=kireCompanion;
+    const hitK=k&&intersect(rect,standingRect(k)),hitP=intersect(rect,standingRect(player));
+    if(hitK||hitP){
+      a.done=true;spawnBurst(a.x,a.y,"#d4ac67",18,1.3);spawnRing(a.x,a.y,"#ffe0a4",25);sfx.hit();
+      if(hitK)stunKireCompanion(3000);
+      else hurtPlayer(false);
+      if(player.dead)break;
+    }
+  }
+  stage7Copters=stage7Copters.filter(a=>!a.done);
+}
+function drawCopterBoss(e){
+  const deploying=e.copterDeploy!==null,frame=copterBossFrame(e),s=COPTER_ROBOT_SCALE;
+  ctx.save();ctx.translate(e.x-cameraX,e.y);
+  if(e.hitCooldown>0&&Math.floor(performance.now()/55)%2===0)ctx.globalAlpha=.55;
+  ctx.fillStyle="#17232966";ctx.beginPath();ctx.ellipse(0,1,26,5,0,0,Math.PI*2);ctx.fill();
+  const im=deploying?copterDeployAtlas:copterWalkAtlas;
+  if(im.complete&&im.naturalWidth){
+    if(deploying){ctx.scale(e.copterPose,1);ctx.drawImage(im,(frame%3)*192,Math.floor(frame/3)*192,192,192,-64*s,-183*s,192*s,192*s);}
+    else ctx.drawImage(im,frame*128,e.facing<0?192:0,128,192,-64*s,-183*s,128*s,192*s);
+  }else{ctx.fillStyle="#46a8e6";ctx.beginPath();ctx.ellipse(0,-57,34,55,0,0,Math.PI*2);ctx.fill();}
+  ctx.restore();
+  if(e.copterGuard>0)drawBarrierBubble(e.x-cameraX,e.y-e.h/2,53,67,true,e.copterGuard/COPTER_GUARD_MS);
+}
+function drawStage7Copter(){
+  for(const a of stage7Copters){
+    const n=Math.floor((a.waiting?a.waitClock:a.age)/50)%4,d=COPTER_CELL_SIZE;
+    if(copterAtlas.complete&&copterAtlas.naturalWidth)ctx.drawImage(copterAtlas,(n%2)*128,Math.floor(n/2)*128,128,128,a.x-cameraX-d/2,a.y-d/2,d,d);
+    else{ctx.fillStyle="#a36836";ctx.beginPath();ctx.ellipse(a.x-cameraX,a.y,13,12,0,0,Math.PI*2);ctx.fill();}
+  }
+}
+
 function resetLevel() {
   deathDeadline=null;
   totalScore=stageStartScore;totalIbo=stageStartIbo;
   level=buildLevel(stageIndex);resetMusic(true);
   Object.assign(player,{x:120,y:380,vx:0,vy:0,jump:currentPlayerJump(),onGround:false,facing:1,hp:runMaxHp,maxHp:runMaxHp,inv:0,starTime:0,shotCd:0,dead:false,clear:false,_jumpLatch:false,_shotLatch:false,coyote:0,jumpBuffer:0,airPeakY:380,safeX:120,safeY:FLOOR_Y,recoil:0});
   nextEnemyId=1;awakening=null;impactFx=[];impactFreeze=0;damageVignette=0;fxSeed=0x73518d;
-  enemies=level.enemySpawns.map(makeEnemy);chasePapers=[];chaseStarted=false;chaseDefeat=null;
+  enemies=level.enemySpawns.map(makeEnemy);chasePapers=[];chaseStarted=false;chaseDefeat=null;stage7Copters=stageIndex===6?stage7CopterStandby():[];stage7RearLatched=false;
   cancelSpellVoice();dashHeld=0;spellNotice=0;spellShots=[];spellItems=stageSpellItems(stageIndex,level.platforms,debugRun&&debugStageOneSpells);
   shots=[];voiceAttacks=[];enemyShots=[];bossLasers=[];magicShots=[];powerups=[];particles=[];rings=[];voiceFog=[];cameraX=0;clearPlayed=false;screenShake=0;goalPulse=0;
   if(koeItemState==="dropped"&&koeDropStage===stageIndex&&koeDropPosition)powerups.push(restoreEnemyDrop("koe",koeDropPosition));
@@ -1294,7 +1489,7 @@ function awardScore(points){
 }
 function enemyScore(enemy){
   if(enemy.dounkos)return 4;
-  if(enemy.type==="unkoBoss")return 3;
+  if(enemy.type==="unkoBoss"||enemy.type==="copterBoss")return 3;
   if(enemy.type==="screwBat")return 4;
   if(enemy.type==="shieldRobot"||enemy.type==="diver")return 3;
   const base={walker:1,hopper:2,flyer:3}[enemy.type]||1;
@@ -1386,7 +1581,7 @@ function defeatEnemy(enemy,cause=""){
   if(!enemy.alive)return;
   if(isChaseBoss(enemy)){defeatChasePair(enemy,cause);return;}
   const itemCount=powerups.length+spellItems.length;
-  enemy.alive=false;fxImpact("defeat",enemy.x,enemy.y-enemy.h*.55,enemy.dounkos?1.9:1);if(enemy.dounkos){magicShots=[];spawnBurst(enemy.x,enemy.y-72,"#ffd48a",34,1.6);spawnRing(enemy.x,enemy.y-72,"#ffe3a8",32);screenShake=Math.max(screenShake,8);}
+  enemy.alive=false;if(enemy.type==="copterBoss"){stage7Copters=[];RushSound.stage7Victory?.();}fxImpact("defeat",enemy.x,enemy.y-enemy.h*.55,enemy.dounkos?1.9:1);if(enemy.dounkos){magicShots=[];spawnBurst(enemy.x,enemy.y-72,"#ffd48a",34,1.6);spawnRing(enemy.x,enemy.y-72,"#ffe3a8",32);screenShake=Math.max(screenShake,8);}
   if(enemy.type==="flower"&&stageIndex===1&&!enemies.some(e=>e.alive&&e.type==="flower")){
     dropBossSpell("dash",enemy);
   }
@@ -1400,7 +1595,7 @@ function defeatEnemy(enemy,cause=""){
   dropEnemyHeart(enemy); // Independent 5% bonus, never replaces the regular reward.
   awardScore(enemyScore(enemy));
 }
-function canDamageEnemy(enemy){return !!enemy&&!awakening&&!chaseDefeat&&enemy.alive&&!(enemy.hitCooldown>0)&&!(enemy.type==="boss"&&enemy.damageInv>0);}
+function canDamageEnemy(enemy){return !!enemy&&!awakening&&!chaseDefeat&&enemy.alive&&!(enemy.hitCooldown>0)&&!(enemy.type==="boss"&&enemy.damageInv>0)&&!(enemy.type==="copterBoss"&&enemy.copterGuard>0);}
 function damageEnemy(enemy,cause=""){
   if(!canDamageEnemy(enemy))return false;
   enemy.hp--;enemy.hitCooldown=150;if(enemy.type==="boss")enemy.damageInv=900;
@@ -1700,7 +1895,7 @@ function drawChasePapers(){
     ctx.restore();
   }
 }
-function bossAlive(){if(tank6On())return tank6.bossHp>0;return !!chaseDefeat||enemies.some(e=>(e.type==="boss"||e.type==="flower"||e.type==="unkoBoss"||isChaseBoss(e))&&e.alive);}
+function bossAlive(){if(tank6On())return tank6.bossHp>0;return !!chaseDefeat||enemies.some(e=>(e.type==="boss"||e.type==="flower"||e.type==="unkoBoss"||e.type==="copterBoss"||isChaseBoss(e))&&e.alive);}
 function knockBackFromBoss(enemy){
   if(awakening||barrierActive)return;
   const direction=Math.sign(player.x-enemy.x)||-enemy.facing;
@@ -1844,6 +2039,7 @@ function update(dt) {
     e.phase+=dt*.003;
     if(e.type==="flower"){e.vx=0;e.vy=0;e.onGround=true;e.y=groundSurfaceAt(level.platforms,e.x);}
     else if(e.type==="unkoBoss"){updateUnkoBoss(e,dt,f);}
+    else if(e.type==="copterBoss"){updateCopterBoss(e,dt,f);}
     else if(isChaseBoss(e)){updateChaseBoss(e,dt,f);}
     else if(e.type==="diver"){updateDiver(e,dt);}
     else if(e.type==="screwBat"){updateScrewBat(e,dt);}
@@ -1906,6 +2102,7 @@ function update(dt) {
     const shotRect={x:s.x-s.r,y:s.y-s.r,w:s.r*2,h:s.r*2};
     const hitPlatform=level.platforms.some(p=>intersectsTerrain(shotRect,p)||(s.vy>0&&previousY+s.r<=surfaceY(p,s.x-moveX)&&s.y+s.r>=surfaceY(p,s.x)&&s.x+s.r>p.x&&s.x-s.r<p.x+p.w));
     if(hitPlatform){s.alive=false;spawnBurst(s.x,s.y,"#cdb3ff",4);continue;}
+    if(popStage7Copter(shotRect)){s.alive=false;continue;}
     for(const e of enemies){
       if(!e.alive) continue;
       if(intersect(shotRect,standingRect(e))){
@@ -1951,6 +2148,7 @@ function update(dt) {
     beam.x+=beam.vx*f;beam.y+=beam.vy*f;beam.distance+=Math.hypot(beam.vx*f,beam.vy*f);
     const br={x:beam.x-beam.r,y:beam.y-beam.r,w:beam.r*2,h:beam.r*2};
     if(beam.distance>720||level.platforms.some(p=>intersectsTerrain(br,p))){beam.alive=false;continue;}
+    if(stunKireOnOverlap(br,1000)){beam.alive=false;spawnBurst(beam.x,beam.y,"#ffcf73",8);continue;}
     if(intersect(br,standingRect(player))){beam.alive=false;hurtPlayer(false);if(player.dead)return;}
   }
   enemyShots=enemyShots.filter(beam=>beam.alive);
@@ -1969,6 +2167,8 @@ function update(dt) {
   updateMagicShots(dt,f);
   if(mode!=="playing")return;
   updateKireCompanion(dt,f);
+  if(mode!=="playing")return;
+  updateStage7Copter(dt);
   if(awakening||chaseDefeat||mode!=="playing")return;
   if(mode!=="playing")return;
   goalPulse+=dt;
@@ -2064,8 +2264,10 @@ function updateMagicShots(dt,f){
     shot.x+=shot.vx*f;
     shot.y+=shot.vy*f;
     const box={x:shot.x-shot.r,y:shot.y-shot.r,w:2*shot.r,h:2*shot.r};
-    const hitsPlayer=intersect(box,standingRect(player));
-    if(hitsPlayer||level.platforms.some(p=>intersectsTerrain(box,p))||shot.age>=2350||shot.x<-40||shot.x>WORLD_W+40||shot.y<-40||shot.y>H+40){
+    const hitsTerrain=level.platforms.some(p=>intersectsTerrain(box,p));
+    const hitsKire=!hitsTerrain&&stunKireOnOverlap(box,1000);
+    const hitsPlayer=!hitsKire&&intersect(box,standingRect(player));
+    if(hitsKire||hitsPlayer||hitsTerrain||shot.age>=2350||shot.x<-40||shot.x>WORLD_W+40||shot.y<-40||shot.y>H+40){
       shot.alive=false;
       spawnBurst(shot.x,shot.y,"#b97846",10,.9);
       if(hitsPlayer){hurtPlayer(false);if(player.dead)return;}
@@ -2129,6 +2331,7 @@ function drawSprite(o,isEnemy=false){
   if(isEnemy&&(o.type==="screwBat"||o.type==="flyer"&&stageIndex>=5)){drawBat(o);return;}
   if(isEnemy&&o.type==="flower"){drawFlower(o);return;}
   if(isEnemy&&o.type==="unkoBoss"){drawUnkoBoss(o);return;}
+  if(isEnemy&&o.type==="copterBoss"){drawCopterBoss(o);return;}
   if(isEnemy&&isChaseBoss(o)){drawChaseBoss(o);return;}
   const frame=SPRITE_TILES[isEnemy?1:0][spriteFrame(o,isEnemy)];
   const nativeFacing=isEnemy?-1:1;
@@ -2815,13 +3018,13 @@ function drawSpellItems(){
     ctx.save();ctx.font="14px RushText, sans-serif";ctx.textAlign="center";ctx.strokeStyle="#1c1428";ctx.lineWidth=4;ctx.strokeText(SPELLS[item.type].label,x,y-35);ctx.fillStyle="#fff6dd";ctx.fillText(SPELLS[item.type].label,x,y-35);ctx.restore();
   }
 }
+function drawBarrierBubble(x,y,rx,ry,locked,progress){
+  ctx.save();ctx.strokeStyle=locked?"#f0feff":"#78eaff";ctx.lineWidth=3;ctx.shadowColor="#58d9ff";ctx.shadowBlur=15;
+  ctx.fillStyle="#42cfff26";ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.shadowBlur=0;ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(x,y,rx+5,ry+5,0,0,Math.PI*2*clamp(progress,0,1));ctx.stroke();ctx.restore();
+}
 function drawSpellEffects(){
-  if(barrierActive){
-    const x=player.x-cameraX,y=player.y-player.h/2;
-    ctx.save();ctx.strokeStyle=barrierLocked?"#f0feff":"#78eaff";ctx.lineWidth=3;ctx.shadowColor="#58d9ff";ctx.shadowBlur=15;
-    ctx.fillStyle="#42cfff26";ctx.beginPath();ctx.ellipse(x,y,43,56,0,0,Math.PI*2);ctx.fill();ctx.stroke();
-    ctx.shadowBlur=0;ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(x,y,48,61,0,0,Math.PI*2*Math.min(1,(spellHold?.ms||0)/SPELL_CHARGE_MAX));ctx.stroke();ctx.restore();
-  }
+  if(barrierActive)drawBarrierBubble(player.x-cameraX,player.y-player.h/2,43,56,barrierLocked,(spellHold?.ms||0)/SPELL_CHARGE_MAX);
   if(currentSpell==="unko"&&spellHold)drawSpellIcon("unko",player.x-cameraX,player.y-player.h-24,18+spellHold.ms/SPELL_CHARGE_MAX*32);
   if(currentSpell==="dash"&&dashHeld>=DASH_HOLD_MS&&Math.abs(player.vx)>player.speed+.1){
     ctx.save();ctx.strokeStyle="#ffc17eaa";ctx.lineWidth=3;for(let i=0;i<4;i++){const y=player.y-12-i*18,x=player.x-cameraX-player.facing*32;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-player.facing*(22+i*7),y);ctx.stroke();}ctx.restore();
@@ -3105,14 +3308,14 @@ function drawUI(){
  const flowers=enemies.filter(e=>e.type==="flower");
  const flowerRemaining=flowers.filter(e=>e.alive).length;
  const flowersVisible=flowerRemaining>0&&flowers.some(e=>e.x>=cameraX-70&&e.x<=cameraX+W+70);
- const boss=enemies.find(e=>e.alive&&(e.type==="boss"||e.dounkos||e.type==="dounkos"||e.type==="unkoBoss")&&e.x>cameraX-70&&e.x<cameraX+W+70);
+ const boss=enemies.find(e=>e.alive&&(e.type==="boss"||e.dounkos||e.type==="dounkos"||e.type==="unkoBoss"||e.type==="copterBoss")&&e.x>cameraX-70&&e.x<cameraX+W+70);
  if(flowersVisible){
    hudPanel(645,78,302,43,"#f4b5de");
    ctx.font="15px RushText, sans-serif";ctx.fillStyle="#fff2d9";ctx.fillText("中ボス：お花畑",658,98);
    ctx.textAlign="right";ctx.fillText(flowerRemaining+" / "+flowers.length,933,98);ctx.textAlign="left";
    for(let i=0;i<flowers.length;i++){ctx.fillStyle=flowers[i].alive?"#f4a8dc":"#402b45";ctx.fillRect(658+i*46,106,40,7);}
  }
- if(boss){hudPanel(645,78,302,43,"#ff909e");ctx.font="12px RushDisplay, sans-serif";ctx.fillStyle="#ffdbe3";ctx.fillText(boss.type==="unkoBoss"?"中ボス：デカうん◯":boss.dounkos?(boss.awakened?"ドウンコス / PHASE II":"ドウンコス"):"BOSS",658,99);ctx.fillStyle="#43273c";ctx.fillRect(658,105,275,7);ctx.fillStyle="#ff7d9d";ctx.fillRect(658,105,275*clamp(boss.hp/boss.maxHp,0,1),7);}
+ if(boss){hudPanel(645,78,302,43,"#ff909e");ctx.font="12px RushDisplay, sans-serif";ctx.fillStyle="#ffdbe3";ctx.fillText(boss.type==="unkoBoss"?"中ボス：デカうん◯":boss.type==="copterBoss"?"ウンコプターロボ":boss.dounkos?(boss.awakened?"ドウンコス / PHASE II":"ドウンコス"):"BOSS",658,99);ctx.fillStyle="#43273c";ctx.fillRect(658,105,275,7);ctx.fillStyle="#ff7d9d";ctx.fillRect(658,105,275*clamp(boss.hp/boss.maxHp,0,1),7);}
  const pair=enemies.filter(e=>e.alive&&isChaseBoss(e));
   if(chaseStarted&&pair.length){
     hudPanel(645,78,302,82,"#ffcf70");
@@ -3140,7 +3343,7 @@ function render(){
   drawBossLasers();
   drawMagicShots();
   drawVoiceFog();drawVoiceAttacks(false);
-  drawKireCompanion();drawSprite(player,false);
+  drawStage7Copter();drawKireCompanion();drawSprite(player,false);
   drawShots();
   drawVoiceAttacks(true);drawSpellEffects();
   drawEnemyShots();

@@ -31,7 +31,12 @@ try{
  const check=async(expr,msg)=>{if(!await state(expr))throw Error(msg+' '+JSON.stringify(await ev('({mode,stageIndex,now:performance.now(),clearInputUnlockAt,padMenuHeld,padUpperHeld,padIdentity,pad:window.__pad?.buttons.map(b=>b.pressed)})')));};
  await load(932,430,true);await tap('action');
  await ev('debugMode=true;debugStartStage(1,true);enemies=[];level.platforms=[{x:0,y:455,w:5200,h:85}];player.x=1500;player.y=455;player.onGround=true;player.inv=100000;');
- await setupPad();
+ await check('stage6SupportInterval()===1500','touch support default');
+ await key('keyDown','ArrowRight','ArrowRight');await pause();await check('stage6SupportInterval()===2016','physical keyboard normal support');
+ await key('keyUp','ArrowRight','ArrowRight');await pause();await check('stage6SupportInterval()===2016','keyboard mode persists while neutral');
+ const aidStick=await center('stick');await touch('touchStart',[{x:aidStick.x-30,y:aidStick.y,id:1}]);await pause();await touch('touchEnd',[]);await pause();await check('stage6SupportInterval()===1500','touch resumes assist');
+ await setupPad();await check('stage6SupportInterval()===2016','connected neutral gamepad normal support');
+ console.log('PASS Stage 6 touch assistance input classification');
  // Actual browser touch and keyboard events plus a simulated Standard Gamepad API.
  const a=await center('stick'), left={x:a.x-30,y:a.y,id:1},right={x:a.x+30,y:a.y,id:1};
  await touch('touchStart',[left]);await pause();await check('keys.arrowleft&&!keys.arrowright','touch left');
@@ -114,6 +119,27 @@ try{
 
  // Read actual canvas pixel from red HUD; no gradient/white outline in interior.
  const red=await ev('(()=>{const c=document.createElement("canvas").getContext("2d");new Function("ctx","return ("+drawHudHeart.toString()+")")(c)(64,34,true);return Array.from(c.getImageData(64,33,1,1).data)})()');assert.deepEqual(red,[255,0,0,255]);await image('red-hud');
+ // Real mobile HUD bounds, touch-control rectangles and airborne sprite artwork.
+ for(const [width,height,mobile] of [[932,430,true],[480,270,true],[1280,800,false]]){
+   await load(width,height,mobile);
+   if(!mobile)await check('stage6SupportInterval()===2016','desktop normal support');
+   for(const zoom of [.78,.58]){
+     const r=await ev(`(()=>{debugMode=true;debugStartStage(6,true);mode="visual-snapshot";tank6.zoom=${zoom};cameraX=1000;player.x=1450;player.y=tank6Pose(player.x).y;tank6.drones=[{x:1250,y:55,kind:"ufo",hp:6,phase:0,age:0,dead:null,mark:0},{x:1450,y:155,kind:"wisp",hp:1,phase:0,age:0,dead:null,mark:0},{x:1650,y:243,kind:"ufo",hp:6,phase:0,age:0,dead:null,mark:0}];
+       const panels=[],old=hudPanel;try{hudPanel=(x,y,w,h,accent)=>{const m=ctx.getTransform();panels.push({x:m.a*x+m.e,y:m.d*y+m.f,w:m.a*w,h:m.d*h});old(x,y,w,h,accent);};renderTank6();}finally{hudPanel=old;}
+       const b=canvas.getBoundingClientRect(),controls=["stick","shot","voice"].map(id=>document.getElementById(id)).filter(e=>!e.hidden&&getComputedStyle(e).visibility!=="hidden").map(e=>{const c=e.getBoundingClientRect();return{x:(c.left-b.left)*W/b.width,y:(c.top-b.top)*H/b.height,w:c.width*W/b.width,h:c.height*H/b.height};}).filter(c=>c.w>0&&c.h>0);
+       const sky=tank6.drones.map(d=>({top:tank6ViewY(tank6.zoom)+(d.y-45)*tank6.zoom,bottom:tank6ViewY(tank6.zoom)+(d.y+45)*tank6.zoom}));return {panels,controls,sky};})()`);
+     assert.equal(r.panels.length,2);
+     if(mobile){
+       assert(r.controls.length>=2,JSON.stringify(r));
+       assert(r.panels.every(p=>p.x>=269&&p.x+p.w<=691&&p.y>=379&&p.y+p.h<=540),JSON.stringify(r));
+       const overlap=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+       assert(r.panels.every(p=>r.controls.every(c=>!overlap(p,c))),JSON.stringify(r));
+       assert(r.sky.every(g=>g.top>=0&&g.bottom<380),JSON.stringify(r));
+       await image('stage6-hud-'+width+'-'+String(zoom).replace('.',''));
+     }else assert(r.panels[0].x===13&&r.panels[0].y===12&&r.panels[1].x===646&&r.panels[1].y===12,JSON.stringify(r));
+   }
+ }
+ console.log('PASS Stage 6 HUD: mobile control gap / visible three sky rows at both zooms, desktop HUD unchanged');
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  console.log('PASS Chrome mobile-equivalent: priority, multi-input releases, dead zone, d-pad, jump/shot, pause/capture, disconnect, voice preemption, stale key, title focus, gamepad title entry, pure-red HP');
 }finally{if(ws)ws.close();p.kill();}

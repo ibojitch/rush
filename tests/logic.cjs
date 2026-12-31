@@ -45,7 +45,7 @@ assert.equal(run('shotItemState'),'pending');run('resetLevel();mode="playing";ke
 assert.equal(run('typeof sfx.shotUnlock'),'function');
 assert.equal(run('typeof sfx.voiceAttack'),'function');
 assert.equal(run('typeof RushSound.resetMusic'),'function');
-assert(html.includes('<script src="audio.js?v=0.96"></script>'));assert(!gameCode.includes('createOscillator'));assert(!gameCode.includes('createBufferSource'));
+assert(html.includes('<script src="audio.js?v=0.97"></script>'));assert(!gameCode.includes('createOscillator'));assert(!gameCode.includes('createBufferSource'));
 run('audio();sfx.shot();RushSound.updateMusic({dt:200,player:{starTime:0},theme:{notes:[261.63,329.63,392,523.25,440]},stageIndex:0})');assert(audioStats.oscillators>0);const audioCount=audioStats.oscillators;run('RushSound.setMuted(true);sfx.jump()');assert.equal(audioStats.oscillators,audioCount);run('RushSound.setMuted(false)');
 run('stompKills=0;koeItemState="pending";shotItemState="pending"');assert(run('gameOverHintCandidates(false)').includes('敵は 上からふみつけて たおすことができるぞ'));assert(!run('gameOverHintCandidates(false)').some(h=>h.includes('ボタンをおす長さ')));assert(run('gameOverHintCandidates(false)').some(h=>h.includes('芋')));
 run('stompKills=1;koeItemState="collected";shotItemState="collected"');assert(!run('gameOverHintCandidates(true)').some(h=>h.includes('ふみつけて')));assert(run('gameOverHintCandidates(true)').some(h=>h.includes('ボタンをおす長さ')));assert(run('gameOverHintCandidates(true)').some(h=>h.includes('強い声')));
@@ -140,7 +140,7 @@ const enterClear=()=>run('stageIndex=0;resetLevel();mode="playing";player.x=leve
  for(const key of ['z','i','x',' ']){enterClear();run('clearInputUnlockAt=performance.now()+1');clearKey(key);assert.equal(run('mode'),'clear');run('clearInputUnlockAt=performance.now()');clearKey(key,true);assert.equal(run('mode'),'clear');clearKey(key);assert.equal(run('mode'),'playing');assert.equal(run('stageIndex'),1);}
  console.log('PASS: clear menu single action, 1000ms guard, no key repeats, immediate Enter, Z/I/X/Space, hidden retry inert');
 run('stageIndex=0;totalIbo=0;stageStartIbo=0;resetLevel();mode="playing"');
-for(let i=0;i<10;i++){if(i===1)run('enemies.filter(e=>e.type==="flower").forEach(e=>defeatEnemy(e))');if(i===2)run('defeatEnemy(enemies.find(e=>e.type==="unkoBoss"))');if(i===3)run('defeatEnemy(enemies.find(isChaseBoss));updateChaseDefeat(chaseDefeatTotal())');if(i===4||i===9)run('enemies.find(e=>e.type==="boss").alive=false');if(i===5)run('tank6.bossHp=0');run('player.x=level.goalX+1;player.y=455;update(16.6667)');if(i===5)run('advanceTank6Campfire(TANK6_CAMPFIRE_TOTAL);clearInputUnlockAt=0');assert.equal(run('mode'),'clear');el('action').click();assert.equal(run('stageIndex'),(i+1)%10);run('render()');}
+for(let i=0;i<10;i++){if(i===1)run('enemies.filter(e=>e.type==="flower").forEach(e=>defeatEnemy(e))');if(i===2)run('defeatEnemy(enemies.find(e=>e.type==="unkoBoss"))');if(i===3)run('defeatEnemy(enemies.find(isChaseBoss));updateChaseDefeat(chaseDefeatTotal())');if(i===4||i===9)run('enemies.find(e=>e.type==="boss").alive=false');if(i===5)run('tank6.bossHp=0');if(i===6)run('defeatEnemy(enemies.find(e=>e.type==="copterBoss"))');run('player.x=level.goalX+1;player.y=455;update(16.6667)');if(i===5)run('advanceTank6Campfire(TANK6_CAMPFIRE_TOTAL);clearInputUnlockAt=0');assert.equal(run('mode'),'clear');el('action').click();assert.equal(run('stageIndex'),(i+1)%10);run('render()');}
 run('muted=true;stageIndex=0;resetLevel();player.x=level.goalX+1;mode="playing";update(16.6667)');el('action').click();assert.equal(run('muted'),true);
 run('muted=false;stageIndex=0;resetLevel();player.x=level.goalX+1;mode="playing";update(16.6667)');el('action').click();assert.equal(run('muted'),false);
 run('togglePause()');assert.equal(run('mode'),'paused');const x=run('player.x');run('keys.arrowright=true;update(16.6667)');assert.equal(run('player.x'),x);el('action').click();assert.equal(run('mode'),'playing');
@@ -303,7 +303,7 @@ for(let stage=1;stage<10;stage++){
 }
 // Stage 2 flower field, stage 5 original boss, stage 10 final boss.
 for(let i=0;i<10;i++){
-  assert.equal(run(`buildLevel(${i}).bossGate!==null`),i===1||i===2||i===3||i===4||i===5||i===9);
+  assert.equal(run(`buildLevel(${i}).bossGate!==null`),i===1||i===2||i===3||i===4||i===5||i===6||i===9);
   assert.equal(run(`buildLevel(${i}).enemySpawns.filter(e=>e.type==="boss"||e.type==="dounkos").length`),i===4||i===9?1:0);
 }
 const path=require('path');
@@ -891,7 +891,7 @@ assert(run('tank6.arcs.length===0&&groundSurfaceAt(level.platforms,800)>oldGroun
 run('player.x=level.goalX+5;update(0)');assert(run('mode==="playing"&&player.x<=level.bossGate'));
 run('player.x=3500;keys.arrowup=true;update(100);clearKeys()');assert(run('tank6.angle>30&&tank6.started'));
 run('togglePause();var localClock=tank6.elapsed;update(1000)');assert(run('tank6.elapsed===localClock'));run('togglePause()');
-assert(run('tank6Zones().slice(0,3).map(z=>z.damage).join(",")==="10,2,1"&&tank6Zones().filter(z=>z.kind==="barrel").length===8'));
+assert(run('tank6Zones().slice(0,3).map(z=>z.damage).join(",")==="10,5,3"&&tank6Zones().filter(z=>z.kind==="barrel").length===8'));
 assert(run('tank6CoreColor(100)!==tank6CoreColor(0)'));
 run('tank6.bossHp=0;player.x=level.goalX+5;update(0)');assert.equal(run('mode'),'campfire');run('advanceTank6Campfire(TANK6_CAMPFIRE_TOTAL);clearInputUnlockAt=0');assert.equal(run('mode'),'clear');el('action').click();
 assert(run('stageIndex===6&&tank6===null&&!tank6On()&&mode==="playing"'));

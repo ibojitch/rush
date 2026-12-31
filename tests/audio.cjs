@@ -1,11 +1,11 @@
 const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict"),{test}=require("node:test");
 const source=fs.readFileSync(require("node:path").join(__dirname,"../audio.js"),"utf8");
 function fixture(capability="probably",playResult="ok"){
- const count={osc:0,created:0,plays:0},media=[];
+ const count={osc:0,created:0,plays:0},media=[],gains=[];
  const param=()=>({value:0,setValueAtTime(){},exponentialRampToValueAtTime(){}}),node=()=>({connect(){}});
  class AC{
   constructor(){this.currentTime=0;this.sampleRate=48000;this.state="running";}
-  createGain(){return {...node(),gain:param()}} createDynamicsCompressor(){return node()} createDelay(){return {...node(),delayTime:param()}}
+  createGain(){const gain=param();gains.push(gain);return {...node(),gain}} createDynamicsCompressor(){return node()} createDelay(){return {...node(),delayTime:param()}}
   createOscillator(){count.osc++;return {...node(),detune:param(),frequency:param(),start(){},stop(){}}}
   createBiquadFilter(){return {...node(),frequency:param()}}
   createBuffer(_,n){return {getChannelData:()=>new Float32Array(n)}} createBufferSource(){return {...node(),start(){}}} resume(){}
@@ -20,7 +20,7 @@ function fixture(capability="probably",playResult="ok"){
  const context={Audio:Media,AudioContext:AC,Math,Promise,addEventListener(){}};
  vm.createContext(context);vm.runInContext(source,context);
  const a=context.RushSound,update=(stageIndex=2,starTime=0,dt=200)=>a.updateMusic({dt,stageIndex,player:{starTime},theme:{notes:[261,329,392,523,440]}});
- return {a,update,count,media};
+ return {a,update,count,media,gains};
 }
 const flush=()=>new Promise(r=>setImmediate(r));
 test("stage-specific lazy playback, pause, mute, star, rewind",async()=>{
@@ -96,4 +96,29 @@ test("campfire switches to existing stage 3 recording at 60% of normal BGM and s
  a.setPlaying(false,5);assert(camp.paused);
  a.resetMusic(true);a.setPlaying(true,6);assert(camp.paused&&camp.currentTime===0);
  a.resetMusic(true);a.setPlaying(true,2);await flush();assert.equal(media.at(-1).volume,normalVolume);
+});
+
+test("stage7 loop, victory one-shot, pause, 2s gap and slow procedural fade",async()=>{
+ const {a,update,count,media,gains}=fixture();a.audio();a.setPlaying(true,6);await flush();
+ const loop=media[0];assert.match(loop.src,/stage07-bgm[.]ogg/);assert(loop.loop&&!loop.paused);
+ a.stage7Victory();await flush();assert(loop.paused);assert.equal(media.length,2);
+ const logo=media[1];assert.match(logo.src,/stage07-victory[.]ogg/);assert(!logo.loop&&!logo.paused);
+ a.stage7Victory();await flush();assert.equal(media.length,2);
+ const osc=count.osc;update(6,0,100);assert.equal(count.osc,osc);assert.equal(gains[1].value,0);
+ a.setPlaying(false,6);assert(logo.paused);
+ a.setPlaying(true,6);await flush();assert(!logo.paused);
+ a.setMuted(true);assert(logo.muted);a.setMuted(false);assert(!logo.muted);
+ a.setPlaying(false,6,false,false,true);assert(!logo.paused); // clear screen may play the logo
+ a.setPlaying(true,6);logo.handlers.ended();assert(logo.paused);
+ update(6,0,1999);assert.equal(count.osc,osc);assert.equal(gains[1].value,0);
+ update(6,0,1);assert(count.osc>osc);assert(gains[1].value>0&&gains[1].value<.01);
+ update(6,0,1199);assert(Math.abs(gains[1].value-.36)<.001);
+ update(6,0,1200);assert.equal(gains[1].value,.72);
+ assert(loop.paused);a.resetMusic(true);assert.equal(logo.currentTime,0);assert.equal(gains[1].value,.72);
+ a.setPlaying(true,6);await flush();assert(!loop.paused);assert.equal(loop.currentTime,0);
+});
+test("stage7 logo media error falls back, stage transition clears victory",async()=>{
+ const {a,update,media,count}=fixture();a.audio();a.setPlaying(true,6);await flush();a.stage7Victory();await flush();const logo=media[1];
+ logo.handlers.error();assert(logo.paused);const n=count.osc;update(6,0,1999);assert.equal(count.osc,n);update(6,0,1);assert(count.osc>n);
+ a.resetMusic(true);a.setPlaying(true,6);await flush();a.stage7Victory();await flush();const later=media.at(-1);a.setPlaying(true,7);assert(later.paused&&later.currentTime===0);
 });

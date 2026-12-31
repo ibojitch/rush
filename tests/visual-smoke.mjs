@@ -414,7 +414,7 @@ try{
  await load(1280,800,false);
  for(let stage=1;stage<=10;stage++){
    await ev('debugMode=true;debugStartStage('+stage+',true);mode="visual-snapshot";player.x=level.goalX-245;player.y=FLOOR_Y;cameraX=clamp(player.x-W*.36,0,WORLD_W-W);goalPulse=720;render()');
-   const locked=[2,3,4,5,6,10].includes(stage);
+   const locked=[2,3,4,5,6,7,10].includes(stage);
    assert(await ev('bossAlive()==='+locked+'&&(level.bossGate!==null)==='+locked+'&&level.goalX===5050'));
    if(stage===1||stage===10)await image('goal-stage'+stage+(locked?'-locked':'-open'));
    if(locked){await ev('enemies.forEach(e=>e.alive=false);if(tank6On())tank6.bossHp=0;render()');assert(await ev('!bossAlive()&&level.bossGate===level.goalX-70'));if(stage===10)await image('goal-stage10-open');}

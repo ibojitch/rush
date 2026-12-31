@@ -54,19 +54,19 @@ function tank6PilotBox(){
 function tank6Zones(){
  const pose=tank6Pose(tank6.bossX),s=TANK6_SCALE;
  // These are cartoon sprite regions, not physical component models.
- const zones=[{kind:"core",damage:10,...tank6RotatedBox(pose,-58*s,-130*s,110*s,41*s)},{kind:"pod",damage:2,...tank6RotatedBox(pose,47*s,-133*s,66*s,45*s)},{kind:"body",damage:1,...tank6RotatedBox(pose,-141*s,-98*s,282*s,98*s)}];
+ const zones=[{kind:"core",damage:10,...tank6RotatedBox(pose,-58*s,-130*s,110*s,41*s)},{kind:"pod",damage:5,...tank6RotatedBox(pose,47*s,-133*s,66*s,45*s)},{kind:"body",damage:3,...tank6RotatedBox(pose,-141*s,-98*s,282*s,98*s)}];
  // Include the decorative protruding silhouette in the ordinary arcade sprite overlap.
  const art=tank6ArtworkTip(true),q=art.pivot;
  for(let n=1;n<=8;n++){
    const u=n/8,x=q.x+(art.x-q.x)*u,y=q.y+(art.y-q.y)*u,r=11*s;
-   zones.push({kind:"barrel",damage:1,x:x-r,y:y-r,w:r*2,h:r*2});
+   zones.push({kind:"barrel",damage:3,x:x-r,y:y-r,w:r*2,h:r*2});
  }
  return zones;
 }
 function tank6Effect(x,y,color,type="pop"){tank6.effects.push({x,y,color,type,age:0,seed:++tank6.fxSeed});}
 function tank6UseEnergy(amount){
  if(player.dead||!tank6)return;
- tank6.energy=Math.max(0,tank6.energy-amount);
+ tank6.energy=Math.max(0,Math.round((tank6.energy-amount)*10)/10);
  if(tank6.energy===0){
    tank6Effect(player.x,player.y-56,"#ffbd85","playerBig");
    sfx.hit();player.dead=true;player.vx=0;deathDeadline=performance.now()+DEATH_DELAY_MS;setMode("dying");
@@ -78,7 +78,7 @@ function tank6MoveEnergy(distance){
 }
 function tank6Harm(amount=5){
  if(player.inv>0||player.starTime>0||player.dead)return;
- player.inv=1200;sfx.hit();tank6Effect(player.x,player.y-90,"#ff7398");tank6UseEnergy(amount);
+ player.inv=1200;sfx.hit();tank6Effect(player.x,player.y-90,"#ff7398");tank6UseEnergy(stage6TouchAssist()?amount/1.25:amount);
 }
 function tank6MaybeSupply(x,y){
  if(!tank6||Math.random()>=.10)return false;
@@ -387,7 +387,7 @@ function updateTank6(dt){
   tank6BossEncore(a);
   a.enemyClock+=dt;a.droneClock+=dt;
   if(a.enemyClock>=3100){a.enemyClock=0;tank6NewArc(true);}
-  if(a.rescue.joined&&a.droneClock>=2200&&a.drones.filter(d=>d.dead===null).length<2){a.droneClock=0;const n=a.nextDrone++,homeX=3540+(n%2)*700,top=-(H*(1-a.zoom)-(isTouchInterface()?160:0))/a.zoom-115;const fromX=n%2?Math.max(homeX+160,cameraX+W/a.zoom+125):homeX;const fromY=n%2?100:Math.min(-115,top);a.drones.push({x:fromX,y:fromY,homeX,fromX,fromY,phase:n*.9,age:0,dead:null,mark:-1400,kind:n%2?"ufo":"wisp",spark:n%4===2,hp:n%2?6:1});}
+  if(a.rescue.joined&&a.droneClock>=2200&&a.drones.filter(d=>d.dead===null).length<2){a.droneClock=0;const n=a.nextDrone++,homeX=3540+(n%2)*700,top=-(tank6ViewY(a.zoom))/a.zoom-115;const fromX=n%2?Math.max(homeX+160,cameraX+W/a.zoom+125):homeX;const fromY=n%2?100:Math.min(-115,top);a.drones.push({x:fromX,y:fromY,homeX,fromX,fromY,phase:n*.9,age:0,dead:null,mark:-1400,kind:n%2?"ufo":"wisp",spark:n%4===2,hp:n%2?6:1});}
  }
  for(const d of a.drones){
   if(d.dead!==null)continue;
@@ -536,8 +536,10 @@ function tank6DrawGoal(a){
  ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="bold 17px RushText,sans-serif";ctx.fillStyle=accent;ctx.fillText(locked?"LOCKED":"OPEN",0,-59);
  ctx.restore();
 }
+// Shared vertical projection for the Stage 6 scene and off-screen sprite entrances.
+function tank6ViewY(zoom,touch=isTouchInterface()){return H*(1-zoom)-(touch?120:0);}
 function renderTank6(){
- const a=tank6,zoom=a.zoom,vy=H*(1-zoom)-(isTouchInterface()?160:0);
+ const a=tank6,zoom=a.zoom,vy=tank6ViewY(zoom);
  tank6DrawAtmosphere(a);tank6DrawVolcano(a);
  ctx.save();ctx.translate(-cameraX*zoom,vy);ctx.scale(zoom,zoom);
  const view=W/zoom;
@@ -658,7 +660,10 @@ function renderTank6(){
    if(fx&&e.type==="air")fx.drawSAM(ctx,e.x,e.y-140*u,{angle:-Math.PI/2,scale:.65,time:a.elapsed/1000,trail:true});ctx.restore();
  }
  ctx.restore();
- hudPanel(13,12,420,101,"#82e3b6");ctx.fillStyle="#f4fff8";ctx.font="14px RushText,sans-serif";ctx.fillText("ENERGY  "+a.energy+" / 100",25,33);
+ const touchHud=isTouchInterface();
+ // Keep the mobile sky clear: the center-bottom gap between physical-size touch controls is reserved for status.
+ ctx.save();if(touchHud)ctx.translate(257,409);
+ hudPanel(13,12,420,101,"#82e3b6");ctx.fillStyle="#f4fff8";ctx.font="14px RushText,sans-serif";ctx.fillText("ENERGY  "+Math.ceil(a.energy)+" / 100",25,33);
  ctx.fillStyle="#263943";ctx.fillRect(25,40,393,12);ctx.fillStyle=a.energy>50?"#72e5b1":a.energy>20?"#ffd15c":"#ff5960";ctx.fillRect(25,40,393*a.energy/100,12);
  ctx.fillText("SCORE "+totalScore+"  |  IBO-06     "+Math.round(a.angle)+"°",25,67);
  // Both player cooldown gauges belong with the player's ENERGY, not enemy HP.
@@ -669,8 +674,15 @@ function renderTank6(){
    ctx.fillStyle=charge>=1?"#83efac":"#ff243e";ctx.fillRect(barX,81,w*charge,14);
    ctx.strokeStyle="#bea9d9";ctx.lineWidth=1;ctx.strokeRect(barX,81,w,14);
  }
- hudPanel(646,12,301,60,"#c8a2ff");ctx.font="14px RushText,sans-serif";ctx.fillStyle="#eef0ff";
- ctx.fillText("STAGE 06  "+themes[stageIndex].name,658,28);ctx.fillText("ENEMY "+a.bossHp+" / 100",658,44);
- ctx.fillStyle="#4c3a62";ctx.fillRect(658,50,277,11);ctx.fillStyle=tank6CoreColor(a.bossHp);ctx.fillRect(658,50,277*a.bossHp/100,11);
+ ctx.restore();
+ if(touchHud){
+   hudPanel(270,380,420,38,"#c8a2ff");ctx.font="14px RushText,sans-serif";ctx.fillStyle="#eef0ff";
+   ctx.fillText("STAGE 06  "+themes[stageIndex].name,282,397);ctx.fillText("ENEMY "+a.bossHp+" / 100",548,397);
+   ctx.fillStyle="#4c3a62";ctx.fillRect(282,403,396,8);ctx.fillStyle=tank6CoreColor(a.bossHp);ctx.fillRect(282,403,396*a.bossHp/100,8);
+ }else{
+   hudPanel(646,12,301,60,"#c8a2ff");ctx.font="14px RushText,sans-serif";ctx.fillStyle="#eef0ff";
+   ctx.fillText("STAGE 06  "+themes[stageIndex].name,658,28);ctx.fillText("ENEMY "+a.bossHp+" / 100",658,44);
+   ctx.fillStyle="#4c3a62";ctx.fillRect(658,50,277,11);ctx.fillStyle=tank6CoreColor(a.bossHp);ctx.fillRect(658,50,277*a.bossHp/100,11);
+ }
  drawTank6AllyOverlay(a,vy);
 }

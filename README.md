@@ -325,3 +325,35 @@ Stage 4: linked runner (10 HP) and runaway toilet (12 HP), chase/jump/sky respaw
 - Falling volcanic obstacles disappear when they overlap the existing action sprites. No change to the existing selection logic. Wreck terrain rise is 5 pixels; ordinary rocks and terrain limits are unchanged.
 - Versioned Stage 6 script links prevent older cached artwork from mixing with this release.
 - Release QA (2026-12-31): the owner confirmed the newest local Stage 6 clear and approved publishing. Stage 10 gameplay source is unchanged from the previously owner-verified v0.95. Both old fixed-input clear diagnostics remain failing when run without substitution; `RUSH_MANUAL_CLEAR_STAGES=6,10` explicitly skips only those two checks and does not count them as automated passes.
+
+
+## v0.97 - Stage 6 touch accessibility and Stage 7 boss
+
+### Stage 6 touch-interface layout and accessibility
+
+- Keep the existing 960 x 540 logical canvas. On coarse-pointer/touch screens, reserve the left and right bottom corners for the existing controls and place both status panels in the bottom-center gap (x=270..690, y=380..522). Keep desktop HUD positions unchanged.
+- Use `tank6ViewY(zoom, touch)` as the single vertical projection for the main scene and sprite entrances. Touch offset is 120 logical pixels; desktop has no subtraction. Changing camera zoom, offset, HUD size or CSS controls independently can hide airborne sprites or cover controls. Check both .78 and .58 zoom, including dense three-row sprite scenes and 932x430 / 480x270 landscape viewports.
+- The Stage 6 companion support interval is 1.5 seconds for touch operation only, 2.016 seconds for keyboard/connected standard gamepad. Touch-only defense is 1.25x (damage divided by 1.25; precise tenths of ENERGY, integer HUD). Movement energy cost is unchanged. The single boss half-health reinforcement event is consumed without spawning on touch operation, even if input later switches. The Stage 7 onward companion logic is not modified.
+- A desktop-sized screenshot alone is not a mobile visibility test. `tests/input-smoke.mjs` checks actual Chrome layout and input substitutes. Real-phone playability still needs manual QA.
+
+- Stage 6 boss arcade scoring for all input types: core 10, side module 5, hull and remaining parts 3.
+
+### Stage 7 boss
+- Unkocopter Robot: 12 HP; 4-frame left/right walk and 6-frame hatch animation. The supplied 128x192 and 192x192 cells use the same 0.66 draw scale. The supplied 128x128 propeller atlas is drawn at 50.82px per cell (+10% over 46.2px).
+- Stage-specific authored cartoon paths, up to twenty cartoon sprites (including off-screen sprites); Kire companion is stunned for 3 seconds on contact. The gate is locked until the boss is defeated. No changes to other stages' characters.
+
+- Robot reuses the player barrier visual: blocks game damage for 1.2s when approached, with 2.8s recovery. Guard interrupts an unfinished hatch animation when the player gets close; 2.8s recovery remains. Stun stars orbit above the companion.
+
+- Stage 7 uses authored two-dimensional art regions for varied curved sprite animation; an ibo shot overlapping a flying sprite removes it. The robot barrier itself still expires by time.
+
+- Three standby sprites wait in the stage 7 sky once per attempt; their 120-second lifetime begins when the encounter starts. Timed expiry displays a cartoon burst.
+
+- From stage 7 onward, ordinary enemy sprite contact with Kire causes a 1-second stun; copter contact causes 3 seconds. Existing longer stun time is retained. Stage 6 remains unchanged.
+
+- Stage 7 music: supplied Game Loop MP3 trimmed to 1.600–34.000s (32.4s loop); supplied victory logo (10.68s) plays once on boss defeat; 2s gap and 2.4s fade into procedural stage music. Both assets Opus 64kbps. Pause/retry/stage transition retain the existing music lifecycle.
+
+- Close-range front-side panic animation uses 600ms hatch timing and a straight, non-rising cartoon sprite sequence. Global sprite cap 20 checked both before and after hatch animation.
+
+- On reaching the boss-side stretch, pre-existing left-side airborne sprites can take a staged rear sweep (up to two at once, staggered by 1.2s), then return to their normal cartoon animation. No extra sprites are spawned by the cue.
+
+- Release QA (2027-01-01): 22 individual tests, general logic regression, Chrome input/visual regression and dedicated Stage 7 visual/audio browser suites passed. The legacy Stage 6 and 10 fixed-input clear checks used the previously approved manual QA substitution; they reported SKIP. A complete unassisted Stage 7 human clear of this exact revision was not confirmed; the owner was informed and explicitly approved this Push.

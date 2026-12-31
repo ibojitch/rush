@@ -8,7 +8,7 @@ function resetTank6Ally(a){
 // Scripted enemy sprite waves for the staged rescue cut-in. All positions
 // are fixed screen-art slots; no actual drone behavior or flight model.
 function tank6RescueWave(a,count,offset=0,leftEntry=false){
- const top=-(H*(1-a.zoom)-(isTouchInterface()?160:0))/a.zoom-115,view=W/a.zoom;
+ const top=-(tank6ViewY(a.zoom))/a.zoom-115,view=W/a.zoom;
  for(let i=0;i<count;i++){
    const homeX=clamp(cameraX+view*(leftEntry ? .10+.40*(i+.5)/count : .25+.58*(i+.5)/count),90,TANK6_LAYOUT.worldWidth-90);
    const fromX=leftEntry?cameraX-125-i*75:homeX;
@@ -19,7 +19,8 @@ function tank6RescueWave(a,count,offset=0,leftEntry=false){
 // One-shot second-half game event. Reusing the existing sprite entrance animation.
 function tank6BossEncore(a){
  if(a.bossEncore||!a.started||a.bossHp<=0||a.bossHp>50)return;
- a.bossEncore=true;tank6RescueWave(a,2,20,true);
+ a.bossEncore=true;
+ if(!stage6TouchAssist())tank6RescueWave(a,2,20,true);
 }
 function updateTank6Ally(dt){
  const a=tank6,r=a.rescue;if(!r||player.dead)return;
@@ -60,7 +61,7 @@ function updateTank6Ally(dt){
    // Never trigger on scenery, loose rocks, wrecks or lingering obstacle art.
    const enemy=a.drones.find(o=>o.dead===null&&(o.kind==="wisp"||o.kind==="ufo")&&visible(o));
    if(enemy){
-     k.nextSupport=a.elapsed+2016;k.showUntil=a.elapsed+520;k.launchAt=a.elapsed+260;k.effectAt=a.elapsed+720;k.launchArt=null;k.effect={kind:"wisp",sprite:enemy};
+     k.nextSupport=a.elapsed+stage6SupportInterval();k.showUntil=a.elapsed+520;k.launchAt=a.elapsed+260;k.effectAt=a.elapsed+720;k.launchArt=null;k.effect={kind:"wisp",sprite:enemy};
    }
  }
  if(k.effect&&(k.effect.sprite.dead!==null||!a.drones.includes(k.effect.sprite))){k.effect=null;k.launchArt=null;k.showUntil=0;}
