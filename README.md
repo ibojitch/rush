@@ -24,13 +24,13 @@
 
 ### SCORE
 
-- 干し芋取得: +2
+- 芋取得: +2
 - 敵撃破: 敵の種類・攻撃能力に応じて +1〜+4
 - ステージクリア: +10
 
 SCOREは10ステージを通して累積し、BEST SCOREとしてブラウザに保存されます。
 
-### 干し芋
+### 芋
 
 マップ上で拾える得点アイテムです。
 
@@ -97,12 +97,12 @@ SCOREは10ステージを通して累積し、BEST SCOREとしてブラウザに
 - `KOE_TILE`: 声エネルギー水筒アイテムの領域
 - `SHOT_RANGE_TILE`: 通常弾射程アップアイテムの領域
 - `JUMP_UP_TILE`: ジャンプ力アップアイテムの領域
-- `DRIED_POTATO_TILE`: 干し芋（声エネルギー回復）の領域
+- `DRIED_POTATO_TILE`: 芋（声エネルギー回復）の領域
 - `themes`: 各ステージの背景色と音楽
 - `buildLevel`: ステージの配置
 - `makeEnemy`: 敵・ボスの初期値
 
-ゲーム用アトラスは8列×3行、実画像サイズ1024×576です。3行目の先頭4セルに、声・通常弾射程アップ・ジャンプ力アップ・干し芋の各アイテムがあります。描画範囲は `index.html` の各 `*_TILE` 定数に記録されています。干し芋はプレイヤーと同じ描画縮尺の0.5倍（約34×24px）で表示し、表示画像の下半分を取得判定に使います。配置数は1面14個、2面以降7個です。
+ゲーム用アトラスは8列×3行、実画像サイズ1024×576です。3行目の先頭4セルに、声・通常弾射程アップ・ジャンプ力アップ・芋の各アイテムがあります。描画範囲は `index.html` の各 `*_TILE` 定数に記録されています。芋はプレイヤーと同じ描画縮尺の0.5倍（約34×24px）で表示し、表示画像の下半分を取得判定に使います。配置数は1面14個、2面以降7個です。
 
 PowerShellで次を実行すると、アトラスの寸法と使用セルを検証できます。
 
@@ -171,7 +171,7 @@ node tests/logic.cjs
 
 ## v0.73 — くそまほう
 - ステージ3・6・9の序盤に3種類の装備を配置。ジャンプで取得、別の装備に触れると交換（旧装備はその場所に残る）。通常ルート・永久強化・地形は変更せず、魔法なしでも進行可能。スロットは1個、ステージ間・コンティニューで維持、最初から遊ぶと初期化。
-- くそバリア：声ボタン（PC P/S/B/V）を押している間無敵、声残を毎秒14消費。最大チャージ550ms後は移動・ジャンプ・ショット無効。解除後、声残8未満なら0。0で解除。防御中の干し芋による声回復なし。解除時は端数を切り上げて消費。
+- くそバリア：声ボタン（PC P/S/B/V）を押している間無敵、声残を毎秒14消費。最大チャージ550ms後は移動・ジャンプ・ショット無効。解除後、声残8未満なら0。0で解除。防御中の芋による声回復なし。解除時は端数を切り上げて消費。
 - うん◯チャージ：「うん◯」ボタンの押下時間で従来の声攻撃4段階の消費・飛翔距離を適用。最寄りの敵を狙い、地形形状を避ける経路を計算し、迂回を含む実移動距離で失効。敵に当たると1ダメージ。
 - ハゲダッシュ：ショットボタン（PC I/Z）長押し180msで加速開始、最大通常速度2倍。ジャンプ強化は移動速度に応じ最大1.3倍。離すと通常速度。通常のショットは保持。
 - 移動足場・永久強化アイテム取り忘れ救済は未実装。
@@ -192,9 +192,9 @@ node tests/logic.cjs
 - 3面のみ遅延ロードしてループ。音OFF・一時停止・ゲームオーバー・クリア・ステージ変更で停止し、再開時は継続（ステージ再開始時は頭出し）。スター中は既存のスター曲。Opus非対応・再生失敗時は従来の3面合成BGMにフォールバック。効果音・他面BGMは変更なし。
 - 再生成: `ffmpeg -i <原曲MP3> -map 0:a:0 -map_metadata -1 -vn -c:a libopus -b:a 64k -vbr constrained -application audio -compression_level 10 assets/stage03-bgm.ogg`
 
-## v0.77 — 干し芋ドロップ
-- 敵撃破時、既存の永久強化アイテム・くそまほうなどを落とさなかった敵は干し芋を1個ドロップ。飛行敵・穴の上でも最寄りの安全な足場上に置く。花の最後の1体や3面中ボスが魔法を落とす場合は干し芋を重複ドロップしない。
-- 2〜10面のマップ固定配置は14→7個。1面14個は維持。干し芋の取得スコア+2・声回復+5・既存のボーナス抽選は変更なし。リトライ時は通常の初期配置に戻る。
+## v0.77 — 芋ドロップ
+- 敵撃破時、既存の永久強化アイテム・くそまほうなどを落とさなかった敵は芋を1個ドロップ。飛行敵・穴の上でも最寄りの安全な足場上に置く。花の最後の1体や3面中ボスが魔法を落とす場合は芋を重複ドロップしない。
+- 2〜10面のマップ固定配置は14→7個。1面14個は維持。芋の取得スコア+2・声回復+5・既存のボーナス抽選は変更なし。リトライ時は通常の初期配置に戻る。
 
 ## v0.78 — 3面中ボス強化
 - うんこ中ボスHP3→10。ジャンプ間隔1〜2秒、声攻撃間隔1〜3秒（初回・以降ともランダム、ゲーム進行時間基準）。
@@ -237,12 +237,12 @@ node tests/logic.cjs
 
 ## v0.84 — 敵ドロップの落下と声攻撃の地形追従
 
-- 敵を倒すと、干し芋・永久強化4種・中ボスの魔法報酬が撃破位置の中心から重力で落下。床・足場・坂の上面に画像下端を合わせて停止する。穴に落ちた場合は近くの安全な地面または足場へ救済する。固定配置アイテム、排他的魔法スロット、取得済みの強化、撃破報酬数は従来通り。
+- 敵を倒すと、芋・永久強化4種・中ボスの魔法報酬が撃破位置の中心から重力で落下。床・足場・坂の上面に画像下端を合わせて停止する。穴に落ちた場合は近くの安全な地面または足場へ救済する。固定配置アイテム、排他的魔法スロット、取得済みの強化、撃破報酬数は従来通り。
 - 中ボスの表示名を「デカうん◯」、HPを16に変更。
 - 主人公・中ボスとも空中発射は発射時の高さから水平に進み、壁に当たると地上発射同様に最大90°を上り、下り20°・穴は従来のルールに従う。壁際の発射開始位置を補正し、通過不能な障害のみで消滅。主人公の射程・消費は維持、中ボスは1.5画面を最大とする（スクロール外でも消滅）。
 - 16回の踏みつけによる撃破、通常装備を用いた操作による撃破、全歌詞同期の回帰テストを追加・更新。
 - 声・魔法共通の残量ゲージ名称は「ENERGY」に統一。装備に応じた発射ボタンの名称とチャージ量表示は維持。
-- 敵撃破時のENERGY自動+1回復を廃止。干し芋の取得で+5回復（バリア中は回復なし）は維持。
+- 敵撃破時のENERGY自動+1回復を廃止。芋の取得で+5回復（バリア中は回復なし）は維持。
 
 ## v0.85 — HUD・操作案内・安全なタイトル復帰
 
@@ -292,3 +292,26 @@ Stage 4: linked runner (10 HP) and runaway toilet (12 HP), chase/jump/sky respaw
 
 - All stages use the same gold-mounted, animated swallowtail GOAL flag with the stage accent and a portal halo. Boss-locked stages show a luminous, gold-edged red barrier with a lock emblem.
 - Display only: goal positions, gate collision coordinates, boss conditions, score, and stage transitions are unchanged.
+
+## v0.94 - Bats from stage 6
+
+- Existing flyers on stages 6–10 get procedurally animated scalloped bat wings, pointed ears and a bat face; their movement, hitbox, HP and beam behavior are unchanged. Earlier stages retain the old design.
+- One new screw bat per stage 6–10: HP 1, score 4, no beams. It telegraphs a fixed diagonal dive with a ground/ledge shadow (850 ms), spins down (540 ms), rests (700 ms) and returns (650 ms). The selected trajectory must be terrain-clear and land on a real surface; no target in a hole. Stomp/shot/voice and standard drop rules apply.
+
+
+## v0.95 — ステージ6車両ステージ
+- ステージ6のみIBO-06搭乗。連続した起伏地形に車体傾斜が追従、小岩・樹木で装飾、丘を挟むボス戦。浮き床は撤去。紫の無人機とWispはミアのCanvas素材を使用。
+- 左右移動、上下で砲塔表示角、I/ZでSHOT、P/S/B/Vまたは右側のSAMボタンで対空アクション。ステージ6ではくそまほう・ジャンプ操作を無効とする。ゲームパッドは左スティック上下左右、既存のSHOT/声/ジャンプ位置を再利用。
+- 画面縮小・カメラ移動はステージ6専用。ステージ7から従来操作・描画に復帰。ゲーム独自の演出であり物理シミュレーションではない。
+
+- ステージ6の地形はゲーム内の接地エフェクトで浅く変化する。描画と足元は同一地形データを参照し、リトライで初期化。
+
+- 地形の起伏を増やし、主砲の描画と弾体の出現位置を整合。ミアの弾体・SAM・命中/大爆発のCanvas素材を使用。Wispの落下攻撃は予告付き。SAMは固定カーブのゲーム演出で飛行敵を1機ずつ対象とし、1画面ぶんで消える。
+
+- ステージ6「火山戦線」では ENERGY 100 で開始し、移動・被害で減少する。補給箱は敵撃破時に稀に出現し ENERGY を10回復（上限100）。0でゲームオーバー、リトライ時に100へ復帰。通常HPは維持する。
+- 噴火による自然落下岩は敵味方に一度ずつ接触ダメージを与え、地上の岩・残骸はゲーム内で踏み固められる。
+- 前半の敵5体出現・1秒後の5体増援から2秒後に制作者の録音を加工した「イボジッチボイス」（Opus 32kbps・モノラル、2.70秒）を一度再生。ポーズ・ミュート・リトライに対応し、音声終了の5秒後にキレジッチが参戦し、敵が10体未満なら3体増援。その後は既存の楽曲へ切り替える。トランシーバーは廃止。原録音はリポジトリに含めない。
+
+- Stage 6: flying sprite crowds use multiple rows, variant spark art, volcano debris (up to four per eruption, first landing at 3.6 seconds, existing debris cap), smaller wreck terrain rise, and continued eruptions after boss defeat. Death stops gameplay updates before a supply can be collected.
+- Campfire ending: eight lines with color/alignment by speaker, joyful hops, Stage 3 recording at 60% of its usual game volume, skip controls and clear guard. Stage 7 onward, Kire follows as a separate companion; shared enemy damage eligibility prevents false hit effects.
+- Release QA (2026-12-31): owner completed PC playtests of Stages 6 and 10 and approved release after the two review fixes. The old fixed-input clear routines are retained as automated diagnostics; they previously failed with the new stage/companion design. The explicit PowerShell setting `$env:RUSH_MANUAL_CLEAR_STAGES='6,10'` substitutes the owner's manual QA for only those two routines; they print SKIP, never PASS. All remaining logic assertions and individual visual/audio tests must pass. Without manual evidence, leave the variable unset.

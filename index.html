@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#17152e">
-<title>いぼ次元ラッシュ v0.93 · COLOR TRAIL</title>
+<title>いぼ次元ラッシュ v0.95 · COLOR TRAIL</title>
 <style>
   *{box-sizing:border-box} html,body{margin:0;background:#141225;color:#faf5ff;font-family:system-ui,"Yu Gothic",sans-serif;min-height:100%;overscroll-behavior:none}
   body{display:grid;place-items:center;min-height:100dvh;background:radial-gradient(ellipse at top,#35305c,#141225 70%)}
@@ -35,7 +35,7 @@
 </head>
 <body>
 <div id="wrap">
-  <header class="mast" id="mast"><div class="brand">いぼ次元ラッシュ　v0.93<small>© BOJIGEN</small></div><span class="mast-help" id="controlsHelp"></span><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div><span id="status" role="status" hidden></span></header>
+  <header class="mast" id="mast"><div class="brand">いぼ次元ラッシュ　v0.95<small>© BOJIGEN</small></div><span class="mast-help" id="controlsHelp"></span><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div><span id="status" role="status" hidden></span></header>
   <div id="screen">
     <canvas id="game" width="960" height="540" aria-label="いぼ次元ラッシュ ゲーム画面"></canvas>
     <div id="mobile"><div class="pad"><div id="stick" role="slider" aria-label="移動スティック" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div id="stickKnob"></div></div></div><div class="pad"><button id="voice" aria-label="声攻撃" hidden>声</button><button id="shot" aria-label="ミサイル" hidden>SHOT</button><button id="jump" aria-label="ジャンプ">↑</button></div></div>
@@ -90,7 +90,7 @@
 <g stroke-linecap="round" fill="none"><path d="M574 195L548 176M563 237L527 237M844 167L871 150" stroke="#ffdf84" stroke-width="5"/><path d="M898 360l-24 15m-292-23-30 9" stroke="#a6ffe2" stroke-width="3"/></g>
  <path fill="url(#titleShade)" d="M0 0H960V540H0Z"/>
  <path d="M0 0H960V540H0Z" fill="none" stroke="#ddc9ff" stroke-width="2" opacity=".2"/>
- </svg><div class="card"><div class="eyebrow" id="eyebrow">BOJIGEN PRESENTS　/　COLOR TRAIL</div><h1 id="heading"><span>いぼ次元</span><span>ラッシュ</span></h1><p id="message">走って、跳んで、声こうげき！<br>10の景色をめぐる、小さな冒険。<br><strong id="highscore">HIGH SCORE · SCORE 000</strong></p><button class="primary" id="action">あそぶ</button><button class="secondary" id="retry" hidden>もう一度</button><button class="secondary" id="titleBack" hidden>タイトルに戻る</button>
+ </svg><div id="allyJoin" role="status" hidden>きれじっちが仲間になった！</div><div class="card"><div class="eyebrow" id="eyebrow">BOJIGEN PRESENTS　/　COLOR TRAIL</div><h1 id="heading"><span>いぼ次元</span><span>ラッシュ</span></h1><p id="message">走って、跳んで、声こうげき！<br>10の景色をめぐる、小さな冒険。<br><strong id="highscore">HIGH SCORE · SCORE 000</strong></p><button class="primary" id="action">あそぶ</button><button class="secondary" id="retry" hidden>もう一度</button><button class="secondary" id="titleBack" hidden>タイトルに戻る</button>
       <button class="secondary" id="debugToggle" aria-expanded="false" aria-controls="debugPanel">テストプレイ</button>
       <div id="debugPanel" hidden><label for="debugStage">ステージ</label>
         <select id="debugStage"></select>
@@ -106,8 +106,19 @@
   </div>
 </div><div id="rotate">↻<br>横向きにして遊んでね</div>
 
-<script src="audio.js?v=0.89"></script>
+<script src="audio.js?v=0.95"></script>
 <script src="assets/stage03-lyrics.js?v=0.83"></script>
+<script src="assets/tanks/player-tank-render.js"></script>
+<script src="assets/tanks/enemy-tank-render.js"></script>
+<script src="assets/tanks/drone-render.js"></script>
+<script src="assets/tanks/stage6-scenery.js"></script>
+<script src="assets/tanks/stage6-fx-mia.js"></script>
+<script src="assets/tanks/mia-ufo-art.js"></script>
+<script src="assets/tanks/kire-v2.js"></script>
+<script src="assets/tanks/stage6-ally.js"></script>
+<script src="assets/kire-companion.js"></script>
+<script src="assets/tanks/stage6-campfire.js"></script>
+<script src="assets/tanks/stage6-arcade.js"></script>
 <script>
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
@@ -208,7 +219,7 @@ const keys = Object.create(null);
 const keyboardKeys=Object.create(null),touchKeys=Object.create(null),padKeys=Object.create(null);
 const voiceRank={touch:1,keyboard:2,pad:3};
 const voiceHeld={touch:false,keyboard:false,pad:false};
-const gameKeys=["arrowleft","arrowright","a","d"," ","x","i","z","p","s","b","v"];
+const gameKeys=["arrowup","arrowdown","arrowleft","arrowright","a","d"," ","x","i","z","p","s","b","v"];
 const voiceKeys=["p","s","b","v"];
 const touchResets=[];
 let voiceOwner=null,voiceStart=0,voiceWasSpell=false;
@@ -233,10 +244,12 @@ function syncInputKeys(){
   for(const k of gameKeys)keys[k]=false;
   if(!gameInputAllowed())return;
   if(direction){keys.arrowleft=!!left(direction)&&!right(direction);keys.arrowright=!!right(direction)&&!left(direction);}
+  if(tank6On()){const aim=sources.find(s=>s.arrowup||s.arrowdown);if(aim){keys.arrowup=!!aim.arrowup&&!aim.arrowdown;keys.arrowdown=!!aim.arrowdown&&!aim.arrowup;}}
   keys[" "]=sources.some(s=>s[" "]||s.x);
   keys.i=sources.some(s=>s.i||s.z);
 }
 function startInputVoice(source,key=null){
+  if(tank6On()){tank6AirAction();return;}
   if(!gameInputAllowed()||quitConfirmOpen||!canUseVoice())return;
   voiceHeld[source]=true;
   if(Object.keys(voiceHeld).some(s=>voiceHeld[s]&&voiceRank[s]>voiceRank[source]))return;
@@ -261,11 +274,12 @@ function clearKeys(){
   for(const reset of touchResets)reset();
   document.querySelectorAll(".pressed").forEach(e=>e.classList.remove("pressed"));
   // A pad that remains physically pressed through pause/transition must be released first.
-  padBlocked=new Set(["left","right","jump","shot","voice"]);padPrevious={};
+  padBlocked=new Set(["left","right","up","down","jump","shot","voice"]);padPrevious={};
 }
 addEventListener("keydown", e => {
   const key=e.key.toLowerCase();
   if(mode==="dying"){if(gameKeys.includes(key)||["escape","c","enter","f",..."1234567890"].includes(key)||e.ctrlKey&&key==="d")e.preventDefault();return;}
+  if(mode==="campfire"){if(["enter","i","z","x"," "].includes(key)){e.preventDefault();if(!e.repeat)skipTank6CampfireLine();}return;}
   if(key==="enter"&&e.repeat){e.preventDefault();return;}
   if(quitConfirmOpen){
     if(key==="escape"){e.preventDefault();if(!e.repeat)closeQuitConfirm(true);}
@@ -325,9 +339,9 @@ function bindHold(id,key){
 bindHold("jump"," "); bindHold("shot","i");
 function bindStick(){
  const stick=document.getElementById("stick"),knob=document.getElementById("stickKnob");let pointer=null;
- const reset=()=>{const old=pointer;pointer=null;touchKeys.arrowleft=false;touchKeys.arrowright=false;stick.setAttribute("aria-valuenow","0");if(knob.style)knob.style.transform="translate(0,0)";releaseCapture(stick,old);};
+ const reset=()=>{const old=pointer;pointer=null;touchKeys.arrowup=false;touchKeys.arrowdown=false;touchKeys.arrowleft=false;touchKeys.arrowright=false;stick.setAttribute("aria-valuenow","0");if(knob.style)knob.style.transform="translate(0,0)";releaseCapture(stick,old);};
  touchResets.push(reset);
- const move=e=>{if(!gameInputAllowed()||e.pointerId!==pointer)return;const r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),limit=r.width*.28,n=clamp(dx/limit,-1,1);touchKeys.arrowleft=n<-.2;touchKeys.arrowright=n>.2;syncInputKeys();stick.setAttribute("aria-valuenow",String(Math.round(n*100)/100));if(knob.style)knob.style.transform="translate("+(n*limit)+"px,0)";};
+ const move=e=>{if(!gameInputAllowed()||e.pointerId!==pointer)return;const r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),limit=r.width*.28,n=clamp(dx/limit,-1,1);touchKeys.arrowleft=n<-.2;touchKeys.arrowright=n>.2;const ny=clamp((e.clientY-(r.top+r.height/2))/limit,-1,1);touchKeys.arrowup=tank6On()&&ny<-.2;touchKeys.arrowdown=tank6On()&&ny>.2;syncInputKeys();stick.setAttribute("aria-valuenow",String(Math.round(n*100)/100));if(knob.style)knob.style.transform="translate("+(n*limit)+"px,"+(tank6On()?ny*limit:0)+"px)";};
  stick.addEventListener("pointerdown",e=>{e.preventDefault();if(!gameInputAllowed()||pointer!==null)return;pointer=e.pointerId;stick.setPointerCapture(pointer);move(e);});
  stick.addEventListener("pointermove",move);
  const release=e=>{if(e.pointerId!==pointer)return;reset();syncInputKeys();};
@@ -362,12 +376,18 @@ function pollGamepad(){
  const nav=back===forward?0:forward?1:-1;
  if(identity!==padIdentity){
    releaseInputVoice("pad",false);for(const k in padKeys)padKeys[k]=false;syncInputKeys();
-   padIdentity=identity;padPrevious={};padBlocked=new Set(["left","right","jump","shot","voice"].filter(k=>raw[k]));padMenuHeld=raw.menu;padUpperHeld=raw.upper;padNavHeld=nav;return;
+   padIdentity=identity;padPrevious={};padBlocked=new Set(["left","right","up","down","jump","shot","voice"].filter(k=>raw[k]));padMenuHeld=raw.menu;padUpperHeld=raw.upper;padNavHeld=nav;return;
  }
  const menuPressed=raw.menu&&!padMenuHeld,upperPressed=raw.upper&&!padUpperHeld,navPressed=nav!==0&&nav!==padNavHeld;padMenuHeld=raw.menu;padUpperHeld=raw.upper;padNavHeld=nav;
  for(const k of [...padBlocked])if(!raw[k])padBlocked.delete(k);
+  if(mode==="campfire"){
+    const confirm=menuPressed||upperPressed||["jump","shot","voice"].some(k=>raw[k]&&!padPrevious[k]&&!padBlocked.has(k));
+    padPrevious={jump:raw.jump,shot:raw.shot,voice:raw.voice};
+    if(confirm&&!document.hidden)skipTank6CampfireLine();
+    return;
+  }
   if(mode==="dead"){
-    for(const k of ["left","right","jump","shot","voice"])if(raw[k])padBlocked.add(k);
+    for(const k of ["left","right","up","down","jump","shot","voice"])if(raw[k])padBlocked.add(k);
     if(!document.hidden){
       // Navigation is edge-triggered; a held stick at death cannot change the default.
       if(navPressed)moveDeadMenu(nav);
@@ -376,7 +396,7 @@ function pollGamepad(){
     return;
   }
   if(mode==="clear"){
-    for(const k of ["left","right","jump","shot","voice"])if(raw[k])padBlocked.add(k);
+    for(const k of ["left","right","up","down","jump","shot","voice"])if(raw[k])padBlocked.add(k);
     // Sample held buttons even while locked; never queue an early or held press.
     if(!document.hidden&&clearInputReady()&&(menuPressed||upperPressed))document.getElementById("action").click();
     return;
@@ -387,11 +407,11 @@ function pollGamepad(){
    return;
  }
  if(!gameInputAllowed()||document.hidden){
-   for(const k of ["left","right","jump","shot","voice"])if(raw[k])padBlocked.add(k);
+   for(const k of ["left","right","up","down","jump","shot","voice"])if(raw[k])padBlocked.add(k);
    return;
  }
- const next={};for(const k of ["left","right","jump","shot","voice"])next[k]=raw[k]&&!padBlocked.has(k);
- padKeys.arrowleft=next.left;padKeys.arrowright=next.right;padKeys[" "]=next.jump;padKeys.i=next.shot;syncInputKeys();
+ const next={};for(const k of ["left","right","up","down","jump","shot","voice"])next[k]=raw[k]&&!padBlocked.has(k);
+ padKeys.arrowup=next.up;padKeys.arrowdown=next.down;padKeys.arrowleft=next.left;padKeys.arrowright=next.right;padKeys[" "]=next.jump;padKeys.i=next.shot;syncInputKeys();
  if(next.voice&&!padPrevious.voice)startInputVoice("pad");
  if(!next.voice&&padPrevious.voice)releaseInputVoice("pad",true);
  padPrevious=next;
@@ -492,20 +512,13 @@ const stageLayouts=[
     enemies:[[720,FLOOR_Y,"walker"],[1280,FLOOR_Y,"flyer"],[2050,FLOOR_Y,"hopper"],[2920,FLOOR_Y,"walker"],[3370,FLOOR_Y,"flyer"],[3860,FLOOR_Y,"hopper"],[4420,FLOOR_Y,"walker"],[4580,FLOOR_Y,"flyer"],[4870,FLOOR_Y,"boss"]],
     heart:[4250,410]
   }),
-  stageLayout({
-    // 6: wide landing zones and a low bridge over the reeds.
-    floors:[[0,880],[990,840],[1950,990],[3060,940],[4110,1090]],
-    ledges:[[550,370,230],[1080,365,230],[1410,320,240],[2050,355,270],[2500,305,250],[3160,370,210],[3500,320,230],[4220,355,250],[4700,365,250]],
-    coins:[[580,330],[640,330],[1130,325],[1450,280],[1530,280],[2110,315],[2550,265],[2640,265],[3210,330],[3550,280],[4270,315],[4360,315],[4750,325],[4820,325]],
-    enemies:[[730,FLOOR_Y,"walker"],[1260,FLOOR_Y,"flyer"],[1540,320,"hopper"],[2190,FLOOR_Y,"walker"],[2750,FLOOR_Y,"flyer"],[3280,FLOOR_Y,"hopper"],[3730,FLOOR_Y,"walker"],[4510,FLOOR_Y,"flyer"],[4890,FLOOR_Y,"walker"]],
-    heart:[3290,410]
-  }),
+  null, // Stage 6 is constructed by tank6Level().
   stageLayout({
     // 7: two tiers of side routes and a longer run along the valley floor.
     floors:[[0,1000],[1120,620],[1860,670],[2650,1000],[3790,530],[4440,760]],
     ledges:[[560,360,240],[900,312,260],[1270,368,260],[1510,300,220],[1940,360,220],[2250,300,240],[2760,372,260],[3100,310,240],[3420,360,280],[3880,352,250],[4560,340,260]],
     coins:[[600,320],[950,272],[1040,272],[1310,328],[1570,260],[1990,320],[2300,260],[2380,260],[2810,332],[3150,270],[3500,320],[3930,312],[4610,300],[4700,300]],
-    enemies:[[750,FLOOR_Y,"walker"],[1230,FLOOR_Y,"shieldRobot"],[1620,FLOOR_Y,"flyer"],[2060,360,"walker"],[2420,FLOOR_Y,"hopper"],[2900,FLOOR_Y,"flyer"],[3550,360,"hopper"],[4140,FLOOR_Y,"walker"],[4750,FLOOR_Y,"flyer"]],
+    enemies:[[750,FLOOR_Y,"walker"],[1230,FLOOR_Y,"shieldRobot"],[1620,FLOOR_Y,"flyer"],[2060,360,"walker"],[2420,FLOOR_Y,"hopper"],[2900,FLOOR_Y,"flyer"],[3200,FLOOR_Y,"screwBat"],[3550,360,"hopper"],[4140,FLOOR_Y,"walker"],[4750,FLOOR_Y,"flyer"]],
     heart:[2820,410]
   }),
   stageLayout({
@@ -513,7 +526,7 @@ const stageLayouts=[
     floors:[[0,790],[910,750],[1770,730],[2630,840],[3590,760],[4470,730]],
     ledges:[[430,366,220],[990,365,260],[1330,310,250],[1840,355,240],[2180,300,240],[2710,360,260],[3100,308,240],[3670,365,240],[4000,310,240],[4560,370,260]],
     coins:[[480,326],[1040,325],[1110,325],[1380,270],[1890,315],[2230,260],[2320,260],[2760,320],[3150,268],[3230,268],[3720,325],[4050,270],[4610,330],[4700,330]],
-    enemies:[[620,FLOOR_Y,"flyer"],[1070,FLOOR_Y,"walker"],[1440,310,"hopper"],[1930,FLOOR_Y,"diver"],[2360,FLOOR_Y,"flyer"],[2820,360,"walker"],[3250,FLOOR_Y,"hopper"],[3830,FLOOR_Y,"diver"],[4230,FLOOR_Y,"walker"],[4800,FLOOR_Y,"flyer"]],
+    enemies:[[620,FLOOR_Y,"flyer"],[1070,FLOOR_Y,"walker"],[1440,310,"hopper"],[1930,FLOOR_Y,"diver"],[2360,FLOOR_Y,"flyer"],[2820,360,"walker"],[3000,FLOOR_Y,"screwBat"],[3250,FLOOR_Y,"hopper"],[3830,FLOOR_Y,"diver"],[4230,FLOOR_Y,"walker"],[4800,FLOOR_Y,"flyer"]],
     heart:[2740,410]
   }),
   stageLayout({
@@ -521,7 +534,7 @@ const stageLayouts=[
     floors:[[0,880],[1000,420],[1540,500],[2170,520],[2810,610],[3530,650],[4300,900]],
     ledges:[[660,375,210],[1020,340,240],[1290,298,240],[1610,362,250],[1920,315,240],[2220,360,240],[2510,310,230],[2900,366,230],[3210,306,250],[3660,360,230],[3970,315,240],[4470,362,290]],
     coins:[[700,335],[1060,300],[1340,258],[1410,258],[1660,322],[1970,275],[2270,320],[2560,270],[2950,326],[3260,266],[3710,320],[4020,275],[4520,322],[4610,322]],
-    enemies:[[790,FLOOR_Y,"walker"],[1140,340,"hopper"],[1510,FLOOR_Y,"flyer"],[1770,FLOOR_Y,"hopper"],[2420,FLOOR_Y,"shieldRobot"],[2740,FLOOR_Y,"flyer"],[3120,FLOOR_Y,"hopper"],[3670,FLOOR_Y,"walker"],[4080,315,"hopper"],[4640,FLOOR_Y,"diver"]],
+    enemies:[[790,FLOOR_Y,"walker"],[1140,340,"hopper"],[1510,FLOOR_Y,"flyer"],[1770,FLOOR_Y,"hopper"],[2420,FLOOR_Y,"shieldRobot"],[2740,FLOOR_Y,"flyer"],[3120,FLOOR_Y,"hopper"],[3670,FLOOR_Y,"walker"],[3910,FLOOR_Y,"screwBat"],[4080,315,"hopper"],[4640,FLOOR_Y,"diver"]],
     heart:[2920,410]
   }),
   stageLayout({
@@ -529,7 +542,7 @@ const stageLayouts=[
     floors:[[0,930],[1040,840],[2000,930],[3060,2140]],
     ledges:[[550,366,240],[1110,355,260],[1460,305,240],[2070,365,240],[2400,312,250],[3140,365,250],[3570,328,250],[4260,375,250]],
     coins:[[600,326],[680,326],[1160,315],[1510,265],[1580,265],[2120,325],[2450,272],[3200,325],[3280,325],[3620,288],[3700,288],[3950,415],[4320,335],[4400,335]],
-    enemies:[[790,FLOOR_Y,"walker"],[1300,FLOOR_Y,"flyer"],[1550,305,"hopper"],[2330,FLOOR_Y,"walker"],[2830,FLOOR_Y,"flyer"],[3410,FLOOR_Y,"hopper"],[4740,FLOOR_Y,"dounkos"]],
+    enemies:[[790,FLOOR_Y,"walker"],[1300,FLOOR_Y,"flyer"],[1550,305,"hopper"],[2330,FLOOR_Y,"walker"],[2830,FLOOR_Y,"flyer"],[3410,FLOOR_Y,"hopper"],[3860,FLOOR_Y,"screwBat"],[4740,FLOOR_Y,"dounkos"]],
     heart:[4010,410]
   })
 ];
@@ -540,7 +553,7 @@ const themes=[
  {name:"星あかりの森",sky:["#24294f","#52678f","#8a99af"],mountains:["#556582","#3e536d"],grass:"#79c6b3",dirt:"#69758b",accent:"#83e3d7",mist:"#b8f4e8",notes:[261.63,311.13,392,523.25,466.16,392,311.13,349.23]},
  {name:"紅蓮の峡谷",sky:["#471f3b","#b94b52","#f4a261"],mountains:["#743c4e","#4e3044"],grass:"#d97855",dirt:"#794554",accent:"#ffcf70",mist:"#ffbc6b",notes:[293.66,369.99,440,587.33,493.88,440,369.99,329.63]},
  {name:"次元の最深部",sky:["#100d2e","#342768","#74578c"],mountains:["#3c3263","#211c48"],grass:"#8c7bd6",dirt:"#51496e",accent:"#ff6f91",mist:"#e6b9ff",notes:[246.94,311.13,369.99,493.88,415.30,369.99,311.13,277.18]},
- {name:"薄明の湿原",sky:["#213d48","#568785","#c3b591"],mountains:["#426963","#365b59"],grass:"#89c4a3",dirt:"#576f62",accent:"#ffdb9a",mist:"#d3ffe1",notes:[261.63,349.23,392,523.25,466.16,392,349.23,293.66]},
+ {name:"火山戦線",sky:["#213d48","#568785","#c3b591"],mountains:["#426963","#365b59"],grass:"#89c4a3",dirt:"#576f62",accent:"#ffdb9a",mist:"#d3ffe1",notes:[261.63,349.23,392,523.25,466.16,392,349.23,293.66]},
  {name:"群青の谷",sky:["#151f45","#375681","#9d9cbf"],mountains:["#475c86","#334669"],grass:"#82a8c9",dirt:"#546989",accent:"#a8f0ff",mist:"#dbeeff",notes:[293.66,349.23,440,587.33,523.25,440,392,329.63]},
  {name:"月虹の回廊",sky:["#261735","#6b3b65","#d78e9a"],mountains:["#795578","#4f355c"],grass:"#b88fa6",dirt:"#754f68",accent:"#ffd290",mist:"#ffe4dd",notes:[261.63,311.13,415.30,523.25,466.16,415.30,349.23,311.13]},
  {name:"雷雲の境界",sky:["#101a32","#363a58","#b1848c"],mountains:["#484b69","#302c4b"],grass:"#aaa4cd",dirt:"#514b65",accent:"#ffe875",mist:"#eee1fd",notes:[246.94,293.66,369.99,493.88,440,369.99,329.63,277.18]},
@@ -595,6 +608,7 @@ function intersectsTerrain(r,p){
  return r.y+r.h>top;
 }
 function buildLevel(index){
+ if(index===5)return tank6Level();
  const source=index===0?{...baseLevel,hearts:[{x:2780,y:410,taken:false}]}:stageLayouts[index];
  const platforms=makeTerrain(source.platforms.map(p=>({...p})),index);
  const shift=(x,y)=>Math.abs(y-(FLOOR_Y-40))<=8?y+groundSurfaceAt(platforms,x)-FLOOR_Y:y;
@@ -602,7 +616,7 @@ function buildLevel(index){
    platforms,
    coins:source.coins.filter((c,i)=>index===0||i%2===0).map(c=>({...c,y:shift(c.x,c.y),taken:false})),
    hearts:source.hearts.map(heart=>({...heart,y:shift(heart.x,heart.y),taken:false})),
-   enemySpawns:source.enemySpawns.map(enemy=>({...enemy,y:enemy.y===FLOOR_Y&&enemy.type!=="flyer"&&enemy.type!=="diver"?groundSurfaceAt(platforms,enemy.x):enemy.y})),
+   enemySpawns:source.enemySpawns.map(enemy=>({...enemy,skin:index>=6&&["walker","hopper"].includes(enemy.type||"walker")?((enemy.type==="hopper")?"rockHopper":"rockWalker"):null,y:enemy.y===FLOOR_Y&&enemy.type!=="flyer"&&enemy.type!=="diver"&&enemy.type!=="screwBat"?groundSurfaceAt(platforms,enemy.x):enemy.y})),
    goalX:source.goalX,
    bossGate:source.enemySpawns.some(e=>e.type==="boss"||e.type==="dounkos"||e.type==="flower"||e.type==="unkoBoss"||isChaseBoss(e))?source.goalX-70:null
  };
@@ -629,9 +643,9 @@ function confirmQuit(){
   resetMusic(true);setMode("title");
 }
 function setMode(next){
- closeQuitConfirm();mode=next;clearInputUnlockAt=next==="clear"?performance.now()+CLEAR_INPUT_GUARD_MS:0;if(next!=="dying")deathDeadline=null;RushSound.setPlaying?.(next==="playing",stageIndex,player.starTime>0);syncDebugPanel();clearKeys();const overlay=document.getElementById("overlay");overlay.hidden=next==="playing"||next==="dying";overlay.setAttribute("data-mode",next);document.getElementById("eyebrow").textContent=next==="clear"?"STAGE COMPLETE":next==="dead"?"TRY AGAIN":next==="paused"?"PAUSE":"BOJIGEN PRESENTS / COLOR TRAIL";
+ closeQuitConfirm();mode=next;clearInputUnlockAt=next==="clear"?performance.now()+CLEAR_INPUT_GUARD_MS:0;if(next!=="dying")deathDeadline=null;RushSound.setPlaying?.(next==="playing"||next==="campfire",stageIndex,player.starTime>0,next==="campfire");syncDebugPanel();clearKeys();const overlay=document.getElementById("overlay");overlay.hidden=next==="playing"||next==="dying"||next==="campfire";document.getElementById("screen").setAttribute("data-cutscene",next==="campfire"?"1":"0");overlay.setAttribute("data-mode",next);const joined=next==="clear"&&stageIndex===5&&!!tank6?.campfire?.finished;document.getElementById("allyJoin").hidden=!joined;overlay.setAttribute("data-allyjoin",joined?"1":"0");document.getElementById("eyebrow").textContent=next==="clear"?"STAGE COMPLETE":next==="dead"?"TRY AGAIN":next==="paused"?"PAUSE":"BOJIGEN PRESENTS / COLOR TRAIL";
  document.getElementById("pause").textContent=next==="paused"?"再開":"一時停止";
- document.getElementById("pause").disabled=next==="dying";
+ document.getElementById("pause").disabled=next==="dying"||next==="campfire";
  const title=document.getElementById("heading"),message=document.getElementById("message"),action=document.getElementById("action"),retry=document.getElementById("retry");
  retry.hidden=!(next==="dead"&&stageIndex>0);
  document.getElementById("titleBack").hidden=next!=="paused";
@@ -639,7 +653,7 @@ function setMode(next){
  if(next==="paused"){title.textContent="ちょっと休憩";message.textContent="準備ができたら、冒険の続きを。";action.textContent="つづける";}
  if(next==="dead"){
    title.textContent="もう一度、いこう！";action.textContent="ステージ1から";
-   const retryMessage=stageIndex>0
+   const retryMessage=stageIndex===5?"コンティニュー：ENERGY 100で火山戦線をリトライ。最大HPと装備は変わりません。":stageIndex>0
      ? `コンティニュー：この面の最初から。SCORE 0、最大HP ${continueMaxHp()}。
 解禁済みのいぼ弾・おなら攻撃、ジャンプ力・いぼ射程の強化は引き継ぎます。`
      : "ステージ1からリトライします。";
@@ -657,20 +671,21 @@ function startFromStageOne(){
   shotRangeItemState="pending";shotRangeDropPosition=null;shotRangeDropStage=null;jumpUpItemState="pending";jumpUpDropPosition=null;jumpUpDropStage=null;
   currentSpell=null;voiceEnergy=VOICE_ENERGY_MAX;resetLevel();setMode("playing");
 }
-function continueMaxHp(){return runMaxHp>=CONTINUE_PENALTY_THRESHOLD?runMaxHp-1:runMaxHp;}
+function continueMaxHp(){return stageIndex===5?runMaxHp:runMaxHp>=CONTINUE_PENALTY_THRESHOLD?runMaxHp-1:runMaxHp;}
 function restartCurrentStage(){
  // Restart only stage-local state; acquired upgrades still belong to this run.
  runMaxHp=continueMaxHp();
  totalScore=0;stageStartScore=0;totalIbo=0;stageStartIbo=0;starMilestones.clear();resetLevel();setMode("playing");
 }
 for(const id of ["action","retry"])document.getElementById(id).addEventListener("focus",()=>selectDeadMenu(id,false));
+document.getElementById("game").addEventListener("pointerdown",e=>{if(mode==="campfire"){e.preventDefault();skipTank6CampfireLine();}});
 document.getElementById("pause").onclick=togglePause;
 document.getElementById("titleBack").onclick=openQuitConfirm;
 document.getElementById("quitCancel").onclick=()=>closeQuitConfirm(true);
 document.getElementById("quitYes").onclick=confirmQuit;
 document.getElementById("action").onclick=()=>{
  if(quitConfirmOpen||!["title","paused","clear","dead"].includes(mode))return;
- audio();const previousMode=mode;
+ audio();const previousMode=mode;if(previousMode==="clear"&&stageIndex===5&&tank6?.campfire?.finished&&!clearInputReady())return;
  if(previousMode==="paused"){setMode("playing");return;}
  if(previousMode==="clear"&&stageIndex<STAGE_COUNT-1){stageIndex++;stageStartScore=totalScore;stageStartIbo=totalIbo;resetLevel();setMode("playing");return;}
  startFromStageOne();
@@ -711,7 +726,7 @@ const toiletAtlas=new Image();toiletAtlas.src="assets/stage04-toilet.png?v=0.89"
 for(const [name,data] of Object.entries(SPELLS)){const icon=new Image();icon.src="assets/spell-"+data.icon+".svg";spellImages[name]=icon;}
 let currentSpell=null,spellItems=[],spellHold=null,barrierActive=false,barrierLocked=false,barrierDebt=0,dashHeld=0,spellShots=[],spellNotice=0;
 function isVoiceSpell(){return currentSpell==="barrier"||currentSpell==="unko";}
-function canUseVoice(){return koeItemState==="collected"||isVoiceSpell();}
+function canUseVoice(){return tank6On()||koeItemState==="collected"||isVoiceSpell();}
 function chargeKey(ms){return ms<=100?"p":ms<=250?"s":ms<=500?"b":"v";}
 function cancelSpellVoice(){
   if(barrierActive){voiceEnergy=Math.max(0,voiceEnergy-Math.max(1,Math.ceil(barrierDebt)));if(voiceEnergy<8)voiceEnergy=0;syncVoiceUI();}
@@ -742,7 +757,7 @@ function tickSpellVoice(dt){
   }
 }
 function stageSpellItems(index,platforms,debugSpells=false){
-  if(![5,8].includes(index)&&!(index===0&&debugSpells))return [];
+  if(index!==8&&!(index===0&&debugSpells))return [];
   return Object.keys(SPELLS).map((type,i)=>{
     const x=205+i*100;
     return {type,x,y:groundSurfaceAt(platforms,x)-110,locked:false};
@@ -798,12 +813,13 @@ function debugStartStage(stageNumber,fullLoadout=false,stageOneSpells=false){
 }
 function isTouchInterface(){return typeof matchMedia==="function"&&matchMedia("(pointer: coarse)").matches;}
 function gameOverHintCandidates(isTouch=isTouchInterface()){
+ if(stageIndex===5)return ["戦車は移動するだけでも ENERGY が少しずつへる","補給品を取ると ENERGY が10回復する","ENERGYが0になると 戦車がばくはつする","前半のドローンラッシュをしのぐと キレジッチが助けに来る"];
   const hints=[];
   if(stompKills===0)hints.push("敵は 上からふみつけて たおすことができるぞ");
   if(koeItemState==="collected"&&isTouch)hints.push("声こうげきは、ボタンをおす長さで いりょくが かわる");
   if(shotItemState!=="collected")hints.push("ステージ2で 金色の玉を てにいれると…？？");
   if(koeItemState==="collected")hints.push("強い声ほど、遠くまでとどくが エネルギーがたくさんへる");
-  hints.push("大きなハートを取ると、最大HPがふえる","スターのむてき時間は、およそ8秒","干し芋をとることで エネルギーが回復できる");
+  hints.push("ハートのメダルを取ると、最大HPがふえる","スターのむてき時間は、およそ8秒","芋をとることで エネルギーが回復できる");
   hints.push(
     "くそまほうには、３つのわざがそんざいする",
     "くそまほう「くそバリア」：声チャージ時、ダメージうけない",
@@ -819,12 +835,15 @@ function emitKoeEvent(type,detail={}){
 // Range is a fraction of the visible game width: プ 30%, ス～ 40%, ブリブリ 50%, ヴリヴリブー 70%.
 const VOICE_WORDS={p:{text:"プ",cost:8,range:.30},s:{text:"ス～",cost:12,range:.40},b:{text:"ブリブリ",cost:20,range:.50},v:{text:"ヴリヴリブー",cost:30,range:.70}};
 function syncVoiceUI(){
+ if(tank6On()){const el=document.getElementById("voice");el.hidden=false;el.disabled=false;el.textContent="SAM";el.setAttribute("aria-label","SAM");return;}
  const el=document.getElementById("voice");el.hidden=!canUseVoice();el.textContent=currentSpell==="unko"?"うん◯":`声 ${voiceEnergy}`;el.disabled=!canUseVoice();el.setAttribute("aria-label",isVoiceSpell()?SPELLS[currentSpell].label:"声攻撃");
 }
 function syncShotUI(){
+ if(tank6On()){const el=document.getElementById("shot");el.hidden=false;el.disabled=false;el.textContent="SHOT";return;}
  const el=document.getElementById("shot");el.hidden=shotItemState!=="collected"&&currentSpell!=="dash";el.disabled=el.hidden;el.textContent="SHOT";
 }
 function syncControlsHelp(){
+ if(tank6On()){document.getElementById("controlsHelp").textContent="←→ 移動　↑↓ 砲塔　I/Z SHOT　P/S/B/V SAM　Esc 一時停止";return;}
  const controls=["←→ / 移動","Space / X ジャンプ"];
  if(shotItemState==="collected")controls.push("I / Z ミサイル");
  if(canUseVoice())controls.push("P / S / B / V "+(isVoiceSpell()?SPELLS[currentSpell].label+"（長押し）":"声攻撃"));
@@ -1130,7 +1149,7 @@ function beamTuning(stage){
   ][stage];
 }
 function enemyCanShoot(type,stage=stageIndex){
-  if(type==="shieldRobot"||type==="diver"||type==="flower"||type==="unkoBoss"||type==="runnerBoss"||type==="toiletBoss")return false;
+  if(type==="shieldRobot"||type==="diver"||type==="screwBat"||type==="flower"||type==="unkoBoss"||type==="runnerBoss"||type==="toiletBoss")return false;
   if(stage===1)return type==="hopper";
   if(stage===2)return type==="hopper"||type==="flyer";
   return stage>=3;
@@ -1139,13 +1158,13 @@ function enemyAttackOriginY(enemy){return enemy.y-enemy.h*.85;}
 function makeEnemy(s) {
   const beam=beamTuning(stageIndex);
   const dounkos=s.type==="dounkos",isBoss=s.type==="boss"||dounkos;
-  const shield=s.type==="shieldRobot",diver=s.type==="diver",flower=s.type==="flower",unkoBoss=s.type==="unkoBoss";
+  const shield=s.type==="shieldRobot",diver=s.type==="diver",screwBat=s.type==="screwBat",flower=s.type==="flower",unkoBoss=s.type==="unkoBoss";
   const chase=isChaseBoss(s),runner=s.type==="runnerBoss";
   const hp=chase?(runner?10:12):dounkos?12:unkoBoss?16:isBoss?3:shield?2:1;
   return {
-    type:dounkos?"boss":s.type||"walker",dounkos,awakened:false,awakeClock:0,castTime:null,castCd:1300,castFacing:-1,castFired:false,castTarget:null,castKind:"normal",nextCluster:false,crystalRegen:0,walkTime:0, phase:s.x*.01, hopTimer:unkoBoss?unkoJumpInterval():900+s.x%500,voiceCd:unkoBoss?unkoVoiceInterval():Infinity,
+    type:dounkos?"boss":s.type||"walker",skin:s.skin||null,dounkos,awakened:false,awakeClock:0,castTime:null,castCd:1300,castFacing:-1,castFired:false,castTarget:null,castKind:"normal",nextCluster:false,crystalRegen:0,walkTime:0, phase:s.x*.01, hopTimer:unkoBoss?unkoJumpInterval():900+s.x%500,voiceCd:unkoBoss?unkoVoiceInterval():Infinity,
     beamCd:Number.isFinite(beam.cooldown)?beam.cooldown*.75+s.x%beam.variance:Infinity,
-    x:s.x,y:diver?FLOOR_Y-170:s.type==="flyer"?s.y-105:s.y,w:chase?(runner?62:82):flower?40:unkoBoss?84:isBoss?78:shield?56:diver?48:42,h:chase?(runner?112:102):flower?39:unkoBoss?player.h*1.5:isBoss?118:shield?83:diver?47:72,vx:chase?(runner?3.9:3.5):flower||unkoBoss?0:isBoss?-.55:-1.0,vy:0,onGround:chase||flower||unkoBoss,
+    x:s.x,y:screwBat?FLOOR_Y-220:diver?FLOOR_Y-170:s.type==="flyer"?s.y-105:s.y,w:chase?(runner?62:82):flower?40:unkoBoss?84:isBoss?78:shield?56:screwBat?48:diver?48:42,h:chase?(runner?112:102):flower?39:unkoBoss?player.h*1.5:isBoss?118:shield?83:screwBat?54:diver?47:72,vx:chase?(runner?3.9:3.5):flower||unkoBoss?0:isBoss?-.55:-1.0,vy:0,onGround:chase||flower||unkoBoss,
     id:nextEnemyId++,facing:chase?1:-1, alive:true,hp,maxHp:hp,hitCooldown:0,damageInv:0,laserCd:isBoss&&!dounkos?2500:Infinity,minX:s.x-(dounkos?100:isBoss?45:120),maxX:s.x+(dounkos?100:isBoss?45:120),
     homeX:s.x,chaseDirection:1,chaseTurn:0,chaseJump:650+s.x%500,chaseRun:0,wipeTime:null,wipePending:0,throws:0,catchLatch:false,catchCd:0,flowerColor:flower?Math.round((s.x-4670)/54)%6:0,diveState:"hover",diveClock:0,diveCooldown:760,blockFlash:0
   };
@@ -1163,7 +1182,7 @@ function resetLevel() {
   if(shotItemState==="dropped"&&shotDropStage===stageIndex&&shotDropPosition)powerups.push(restoreEnemyDrop("shot",shotDropPosition));
   if(shotRangeItemState==="dropped"&&shotRangeDropStage===stageIndex&&shotRangeDropPosition)powerups.push(restoreEnemyDrop("shotRange",shotRangeDropPosition));
   if(jumpUpItemState==="dropped"&&jumpUpDropStage===stageIndex&&jumpUpDropPosition)powerups.push(restoreEnemyDrop("jumpUp",jumpUpDropPosition));
-  syncVoiceUI();syncShotUI();syncControlsHelp();
+  resetTank6();resetKireCompanion();syncVoiceUI();syncShotUI();syncControlsHelp();
   level.coins.forEach(c=>c.taken=false);
 }
 resetLevel();
@@ -1276,6 +1295,7 @@ function awardScore(points){
 function enemyScore(enemy){
   if(enemy.dounkos)return 4;
   if(enemy.type==="unkoBoss")return 3;
+  if(enemy.type==="screwBat")return 4;
   if(enemy.type==="shieldRobot"||enemy.type==="diver")return 3;
   const base={walker:1,hopper:2,flyer:3}[enemy.type]||1;
   return base+(enemyCanShoot(enemy.type)?1:0);
@@ -1380,8 +1400,9 @@ function defeatEnemy(enemy,cause=""){
   dropEnemyHeart(enemy); // Independent 5% bonus, never replaces the regular reward.
   awardScore(enemyScore(enemy));
 }
+function canDamageEnemy(enemy){return !!enemy&&!awakening&&!chaseDefeat&&enemy.alive&&!(enemy.hitCooldown>0)&&!(enemy.type==="boss"&&enemy.damageInv>0);}
 function damageEnemy(enemy,cause=""){
-  if(awakening||chaseDefeat||!enemy.alive||enemy.hitCooldown>0||(enemy.type==="boss"&&enemy.damageInv>0))return false;
+  if(!canDamageEnemy(enemy))return false;
   enemy.hp--;enemy.hitCooldown=150;if(enemy.type==="boss")enemy.damageInv=900;
   if(enemy.type==="runnerBoss"&&enemy.hp>0)queueChaseWipe(enemy);
   if(enemy.hp<=0){defeatEnemy(enemy,cause);return true;}
@@ -1443,6 +1464,70 @@ function updateDiver(e,dt){
     const t=clamp(e.diveClock/DIVER_RISE_MS,0,1);
     e.x=e.diveX+(e.homeX-e.diveX)*t;e.y=(e.diveGround??FLOOR_Y)-14-152*t;
     if(t===1){e.diveState="hover";e.diveClock=0;e.diveCooldown=1050;}
+  }
+}
+// Stage 6+: the screw bat locks a visible, reachable landing shadow and dives diagonally.
+const SCREW_WARN_MS=850,SCREW_DIVE_MS=540,SCREW_REST_MS=700,SCREW_RISE_MS=650;
+function planScrewBatDive(e){
+  const dir=Math.sign(player.x-e.x)||e.facing||1,half=e.w/2;
+  const desired=clamp(player.x,e.x-260,e.x+260);
+  const aim=e.x+dir*clamp(Math.abs(desired-e.x),100,260);
+  const xs=[aim];
+  for(let d=100;d<=260;d+=16)xs.push(e.x+dir*d);
+  const choices=[];
+  for(const x of xs){
+    if(x<half+4||x>WORLD_W-half-4)continue;
+    for(const p of level.platforms){
+      if(x-half<p.x+1||x+half>p.x+p.w-1)continue;
+      let sy=Math.min(surfaceY(p,x-half),surfaceY(p,x),surfaceY(p,x+half));
+      if(p.profile)for(const [px,py] of p.profile)if(px>x-half&&px<x+half)sy=Math.min(sy,py);
+      const y=sy-1;
+      if(y<e.y+50)continue;
+      choices.push({x,y,cost:Math.abs(x-aim)+.25*Math.abs(sy-player.y)});
+    }
+  }
+  choices.sort((a,b)=>a.cost-b.cost);
+  for(const c of choices){
+    // Reject routes that would pass through a ledge or the side of a slope.
+    const steps=Math.ceil(Math.hypot(c.x-e.x,c.y-e.y)/5);
+    let clear=true;
+    for(let i=1;i<=steps;i++){
+      const t=i/steps,x=e.x+(c.x-e.x)*t,y=e.y+(c.y-e.y)*t;
+      if(level.platforms.some(p=>intersectsTerrain({x:x-half,y:y-e.h,w:e.w,h:e.h},p))){clear=false;break;}
+    }
+    if(clear)return c;
+  }
+  return null;
+}
+function updateScrewBat(e,dt){
+  if(e.diveState==="hover"){
+    e.x=e.homeX+Math.sin(e.phase*.72)*25;e.y=FLOOR_Y-220+Math.sin(e.phase*1.4)*10;e.onGround=false;
+    e.facing=Math.sign(player.x-e.x)||e.facing;e.diveCooldown=Math.max(0,e.diveCooldown-dt);
+    if(e.diveCooldown===0&&Math.abs(player.x-e.x)<310){
+      const target=planScrewBatDive(e);
+      if(!target){e.diveCooldown=450;return;}
+      e.diveFromX=e.x;e.diveFromY=e.y;e.diveX=target.x;e.diveGround=target.y+1;
+      e.diveState="warn";e.diveClock=0;
+    }
+    return;
+  }
+  e.diveClock+=dt;
+  if(e.diveState==="warn"){
+    if(e.diveClock>=SCREW_WARN_MS){e.diveState="fall";e.diveClock=0;sfx.enemyShot();}
+  }else if(e.diveState==="fall"){
+    const t=clamp(e.diveClock/SCREW_DIVE_MS,0,1),ease=t*t*(3-2*t);
+    e.x=e.diveFromX+(e.diveX-e.diveFromX)*ease;
+    e.y=e.diveFromY+(e.diveGround-1-e.diveFromY)*ease;
+    if(t===1){
+      e.diveState="rest";e.diveClock=0;e.onGround=true;
+      spawnRing(e.x,e.diveGround,"#ffcf83",22);spawnBurst(e.x,e.diveGround-3,"#dfb082",14,.8);
+    }
+  }else if(e.diveState==="rest"){
+    if(e.diveClock>=SCREW_REST_MS){e.diveState="rise";e.diveClock=0;e.onGround=false;}
+  }else{
+    const t=clamp(e.diveClock/SCREW_RISE_MS,0,1);
+    e.x=e.diveX+(e.diveFromX-e.diveX)*t;e.y=e.diveGround-1+(e.diveFromY-(e.diveGround-1))*t;
+    if(t===1){e.diveState="hover";e.diveClock=0;e.diveCooldown=1300;}
   }
 }
 // Stage 4: linked defeat, independent HP and normal gravity.
@@ -1615,7 +1700,7 @@ function drawChasePapers(){
     ctx.restore();
   }
 }
-function bossAlive(){return !!chaseDefeat||enemies.some(e=>(e.type==="boss"||e.type==="flower"||e.type==="unkoBoss"||isChaseBoss(e))&&e.alive);}
+function bossAlive(){if(tank6On())return tank6.bossHp>0;return !!chaseDefeat||enemies.some(e=>(e.type==="boss"||e.type==="flower"||e.type==="unkoBoss"||isChaseBoss(e))&&e.alive);}
 function knockBackFromBoss(enemy){
   if(awakening||barrierActive)return;
   const direction=Math.sign(player.x-enemy.x)||-enemy.facing;
@@ -1634,6 +1719,7 @@ function update(dt) {
     return;
   }
 
+  if(tank6On()){updateTank6(dt);return;}
   if(awakening){updateAwakening(dt);return;}
   if(chaseDefeat){
     updateChaseDefeat(dt);updateMusic(dt);impactFreeze=Math.max(0,impactFreeze-dt);
@@ -1754,12 +1840,13 @@ function update(dt) {
       if(e.x<e.minX) e.vx=Math.abs(e.vx);
       if(e.x>e.maxX) e.vx=-Math.abs(e.vx);
     }
-    if(e.type!=="diver"&&!isChaseBoss(e))e.facing=e.castTime!==null?e.castFacing:Math.sign(e.vx)||-1;
+    if(e.type!=="diver"&&e.type!=="screwBat"&&!isChaseBoss(e))e.facing=e.castTime!==null?e.castFacing:Math.sign(e.vx)||-1;
     e.phase+=dt*.003;
     if(e.type==="flower"){e.vx=0;e.vy=0;e.onGround=true;e.y=groundSurfaceAt(level.platforms,e.x);}
     else if(e.type==="unkoBoss"){updateUnkoBoss(e,dt,f);}
     else if(isChaseBoss(e)){updateChaseBoss(e,dt,f);}
     else if(e.type==="diver"){updateDiver(e,dt);}
+    else if(e.type==="screwBat"){updateScrewBat(e,dt);}
     else if(e.type==="flyer"){
       e.x+=e.vx*f;if(e.x<e.minX||e.x>e.maxX)e.vx*=-1;
       e.y=FLOOR_Y-95+Math.sin(e.phase)*28;e.onGround=false;e.vy=0;
@@ -1880,6 +1967,9 @@ function update(dt) {
   bossLasers=bossLasers.filter(laser=>laser.age<laser.warn+laser.duration);
 
   updateMagicShots(dt,f);
+  if(mode!=="playing")return;
+  updateKireCompanion(dt,f);
+  if(awakening||chaseDefeat||mode!=="playing")return;
   if(mode!=="playing")return;
   goalPulse+=dt;
   if (player.x>level.goalX && !bossAlive()) {
@@ -2032,9 +2122,11 @@ function drawHopperHorn(frame,scale){
   ctx.restore();
 }
 function drawSprite(o,isEnemy=false){
+  if(isEnemy&&(o.skin==="rockWalker"||o.skin==="rockHopper")){drawPebbleEnemy(o);return;}
   if(o.dounkos&&isEnemy){drawDounkos(o);return;}
   if(isEnemy&&o.type==="shieldRobot"){drawShieldRobot(o);return;}
   if(isEnemy&&o.type==="diver"){drawDiver(o);return;}
+  if(isEnemy&&(o.type==="screwBat"||o.type==="flyer"&&stageIndex>=5)){drawBat(o);return;}
   if(isEnemy&&o.type==="flower"){drawFlower(o);return;}
   if(isEnemy&&o.type==="unkoBoss"){drawUnkoBoss(o);return;}
   if(isEnemy&&isChaseBoss(o)){drawChaseBoss(o);return;}
@@ -2114,6 +2206,54 @@ function drawShieldRobot(e){
     ctx.globalAlpha=e.blockFlash/180*.85;ctx.strokeStyle="#c9f5ff";ctx.lineWidth=3;
     ctx.beginPath();ctx.arc(-4,-37,13+8*(1-e.blockFlash/180),0,Math.PI*2);ctx.stroke();
   }
+  ctx.restore();
+}
+function drawBat(e){
+  const screw=e.type==="screwBat",diving=screw&&e.diveState==="fall",warning=screw&&e.diveState==="warn";
+  if(screw&&(warning||diving)){
+    // The landing shadow is on the actual planned surface and never follows the player.
+    const x=e.diveX-cameraX,y=e.diveGround-3,p=warning?clamp(e.diveClock/SCREW_WARN_MS,0,1):1;
+    ctx.save();ctx.fillStyle="#29162bcc";ctx.strokeStyle="#ffd08c";ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.ellipse(x,y,29+p*5,8,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.strokeStyle="#ff975c";ctx.setLineDash([4,4]);ctx.beginPath();ctx.ellipse(x,y,38,12,0,0,Math.PI*2);ctx.stroke();
+    if(warning){
+      ctx.globalAlpha=.48;ctx.beginPath();ctx.moveTo(e.diveFromX-cameraX,e.diveFromY-12);ctx.lineTo(x,y);ctx.stroke();
+    }
+    ctx.restore();
+  }
+  const x=e.x-cameraX,center=e.y-e.h*.52;
+  if(x<-85||x>W+85)return;
+  ctx.save();ctx.translate(x,center);
+  if(diving){
+    // Two full spins during the diagonal plunge, with shortened wing silhouette.
+    const turn=e.diveClock/SCREW_DIVE_MS;
+    ctx.strokeStyle="#ffb26f88";ctx.lineWidth=4;ctx.beginPath();ctx.arc(0,0,32,turn*12,turn*12+Math.PI*1.25);ctx.stroke();
+    ctx.strokeStyle="#fff2cb99";ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,25,-turn*12,-turn*12+Math.PI);ctx.stroke();
+    ctx.rotate(e.facing*turn*Math.PI*4);
+  }
+  const flap=diving?.42:screw&&e.diveState==="rest"?.6:.77+.23*Math.sin(e.phase*7);
+  const ratio=screw?.86:1.03;
+  ctx.scale(ratio,ratio);
+  // Scalloped membranes, jointed wings, pointed ears and clearly distinct eyes.
+  const main=screw?"#743652":"#43366e",light=screw?"#bd5d58":"#7769b0",edge="#25182d";
+  for(const sign of [-1,1]){
+    ctx.save();ctx.scale(sign*flap,1);
+    const wing=ctx.createLinearGradient(6,-26,40,16);wing.addColorStop(0,light);wing.addColorStop(.55,main);wing.addColorStop(1,"#30243e");
+    ctx.fillStyle=wing;ctx.strokeStyle=edge;ctx.lineWidth=3;ctx.lineJoin="round";
+    ctx.beginPath();ctx.moveTo(10,0);ctx.quadraticCurveTo(20,-27,46,-31);
+    ctx.quadraticCurveTo(36,-13,50,5);ctx.quadraticCurveTo(35,-2,31,15);
+    ctx.quadraticCurveTo(22,6,15,21);ctx.quadraticCurveTo(9,18,7,8);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.strokeStyle=screw?"#f3a37f88":"#b6a0ef88";ctx.lineWidth=1.8;
+    ctx.beginPath();ctx.moveTo(13,0);ctx.quadraticCurveTo(27,-10,44,-27);ctx.moveTo(13,0);ctx.lineTo(47,4);ctx.moveTo(13,0);ctx.lineTo(30,14);ctx.stroke();ctx.restore();
+  }
+  ctx.fillStyle=main;ctx.strokeStyle=edge;ctx.lineWidth=3;
+  ctx.beginPath();ctx.ellipse(0,9,15,19,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.moveTo(-13,-7);ctx.lineTo(-17,-29);ctx.lineTo(-3,-17);ctx.lineTo(3,-17);ctx.lineTo(17,-29);ctx.lineTo(13,-7);ctx.quadraticCurveTo(21,12,0,17);ctx.quadraticCurveTo(-21,12,-13,-7);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle=light;for(const sign of [-1,1]){ctx.beginPath();ctx.moveTo(sign*13,-13);ctx.lineTo(sign*14,-24);ctx.lineTo(sign*5,-17);ctx.closePath();ctx.fill();}
+  ctx.fillStyle=screw?"#ffd685":"#ff789f";if(warning){ctx.shadowColor="#ffdd83";ctx.shadowBlur=10;}
+  for(const sign of [-1,1]){ctx.beginPath();ctx.moveTo(sign*2,-7);ctx.lineTo(sign*11,-10);ctx.lineTo(sign*9,-2);ctx.closePath();ctx.fill();}
+  ctx.shadowBlur=0;ctx.fillStyle="#f8eddb";ctx.beginPath();ctx.moveTo(-6,7);ctx.lineTo(-1,7);ctx.lineTo(-3,12);ctx.moveTo(1,7);ctx.lineTo(6,7);ctx.lineTo(3,12);ctx.fill();
+  ctx.fillStyle=screw?"#f7ae71":"#b29fd4";ctx.beginPath();ctx.moveTo(0,19);ctx.lineTo(-6,13);ctx.lineTo(6,13);ctx.closePath();ctx.fill();
   ctx.restore();
 }
 function drawDiver(e){
@@ -2984,6 +3124,7 @@ function drawUI(){
  ctx.restore();
 }
 function render(){
+  if(tank6On()){if(tank6.campfire&&(mode==="campfire"||mode==="clear"))renderTank6Campfire();else renderTank6();return;}
   ctx.save();
   if(screenShake>0&&!chaseDefeat){const shake=screenShake;ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);}
   drawBackground();
@@ -2999,7 +3140,7 @@ function render(){
   drawBossLasers();
   drawMagicShots();
   drawVoiceFog();drawVoiceAttacks(false);
-  drawSprite(player,false);
+  drawKireCompanion();drawSprite(player,false);
   drawShots();
   drawVoiceAttacks(true);drawSpellEffects();
   drawEnemyShots();
@@ -3013,7 +3154,7 @@ function advanceDeath(now,dt){
   if(mode!=="dying"||deathDeadline===null)return;
   // Real elapsed time controls the dialog. Only visual effects evolve during the delay.
   if(now>=deathDeadline){setMode("dead");return;}
-  screenShake=Math.max(0,screenShake-dt*.018);
+  screenShake=Math.max(0,screenShake-dt*.018);if(tank6On())tank6.effects=tank6.effects.filter(e=>(e.age+=dt)<1450);
   updateParticles(Math.min(2.2,dt/16.6667),dt);
 }
 let accumulator=0;
@@ -3026,7 +3167,7 @@ function loop(t){
       while(accumulator>=16.6667){update(16.6667);accumulator-=16.6667;
         if(mode!=="playing"||(impactFreeze>0&&!awakening&&!chaseDefeat)){accumulator=0;break;}}
     }
-  }else{accumulator=0;if(mode==="dying")advanceDeath(t,dt);}
+  }else{accumulator=0;if(mode==="dying")advanceDeath(t,dt);else if(mode==="campfire")advanceTank6Campfire(dt);}
   render(); requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);

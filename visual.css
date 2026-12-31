@@ -62,3 +62,25 @@ canvas{border-radius:0;box-shadow:none}
 #overlay[data-mode=dead] .eyebrow{color:#ffc3c9}
 #overlay[data-mode=clear] .card{max-width:min(94%,650px)}
 #overlay[data-mode=clear] h1{font-size:clamp(20px,3.8cqw,40px);white-space:nowrap}
+
+
+/* Vehicle-stage touch controls occupy their own lower visual strip. */
+@media(pointer:coarse){
+ #screen[data-tank6="1"] #mobile{padding:6px 12px}
+ #screen[data-tank6="1"] #mobile .pad{gap:8px}
+ #screen[data-tank6="1"] #stick{width:clamp(68px,12vw,100px);height:clamp(68px,12vw,100px)}
+ #screen[data-tank6="1"] #stickKnob{width:38px;height:38px;margin:-19px}
+ #screen[data-tank6="1"] #stick::before{width:48px}
+ #screen[data-tank6="1"] #stick::after{height:48px}
+ #screen[data-tank6="1"] #mobile button{width:clamp(42px,7vw,64px);height:clamp(42px,7vw,64px);font-size:clamp(10px,1.6vw,15px)}
+ #screen[data-tank6="1"] #mobile #jump{display:none!important}
+}
+
+/* Cinematic scene: keep the entire canvas visible and block touch gameplay. */
+#screen[data-cutscene="1"] #mobile{visibility:hidden!important;pointer-events:none!important}
+
+/* Stage 6 ending: party member joining notice sits above the existing clear dialog. */
+#allyJoin[hidden]{display:none!important}
+#overlay[data-allyjoin="1"]{grid-template-rows:auto auto;align-content:center;justify-items:center;gap:clamp(7px,1.6cqw,18px);padding:8px}
+#overlay[data-allyjoin="1"] .card{margin:0}
+#allyJoin{z-index:2;color:#ffde83;font-family:RushText,system-ui,sans-serif;font-size:clamp(16px,3.6cqw,36px);font-weight:bold;letter-spacing:.025em;text-align:center;line-height:1.2;text-shadow:0 2px 2px #171024,0 0 15px #ffc56d85}

@@ -68,3 +68,32 @@ test("Range-free Ogg can play with Infinity or unknown duration; source duration
  m.duration=Infinity;m.seeking=true;assert.equal(a.stage3Clock().state,"waiting");m.seeking=false;
  m.readyState=1;assert.equal(a.stage3Clock().state,"waiting");m.readyState=4;a.setPlaying(false,2);assert.equal(a.stage3Clock().state,"suspended");
 });
+
+test("stage 6 help voice preloads, plays once, pauses, resumes, mutes and resets",async()=>{
+ const {a,media,count}=fixture();
+ a.setPlaying(true,5);assert.equal(media.length,1);const m=media[0];
+ assert.match(m.src,/stage06-ibojitch-help[.]ogg/);assert.equal(m.preload,"auto");assert.equal(m.loop,false);assert.equal(count.plays,0);
+ a.sfx.helpCall();await flush();assert.equal(count.plays,1);assert(!m.paused);
+ m.currentTime=1;a.setPlaying(false,5);assert(m.paused);
+ a.setPlaying(true,5);await flush();assert(!m.paused&&m.currentTime===1);assert.equal(count.plays,2);
+ a.setMuted(true);assert(m.muted);a.setMuted(false);assert(!m.muted);
+ m.handlers.ended();m.paused=true;a.setPlaying(false,5);a.setPlaying(true,5);await flush();assert.equal(count.plays,2);
+ a.resetMusic(true);assert(m.paused&&m.currentTime===0);
+ a.setPlaying(true,5);a.sfx.helpCall();await flush();const next=media[1];assert(!next.paused);
+ a.setPlaying(true,6);assert(next.paused&&next.currentTime===0);
+});
+
+test("campfire switches to existing stage 3 recording at 60% of normal BGM and stops at clear",async()=>{
+ const {a,media}=fixture();
+ a.setPlaying(true,2);await flush();const normal=media[0],normalVolume=normal.volume;
+ a.resetMusic(true);a.setPlaying(true,5);a.setStage6Ally(true);await flush();
+ const ally=media.find(m=>m.src?.includes("stage06-ally-bgm"));assert(ally&&!ally.paused);
+ a.setPlaying(true,5,false,true);await flush();
+ const camp=media.at(-1);assert.match(camp.src,/stage03-bgm[.]ogg/);
+ assert.equal(camp.volume,normalVolume*.6);assert(!camp.paused);assert(ally.paused);
+ assert.equal(a.stage3Clock().state,"suspended");assert.equal(camp.currentTime,0);
+ a.setMuted(true);assert(camp.muted);a.setMuted(false);assert(!camp.muted);
+ a.setPlaying(false,5);assert(camp.paused);
+ a.resetMusic(true);a.setPlaying(true,6);assert(camp.paused&&camp.currentTime===0);
+ a.resetMusic(true);a.setPlaying(true,2);await flush();assert.equal(media.at(-1).volume,normalVolume);
+});

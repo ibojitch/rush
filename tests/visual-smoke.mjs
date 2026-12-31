@@ -185,7 +185,7 @@ try{
 
  };
  const seeSpells=async(prefix,mobile)=>{
-   await ev('debugMode=true;debugStartStage(6,false);enemies=[];mode="visual-snapshot";player.x=120;player.y=455;player.onGround=true;cameraX=0;render()');
+   await ev('debugMode=true;debugStartStage(9,false);enemies=[];mode="visual-snapshot";player.x=120;player.y=455;player.onGround=true;cameraX=0;render()');
    assert(await ev('Object.values(spellImages).every(i=>i.complete&&i.naturalWidth>0)&&spellItems.length===3'));await image(prefix+'-spell-pickups');
    await ev('mode="playing";player.x=spellItems[0].x;player.y=spellItems[0].y+player.h/2;updateSpellItems();render()');
    assert(await ev('currentSpell==="barrier"&&spellNotice>0&&mode==="playing"'));await image(prefix+'-spell-cutin');
@@ -414,14 +414,44 @@ try{
  await load(1280,800,false);
  for(let stage=1;stage<=10;stage++){
    await ev('debugMode=true;debugStartStage('+stage+',true);mode="visual-snapshot";player.x=level.goalX-245;player.y=FLOOR_Y;cameraX=clamp(player.x-W*.36,0,WORLD_W-W);goalPulse=720;render()');
-   const locked=[2,3,4,5,10].includes(stage);
+   const locked=[2,3,4,5,6,10].includes(stage);
    assert(await ev('bossAlive()==='+locked+'&&(level.bossGate!==null)==='+locked+'&&level.goalX===5050'));
    if(stage===1||stage===10)await image('goal-stage'+stage+(locked?'-locked':'-open'));
-   if(locked){await ev('enemies.forEach(e=>e.alive=false);render()');assert(await ev('!bossAlive()&&level.bossGate===level.goalX-70'));if(stage===10)await image('goal-stage10-open');}
+   if(locked){await ev('enemies.forEach(e=>e.alive=false);if(tank6On())tank6.bossHp=0;render()');assert(await ev('!bossAlive()&&level.bossGate===level.goalX-70'));if(stage===10)await image('goal-stage10-open');}
  }
  await load(932,430,true);
  await ev('debugMode=true;debugStartStage(10,true);mode="visual-snapshot";player.x=level.goalX-245;player.y=FLOOR_Y;cameraX=clamp(player.x-W*.36,0,WORLD_W-W);goalPulse=720;render()');
  await image('goal-mobile-locked');
  console.log('PASS: goal art all ten stages, lock/unlock coordinates, desktop/mobile snapshots');
+ // New procedural bat silhouettes and actual dive states, on desktop and mobile.
+ for(const mobile of [false,true]){
+   await load(mobile?932:1280,mobile?430:800,mobile);
+   const prefix=mobile?"mobile":"desktop";
+   await ev('debugMode=true;debugStartStage(7,true);var sb=enemies.find(e=>e.type==="screwBat"),fly=enemies.find(e=>e.type==="flyer");enemies=[sb,fly];fly.x=sb.homeX-145;fly.y=FLOOR_Y-105;player.x=sb.homeX-220;player.y=FLOOR_Y;player.onGround=true;player.inv=100000;sb.diveCooldown=0;cameraX=clamp(player.x-W*.36,0,WORLD_W-W);mode="visual-snapshot";drawSprite(fly,true);render()');
+   await image(prefix+'-bat-hover');
+   await ev('mode="playing";updateScrewBat(sb,0);mode="visual-snapshot";render()');assert(await ev('sb.diveState==="warn"&&sb.diveX<sb.x'));await image(prefix+'-bat-warn');
+   await ev('updateScrewBat(sb,SCREW_WARN_MS);updateScrewBat(sb,SCREW_DIVE_MS*.5);render()');assert(await ev('sb.diveState==="fall"&&sb.y>sb.diveFromY'));await image(prefix+'-bat-spin');
+   await ev('updateScrewBat(sb,SCREW_DIVE_MS*.5);render()');assert(await ev('sb.diveState==="rest"&&sb.y===sb.diveGround-1'));await image(prefix+'-bat-rest');
+ }
+ console.log('PASS: bat hover, fixed shadow, spin, rest desktop/mobile');
+ // The vehicle map is a separate screen mode; check real assets and all viewport sizes.
+ for(const [width,height,mobile] of [[1280,800,false],[932,430,true],[480,270,true]]){
+   await load(width,height,mobile);
+   await ev('debugMode=true;debugStartStage(6,true);player.x=3490;player.y=groundSurfaceAt(level.platforms,player.x);tank6.started=true;tank6.zoom=.58;cameraX=3200;tank6.drones=[{x:3960,y:150,phase:0,age:0,dead:null,mark:0}];mode="visual-snapshot";render()');
+   assert(await ev('tank6On()&&typeof drawBojigenTank==="function"&&typeof IboDroneMia.draw==="function"&&typeof IboTankMia.drawTank==="function"&&typeof Stage6Scenery.drawTree==="function"'));
+   await image('tank6-'+width);
+   // Real Canvas regression for the new cartoon spark art, including the warning and in-flight frame.
+   for(const age of [100,500,900]){
+     assert(await ev('tank6.hazards=[{x:3960,y:455,fromY:150,age:'+age+',hit:false,kind:"wisp",spark:true}];renderTank6();true'));
+   }
+   await image('tank6-spark-'+width);await ev('tank6.hazards=[]');
+
+   await ev('mode="playing";clearKeys();tank6AirAction();mode="visual-snapshot";render()');
+   assert(await ev('tank6.duck>0&&tank6.airCues.length===1&&tank6.drones[0].dead===null'));await image('tank6-air-'+width);
+   await ev('debugMode=true;debugStartStage(7,true);mode="visual-snapshot";render()');assert(await ev('!tank6On()&&tank6===null&&stageIndex===6'));
+ }
+ console.log('PASS: stage 6 vehicle rendering, Wisp, crouch animation, 480px/932px/desktop viewports, stage 7 restoration');
+
+
  console.log('PASS Chrome: desktop real click/key movement/jump/pause; all 10 stages; clear/dead; mobile real touch movement/jump, debug panel bounds, boss awakening (actual collision, freeze and phase II; legacy audio API on mobile), portrait orientation; gas/landing/defeat/hurt, RAF hit-stop recovery, desktop/mobile slope traversal, 10 slope snapshots, terrain voice wall glyphs; three spell pickups, cut-in, keyboard/touch barrier/charge/dash; fonts; 0 JS errors and 0 external requests');
 }finally{if(ws)ws.close();p.kill();}
