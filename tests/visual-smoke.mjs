@@ -410,5 +410,18 @@ try{
 
  await load(430,932,true);assert(await ev('getComputedStyle(document.getElementById("rotate")).display==="grid"'));await image('mobile-portrait');
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
+ // Goal and gate art on every stage. Test both boss-locked and unlocked snapshots.
+ await load(1280,800,false);
+ for(let stage=1;stage<=10;stage++){
+   await ev('debugMode=true;debugStartStage('+stage+',true);mode="visual-snapshot";player.x=level.goalX-245;player.y=FLOOR_Y;cameraX=clamp(player.x-W*.36,0,WORLD_W-W);goalPulse=720;render()');
+   const locked=[2,3,4,5,10].includes(stage);
+   assert(await ev('bossAlive()==='+locked+'&&(level.bossGate!==null)==='+locked+'&&level.goalX===5050'));
+   if(stage===1||stage===10)await image('goal-stage'+stage+(locked?'-locked':'-open'));
+   if(locked){await ev('enemies.forEach(e=>e.alive=false);render()');assert(await ev('!bossAlive()&&level.bossGate===level.goalX-70'));if(stage===10)await image('goal-stage10-open');}
+ }
+ await load(932,430,true);
+ await ev('debugMode=true;debugStartStage(10,true);mode="visual-snapshot";player.x=level.goalX-245;player.y=FLOOR_Y;cameraX=clamp(player.x-W*.36,0,WORLD_W-W);goalPulse=720;render()');
+ await image('goal-mobile-locked');
+ console.log('PASS: goal art all ten stages, lock/unlock coordinates, desktop/mobile snapshots');
  console.log('PASS Chrome: desktop real click/key movement/jump/pause; all 10 stages; clear/dead; mobile real touch movement/jump, debug panel bounds, boss awakening (actual collision, freeze and phase II; legacy audio API on mobile), portrait orientation; gas/landing/defeat/hurt, RAF hit-stop recovery, desktop/mobile slope traversal, 10 slope snapshots, terrain voice wall glyphs; three spell pickups, cut-in, keyboard/touch barrier/charge/dash; fonts; 0 JS errors and 0 external requests');
 }finally{if(ws)ws.close();p.kill();}

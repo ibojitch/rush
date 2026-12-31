@@ -287,3 +287,8 @@ Stage 4: linked runner (10 HP) and runaway toilet (12 HP), chase/jump/sky respaw
 
 - Final boss HP 12; awakening triggers at HP 6. The original phase I staff attack remains.
 - Phase II alternates the normal aimed shot with a crystal charge: crystal rises 84 px over 1 second, fan telegraph, then seven separated gravity-affected cartoon projectiles. Aim locks before release, crystal regenerates over 2 seconds. Projectiles disappear on player/terrain contact or timeout; barrier, invulnerability, pause and boss defeat retain their existing behavior.
+
+## v0.93 - Goal art
+
+- All stages use the same gold-mounted, animated swallowtail GOAL flag with the stage accent and a portal halo. Boss-locked stages show a luminous, gold-edged red barrier with a lock emblem.
+- Display only: goal positions, gate collision coordinates, boss conditions, score, and stage transitions are unchanged.

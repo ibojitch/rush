@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#17152e">
-<title>いぼ次元ラッシュ v0.92 · COLOR TRAIL</title>
+<title>いぼ次元ラッシュ v0.93 · COLOR TRAIL</title>
 <style>
   *{box-sizing:border-box} html,body{margin:0;background:#141225;color:#faf5ff;font-family:system-ui,"Yu Gothic",sans-serif;min-height:100%;overscroll-behavior:none}
   body{display:grid;place-items:center;min-height:100dvh;background:radial-gradient(ellipse at top,#35305c,#141225 70%)}
@@ -35,7 +35,7 @@
 </head>
 <body>
 <div id="wrap">
-  <header class="mast" id="mast"><div class="brand">いぼ次元ラッシュ　v0.92<small>© BOJIGEN</small></div><span class="mast-help" id="controlsHelp"></span><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div><span id="status" role="status" hidden></span></header>
+  <header class="mast" id="mast"><div class="brand">いぼ次元ラッシュ　v0.93<small>© BOJIGEN</small></div><span class="mast-help" id="controlsHelp"></span><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div><span id="status" role="status" hidden></span></header>
   <div id="screen">
     <canvas id="game" width="960" height="540" aria-label="いぼ次元ラッシュ ゲーム画面"></canvas>
     <div id="mobile"><div class="pad"><div id="stick" role="slider" aria-label="移動スティック" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div id="stickKnob"></div></div></div><div class="pad"><button id="voice" aria-label="声攻撃" hidden>声</button><button id="shot" aria-label="ミサイル" hidden>SHOT</button><button id="jump" aria-label="ジャンプ">↑</button></div></div>
@@ -2741,16 +2741,71 @@ function drawPowerups(){
 function drawBossGate(){
   if(level.bossGate===null||!bossAlive())return;
   const x=level.bossGate-cameraX;
-  ctx.save();ctx.globalAlpha=.78+Math.sin(performance.now()/85)*.18;ctx.strokeStyle="#ff3d5f";ctx.lineWidth=8;ctx.shadowColor="#ff153d";ctx.shadowBlur=22;ctx.beginPath();ctx.moveTo(x,275);ctx.lineTo(x,455);ctx.stroke();ctx.strokeStyle="#fff0f4";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,275);ctx.lineTo(x,455);ctx.stroke();ctx.restore();
+  if(x<-85||x>W+85)return;
+  const top=146,bottom=FLOOR_Y,t=goalPulse,flash=.85+.15*Math.sin(t/180);
+  ctx.save();ctx.translate(x,0);
+  // A thin luminous force wall occupies the same world coordinate as the collision limit.
+  const field=ctx.createLinearGradient(-23,0,23,0);
+  field.addColorStop(0,"#ff376400");field.addColorStop(.18,"#bf264660");field.addColorStop(.5,"#ff536ba8");
+  field.addColorStop(.82,"#bf264660");field.addColorStop(1,"#ff376400");
+  ctx.fillStyle=field;ctx.fillRect(-23,top,46,bottom-top);
+  ctx.save();ctx.beginPath();ctx.rect(-18,top,36,bottom-top);ctx.clip();
+  ctx.strokeStyle="#ffc0c688";ctx.lineWidth=1.5;
+  for(let y=top-45+(t*.035)%34;y<bottom+34;y+=34){
+    ctx.beginPath();ctx.moveTo(-17,y);ctx.lineTo(0,y+13);ctx.lineTo(17,y);ctx.stroke();
+  }
+  const beam=ctx.createLinearGradient(-4,0,4,0);
+  beam.addColorStop(0,"#ff435100");beam.addColorStop(.5,"#fff0e8");beam.addColorStop(1,"#ff435100");
+  ctx.globalAlpha=flash;ctx.fillStyle=beam;ctx.shadowColor="#ff405a";ctx.shadowBlur=20;ctx.fillRect(-4,top,8,bottom-top);
+  ctx.restore();
+  // Matching gold-edged emitter stones at floor and crown.
+  const metal=ctx.createLinearGradient(-22,0,22,0);
+  metal.addColorStop(0,"#4d3448");metal.addColorStop(.5,"#af8e79");metal.addColorStop(1,"#49334a");
+  for(const [y,dir] of [[top,1],[bottom,-1]]){
+    ctx.save();ctx.translate(0,y);ctx.scale(1,dir);ctx.fillStyle=metal;ctx.strokeStyle="#24192e";ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.moveTo(-24,0);ctx.lineTo(-16,-17);ctx.lineTo(16,-17);ctx.lineTo(24,0);ctx.lineTo(16,8);ctx.lineTo(-16,8);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.fillStyle="#ffcc86";ctx.fillRect(-14,-4,28,3);
+    ctx.fillStyle="#ffe3dd";ctx.shadowColor="#ff515e";ctx.shadowBlur=12;ctx.beginPath();ctx.moveTo(0,-13);ctx.lineTo(7,-6);ctx.lineTo(0,1);ctx.lineTo(-7,-6);ctx.closePath();ctx.fill();ctx.restore();
+  }
+  // Clearly labelled lock without implying the barrier can be jumped over.
+  ctx.save();ctx.translate(0,top+65);ctx.fillStyle="#321c32";ctx.strokeStyle="#ff8891";ctx.lineWidth=2.5;ctx.shadowColor="#ff3d5f";ctx.shadowBlur=12;
+  ctx.beginPath();for(let i=0;i<6;i++){const a=-Math.PI/2+i*Math.PI/3,px=Math.cos(a)*22,py=Math.sin(a)*22;i?ctx.lineTo(px,py):ctx.moveTo(px,py);}ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.shadowBlur=0;ctx.strokeStyle="#ffe9e7";ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,-4,6,Math.PI,2*Math.PI);ctx.stroke();ctx.fillStyle="#ffe9e7";ctx.fillRect(-9,-4,18,12);
+  ctx.fillStyle="#5d3044";ctx.fillRect(-1,0,2,5);ctx.textAlign="center";ctx.font="12px RushDisplay, sans-serif";ctx.lineWidth=3;ctx.strokeStyle="#321c32";ctx.strokeText("LOCKED",0,38);ctx.fillStyle="#ffdce0";ctx.fillText("LOCKED",0,38);ctx.restore();
+  ctx.restore();
 }
 function drawGoal(){
   const x=level.goalX-cameraX;
-  if(x<-100||x>W+100) return;
-  const pulse=1+Math.sin(goalPulse*.006)*.08,locked=bossAlive(),accent=locked?"#ff3d5f":themes[stageIndex].accent;
-  ctx.save();ctx.translate(x+39,315);ctx.scale(pulse,pulse);ctx.strokeStyle=accent;ctx.lineWidth=5;ctx.shadowColor=accent;ctx.shadowBlur=22;ctx.beginPath();ctx.arc(0,0,50,0,Math.PI*2);ctx.stroke();ctx.strokeStyle="#ffffffaa";ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,38,0,Math.PI*2);ctx.stroke();ctx.restore();
-  ctx.fillStyle="#5b4a45";ctx.fillRect(x,250,8,205);ctx.fillStyle=accent;
-  ctx.beginPath();ctx.moveTo(x+8,260);ctx.lineTo(x+75,285);ctx.lineTo(x+8,310);ctx.closePath();ctx.fill();
-  ctx.fillStyle="#ffffff99";ctx.fillRect(x+12,269,42,3);
+  if(x<-100||x>W+100)return;
+  const locked=bossAlive(),accent=locked?"#ff5369":themes[stageIndex].accent,t=goalPulse,wave=Math.sin(t/330)*5;
+  ctx.save();ctx.translate(x,0);
+  // A restrained portal halo and orbiting sparks frame the finish marker.
+  ctx.save();ctx.translate(27,317);ctx.strokeStyle=accent;ctx.lineWidth=4;ctx.globalAlpha=.64+.12*Math.sin(t/270);
+  ctx.shadowColor=accent;ctx.shadowBlur=18;ctx.beginPath();ctx.arc(0,0,45,0,Math.PI*2);ctx.stroke();
+  ctx.shadowBlur=0;ctx.strokeStyle="#fff3dcaa";ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(0,0,36,0,Math.PI*2);ctx.stroke();
+  for(let i=0;i<4;i++){
+    const a=t/1200+i*Math.PI/2,px=Math.cos(a)*45,py=Math.sin(a)*45;
+    ctx.fillStyle="#fff0c8";ctx.beginPath();ctx.moveTo(px,py-5);ctx.lineTo(px+3,py);ctx.lineTo(px,py+5);ctx.lineTo(px-3,py);ctx.closePath();ctx.fill();
+  }
+  ctx.restore();
+  // Bronze/gold mount and pole with a crisp dark keyline.
+  const metal=ctx.createLinearGradient(-6,0,6,0);metal.addColorStop(0,"#86563e");metal.addColorStop(.35,"#ffdc9a");metal.addColorStop(.75,"#d39a59");metal.addColorStop(1,"#73503d");
+  ctx.fillStyle="#36273e";ctx.strokeStyle="#22192c";ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.moveTo(-23,455);ctx.lineTo(-16,441);ctx.lineTo(16,441);ctx.lineTo(23,455);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle="#c19b72";ctx.fillRect(-17,443,34,4);
+  ctx.fillStyle=metal;ctx.fillRect(-4,239,8,205);ctx.strokeRect(-4,239,8,205);
+  ctx.shadowColor="#ffdf94";ctx.shadowBlur=7;ctx.fillStyle="#ffe1a0";ctx.beginPath();ctx.arc(0,235,7,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.stroke();
+  // Swallowtail fabric with two painted folds, outline and readable lettering.
+  const fabric=ctx.createLinearGradient(5,246,76,308);fabric.addColorStop(0,"#fff0bd");fabric.addColorStop(.22,accent);fabric.addColorStop(1,"#251d3e");
+  ctx.fillStyle=fabric;ctx.strokeStyle="#26192d";ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(5,250);ctx.bezierCurveTo(25,241,55,254+wave,78,248+wave);
+  ctx.lineTo(65,274+wave);ctx.lineTo(78,301+wave);ctx.bezierCurveTo(50,306+wave,28,289,5,302);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.save();ctx.clip();ctx.strokeStyle="#fff4d799";ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.moveTo(8,254);ctx.bezierCurveTo(25,247,55,258+wave,75,252+wave);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(8,297);ctx.bezierCurveTo(28,285,52,302+wave,75,297+wave);ctx.stroke();
+  ctx.strokeStyle="#170e2a33";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(26,248);ctx.quadraticCurveTo(21,273,29,295);ctx.stroke();
+  ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="15px RushDisplay, sans-serif";ctx.lineWidth=4;ctx.strokeStyle="#281b35";ctx.strokeText("GOAL",38,274+wave*.35);ctx.fillStyle="#fff7db";ctx.fillText("GOAL",38,274+wave*.35);
+  ctx.restore();ctx.restore();
 }
 function shotTrailEndpoints(shot){
   const x=shot.x-cameraX,angle=Math.atan2(shot.vy,shot.vx);
