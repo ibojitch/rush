@@ -45,7 +45,7 @@ assert.equal(run('shotItemState'),'pending');run('resetLevel();mode="playing";ke
 assert.equal(run('typeof sfx.shotUnlock'),'function');
 assert.equal(run('typeof sfx.voiceAttack'),'function');
 assert.equal(run('typeof RushSound.resetMusic'),'function');
-assert(html.includes('<script src="audio.js?v=0.97"></script>'));assert(!gameCode.includes('createOscillator'));assert(!gameCode.includes('createBufferSource'));
+assert(html.includes('<script src="audio.js?v=0.98"></script>'));assert(!gameCode.includes('createOscillator'));assert(!gameCode.includes('createBufferSource'));
 run('audio();sfx.shot();RushSound.updateMusic({dt:200,player:{starTime:0},theme:{notes:[261.63,329.63,392,523.25,440]},stageIndex:0})');assert(audioStats.oscillators>0);const audioCount=audioStats.oscillators;run('RushSound.setMuted(true);sfx.jump()');assert.equal(audioStats.oscillators,audioCount);run('RushSound.setMuted(false)');
 run('stompKills=0;koeItemState="pending";shotItemState="pending"');assert(run('gameOverHintCandidates(false)').includes('敵は 上からふみつけて たおすことができるぞ'));assert(!run('gameOverHintCandidates(false)').some(h=>h.includes('ボタンをおす長さ')));assert(run('gameOverHintCandidates(false)').some(h=>h.includes('芋')));
 run('stompKills=1;koeItemState="collected";shotItemState="collected"');assert(!run('gameOverHintCandidates(true)').some(h=>h.includes('ふみつけて')));assert(run('gameOverHintCandidates(true)').some(h=>h.includes('ボタンをおす長さ')));assert(run('gameOverHintCandidates(true)').some(h=>h.includes('強い声')));
@@ -555,9 +555,12 @@ console.log("PASS: stage 3 unko boss, size and HP, random jump/cadence, infinite
 // HP16 intentionally raises difficulty. Check weapon pickups before the arena and a
 // movement + ordinary-shot/voice route, not an assumption that unarmed play is easy.
 var cleared84=false;
-for(const [gap,rng84] of [[72,.9],[72,.8],[72,.7],[72,.6],[78,.95],[78,.85],[78,.75],[84,.9],[84,.8],[84,.7],[90,.95],[90,.75],[96,.9],[96,.6]]){
+for(const [gap,rng84,keepDistance] of [[95,.9,true],[72,.9],[72,.8],[72,.7],[72,.6],[78,.95],[78,.85],[78,.75],[84,.9],[84,.8],[84,.7],[90,.95],[90,.75],[96,.9],[96,.6]]){
  run('debugStartStage(3,false);koeItemState="collected";shotItemState="collected";shotRangeItemState="collected";voiceEnergy=100;enemies=enemies.filter(e=>e.type==="unkoBoss");ub=enemies[0];player.x=4760;player.y=300;player.onGround=true;player.vy=0;player.hp=3;ub.hopTimer=2000;ub.voiceCd=3000;cameraX=4240;clearKeys();var savedRng84=Math.random;Math.random=()=>'+rng84);
- for(let frame=0;frame<3000&&run('ub.alive&&!player.dead');frame++){
+ for(let frame=0;frame<4800&&run('ub.alive&&!player.dead');frame++){
+   // The longer boss recovery makes keeping distance useful; no injected hits or HP.
+   if(keepDistance){run('var safeLeft=ub.x-'+gap+';keys.d=player.x<safeLeft-4;keys.a=player.x>safeLeft+4;keys[" "]=player.onGround&&Math.abs(player.x-safeLeft)<12&&ub.onGround&&ub.hopTimer>450;keys.i=player.shotCd<=0&&!player._shotLatch;if(voiceEnergy>=8&&player.facing===-1&&player.x<ub.x&&Math.abs(player.x-ub.x)<240&&ub.hitCooldown===0)fireVoiceAttack("p");update(16.6667)');continue;}
+
    run('var safeLeft=ub.x-'+gap+',over=player.y<=ub.y-ub.h+5;var targetX=over?ub.x:safeLeft;keys.d=player.x<targetX-6;keys.a=player.x>targetX+6;keys[" "]=player.onGround&&!over&&Math.abs(player.x-safeLeft)<12&&ub.onGround&&ub.hopTimer>700;keys.i='+String(frame%18===0)+';if(voiceEnergy>=8&&player.facing===-1&&player.x<ub.x&&Math.abs(player.x-ub.x)<240)fireVoiceAttack("p");update(16.6667)');
  }
  console.log('equipped arena gap',gap,run('({boss:ub.hp,hp:player.hp,dead:player.dead})'));
@@ -733,6 +736,14 @@ run('for(duelTicks=0;duelTicks<3600&&finalBoss.alive&&!player.dead;duelTicks++){
 assert(run('!finalBoss.alive&&!player.dead&&player.hp>0&&clusterSeen&&normalSeen&&!bossAlive()&&magicShots.length===0'));
 console.log('PASS: phase I and II arena clear by movement/jumps/SHOT only, no infinite HP or injected hits',run('({hp:player.hp,boss:finalBoss.hp,seconds:duelTicks/60})'));
 }
+
+// Stage 7 arena playability with ordinary acquired upgrades and real input state.
+// Fixed RNG is for repeatability; no direct damage injection or invulnerability.
+run('debugMode=true;debugStartStage(7,true);enemies=enemies.filter(e=>e.type==="copterBoss");var qaRobot=enemies[0];player.x=qaRobot.x-260;player.y=groundSurfaceAt(level.platforms,player.x);player.onGround=true;player.facing=1;cameraX=4240;clearKeys();var savedRng7=Math.random;Math.random=()=>.9;var robotTicks=0;');
+run('for(robotTicks=0;robotTicks<5400&&qaRobot.alive&&!player.dead;robotTicks++){var gap7=qaRobot.x-player.x;keys.arrowleft=gap7<245;keys.arrowright=gap7>280||(!keys.arrowleft&&player.facing!==1);keys[" "]=player.onGround&&stage7Copters.some(c=>!c.done&&Math.abs(c.x-player.x)<65&&c.y>player.y-120);keys.i=player.facing===1&&player.shotCd<=0&&!player._shotLatch;update(16.6667)}Math.random=savedRng7;clearKeys()');
+assert(run('!qaRobot.alive&&!player.dead&&player.hp>0&&!bossAlive()'));
+console.log('PASS: stage 7 ordinary game movement/jump/shot clears arena without injected damage',run('({hp:player.hp,seconds:robotTicks/60})'));
+
 // Late-stage screw bats: one type per stage, no early-stage change or ranged attack.
 for(let stage=0;stage<10;stage++){
  assert.equal(run('buildLevel('+stage+').enemySpawns.filter(e=>e.type==="screwBat").length'),stage>=6?1:0);

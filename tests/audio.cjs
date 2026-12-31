@@ -122,3 +122,13 @@ test("stage7 logo media error falls back, stage transition clears victory",async
  logo.handlers.error();assert(logo.paused);const n=count.osc;update(6,0,1999);assert.equal(count.osc,n);update(6,0,1);assert(count.osc>n);
  a.resetMusic(true);a.setPlaying(true,6);await flush();a.stage7Victory();await flush();const later=media.at(-1);a.setPlaying(true,7);assert(later.paused&&later.currentTime===0);
 });
+
+test("failed recording gets exactly one fresh load on stage retry, not pause/resume",async()=>{
+ const {a,media,update,count}=fixture();a.setPlaying(true,2);await flush();
+ const bad=media[0];bad.handlers.error();update();
+ a.setPlaying(false,2);a.setPlaying(true,2);await flush();assert.equal(count.plays,1);
+ a.resetMusic(true);a.setPlaying(true,2);await flush();assert.equal(count.plays,2);assert.equal(media.length,2);
+ const next=media[1];assert(!next.paused);bad.handlers.error();assert.equal(a.stage3Clock().state,"playing");
+ next.handlers.error();for(let i=0;i<10;i++)update();assert.equal(count.plays,2);assert.equal(a.stage3Clock().state,"unavailable");
+ a.resetMusic(true);a.setPlaying(true,2);await flush();assert.equal(count.plays,3);assert.equal(a.stage3Clock().state,"playing");
+});

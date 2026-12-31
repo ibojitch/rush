@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#17152e">
-<title>いぼ次元ラッシュ v0.97 · COLOR TRAIL</title>
+<title>いぼ次元ラッシュ v0.98 · COLOR TRAIL</title>
 <style>
   *{box-sizing:border-box} html,body{margin:0;background:#141225;color:#faf5ff;font-family:system-ui,"Yu Gothic",sans-serif;min-height:100%;overscroll-behavior:none}
   body{display:grid;place-items:center;min-height:100dvh;background:radial-gradient(ellipse at top,#35305c,#141225 70%)}
@@ -35,7 +35,7 @@
 </head>
 <body>
 <div id="wrap">
-  <header class="mast" id="mast"><div class="brand">いぼ次元ラッシュ　v0.97<small>© BOJIGEN</small></div><span class="mast-help" id="controlsHelp"></span><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div><span id="status" role="status" hidden></span></header>
+  <header class="mast" id="mast"><div class="brand">いぼ次元ラッシュ　v0.98<small>© BOJIGEN</small></div><span class="mast-help" id="controlsHelp"></span><div class="tools"><button id="sound" aria-label="音のオンオフ" aria-pressed="true">音 ON</button><button id="pause">一時停止</button><button id="fullscreen">全画面</button></div><span id="status" role="status" hidden></span></header>
   <div id="screen">
     <canvas id="game" width="960" height="540" aria-label="いぼ次元ラッシュ ゲーム画面"></canvas>
     <div id="mobile"><div class="pad"><div id="stick" role="slider" aria-label="移動スティック" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div id="stickKnob"></div></div></div><div class="pad"><button id="voice" aria-label="声攻撃" hidden>声</button><button id="shot" aria-label="ミサイル" hidden>SHOT</button><button id="jump" aria-label="ジャンプ">↑</button></div></div>
@@ -106,7 +106,7 @@
   </div>
 </div><div id="rotate">↻<br>横向きにして遊んでね</div>
 
-<script src="audio.js?v=0.97"></script>
+<script src="audio.js?v=0.98"></script>
 <script src="assets/stage03-lyrics.js?v=0.83"></script>
 <script src="assets/tanks/player-tank-render.js?v=0.96"></script>
 <script src="assets/tanks/enemy-tank-render.js"></script>
@@ -646,6 +646,7 @@ function confirmQuit(){
   resetMusic(true);setMode("title");
 }
 function setMode(next){
+ if(next==="clear"&&mode!=="clear")releaseMissedUnlocks();
  closeQuitConfirm();mode=next;clearInputUnlockAt=next==="clear"?performance.now()+CLEAR_INPUT_GUARD_MS:0;if(next!=="dying")deathDeadline=null;RushSound.setPlaying?.(next==="playing"||next==="campfire",stageIndex,player.starTime>0,next==="campfire",next==="clear");syncDebugPanel();clearKeys();const overlay=document.getElementById("overlay");overlay.hidden=next==="playing"||next==="dying"||next==="campfire";document.getElementById("screen").setAttribute("data-cutscene",next==="campfire"?"1":"0");overlay.setAttribute("data-mode",next);const joined=next==="clear"&&stageIndex===5&&!!tank6?.campfire?.finished;document.getElementById("allyJoin").hidden=!joined;overlay.setAttribute("data-allyjoin",joined?"1":"0");document.getElementById("eyebrow").textContent=next==="clear"?"STAGE COMPLETE":next==="dead"?"TRY AGAIN":next==="paused"?"PAUSE":"BOJIGEN PRESENTS / COLOR TRAIL";
  document.getElementById("pause").textContent=next==="paused"?"再開":"一時停止";
  document.getElementById("pause").disabled=next==="dying"||next==="campfire";
@@ -1459,6 +1460,16 @@ function fxImpact(kind,x,y,power=1){
   if(hit)damageVignette=250;
   if(kind==="defeat"){impactFreeze=Math.max(impactFreeze,power>1.5?70:42);screenShake=Math.max(screenShake,Math.min(7,3+power*2));}
 }
+// Discard only uncollected permanent unlocks when leaving a completed stage.
+// A dropped unlock can be restored on retry; a collected unlock never respawns.
+function releaseMissedUnlocks(){
+ const missed=new Set();
+ if(koeItemState==="dropped"&&koeDropStage===stageIndex){koeItemState="pending";koeDropPosition=null;koeDropStage=null;missed.add("koe");}
+ if(shotItemState==="dropped"&&shotDropStage===stageIndex){shotItemState="pending";shotDropPosition=null;shotDropStage=null;missed.add("shot");}
+ if(shotRangeItemState==="dropped"&&shotRangeDropStage===stageIndex){shotRangeItemState="pending";shotRangeDropPosition=null;shotRangeDropStage=null;missed.add("shotRange");}
+ if(jumpUpItemState==="dropped"&&jumpUpDropStage===stageIndex){jumpUpItemState="pending";jumpUpDropPosition=null;jumpUpDropStage=null;missed.add("jumpUp");}
+ powerups=powerups.filter(p=>!missed.has(p.type));
+}
 function dropKoeItem(enemy){
   if(koeItemState!=="pending")return;
   koeItemState="dropped";koeDropStage=stageIndex;koeDropPosition=enemyDropPosition(enemy);
@@ -1467,19 +1478,19 @@ function dropKoeItem(enemy){
   emitKoeEvent("spawned",{stage:stageIndex+1,x:koeDropPosition.x,y:koeDropPosition.y});
 }
 function dropShotItem(enemy){
-  if(stageIndex!==1||shotItemState!=="pending"||!enemyCanShoot(enemy.type))return;
+  if(stageIndex<1||stageIndex===5||shotItemState!=="pending"||!enemyCanShoot(enemy.type))return;
   shotItemState="dropped";shotDropStage=stageIndex;shotDropPosition=enemyDropPosition(enemy);
   powerups.push(restoreEnemyDrop("shot",shotDropPosition));
   spawnBurst(shotDropPosition.x,shotDropPosition.y,"#c9a8ff",12,1);spawnRing(shotDropPosition.x,shotDropPosition.y,"#9a62ff",22);
 }
 function dropShotRangeItem(enemy){
-  if(stageIndex!==2||shotRangeItemState!=="pending")return;
+  if(stageIndex<2||stageIndex===5||shotRangeItemState!=="pending")return;
   shotRangeItemState="dropped";shotRangeDropStage=stageIndex;shotRangeDropPosition=enemyDropPosition(enemy);
   powerups.push(restoreEnemyDrop("shotRange",shotRangeDropPosition));
   spawnBurst(shotRangeDropPosition.x,shotRangeDropPosition.y,"#4dd9a0",12,1);spawnRing(shotRangeDropPosition.x,shotRangeDropPosition.y,"#d6fff0",22);
 }
 function dropJumpUpItem(enemy){
-  if(stageIndex!==3||jumpUpItemState!=="pending")return;
+  if(stageIndex<3||stageIndex===5||jumpUpItemState!=="pending")return;
   jumpUpItemState="dropped";jumpUpDropStage=stageIndex;jumpUpDropPosition=enemyDropPosition(enemy);
   powerups.push(restoreEnemyDrop("jumpUp",jumpUpDropPosition));
   spawnBurst(jumpUpDropPosition.x,jumpUpDropPosition.y,"#ff8a45",12,1);spawnRing(jumpUpDropPosition.x,jumpUpDropPosition.y,"#ffe0a8",22);
@@ -1595,10 +1606,12 @@ function defeatEnemy(enemy,cause=""){
   dropEnemyHeart(enemy); // Independent 5% bonus, never replaces the regular reward.
   awardScore(enemyScore(enemy));
 }
+const BOSS_HIT_INV_MS=500;
+function isPlatformBoss(e){return e.type==="boss"||e.type==="flower"||e.type==="unkoBoss"||e.type==="copterBoss"||isChaseBoss(e);}
 function canDamageEnemy(enemy){return !!enemy&&!awakening&&!chaseDefeat&&enemy.alive&&!(enemy.hitCooldown>0)&&!(enemy.type==="boss"&&enemy.damageInv>0)&&!(enemy.type==="copterBoss"&&enemy.copterGuard>0);}
 function damageEnemy(enemy,cause=""){
   if(!canDamageEnemy(enemy))return false;
-  enemy.hp--;enemy.hitCooldown=150;if(enemy.type==="boss")enemy.damageInv=900;
+  enemy.hp--;enemy.hitCooldown=isPlatformBoss(enemy)?BOSS_HIT_INV_MS:150;if(enemy.type==="boss")enemy.damageInv=BOSS_HIT_INV_MS;
   if(enemy.type==="runnerBoss"&&enemy.hp>0)queueChaseWipe(enemy);
   if(enemy.hp<=0){defeatEnemy(enemy,cause);return true;}
   spawnBurst(enemy.x,enemy.y-enemy.h*.58,"#70d8ff",12,1);spawnRing(enemy.x,enemy.y-enemy.h*.58,"#8ee8ff",24);screenShake=Math.max(screenShake,3);
@@ -1896,11 +1909,35 @@ function drawChasePapers(){
   }
 }
 function bossAlive(){if(tank6On())return tank6.bossHp>0;return !!chaseDefeat||enemies.some(e=>(e.type==="boss"||e.type==="flower"||e.type==="unkoBoss"||e.type==="copterBoss"||isChaseBoss(e))&&e.alive);}
-function knockBackFromBoss(enemy){
-  if(awakening||barrierActive)return;
-  const direction=Math.sign(player.x-enemy.x)||-enemy.facing;
-  hurtPlayer(false);player.x=clamp(player.x+direction*82,30,WORLD_W-30);player.vx=direction*9;player.vy=-8;player.onGround=false;
-  spawnBurst(player.x-direction*18,player.y-38,"#ff8aa4",16,1.25);screenShake=Math.max(screenShake,8);
+// Platformer sprite separation: never leave the player embedded in a boss or terrain.
+function bossRetreatFree(x,y){
+  if(x<30||x>WORLD_W-30||(level.bossGate!==null&&bossAlive()&&x>level.bossGate))return false;
+  const rect=standingRect({...player,x,y});
+  return !level.platforms.some(p=>intersectsTerrain(rect,p))&&!enemies.some(e=>e.alive&&isPlatformBoss(e)&&intersect(rect,standingRect(e)));
+}
+function separateFromBoss(enemy,stomp=false){
+  const direction=Math.sign(player.x-enemy.x)||-enemy.facing||-1;
+  const clearance=(player.w+enemy.w)/2+8;
+  const y=player.y,top=enemy.y-enemy.h-2;
+  const place=(x,py,vx,vy)=>{if(!bossRetreatFree(x,py))return false;Object.assign(player,{x,y:py,vx,vy,onGround:false,jumpBuffer:0,coyote:0});return true;};
+  if(stomp&&place(player.x,top,0,-9))return;
+  for(const side of [direction,-direction]){
+    const x=enemy.x+side*clearance;
+    for(const lift of [0,8,16])if(place(x,y-lift,side*9,-8))return;
+  }
+  // Both lateral clearances blocked: pop to the upper-left, above the boss.
+  for(const lift of [0,24,48,72])if(place(clamp(enemy.x-clearance,30,WORLD_W-30),top-lift,-3,-9))return;
+  if(place(player.safeX,player.safeY,0,-6))return;
+  // Tight scenery may obstruct the saved point too; use a clear position above the local scene.
+  const x=clamp(player.safeX,30,level.bossGate!==null&&bossAlive()?level.bossGate:WORLD_W-30);
+  for(let py=Math.min(top,player.safeY)-80;py>=-H-player.h;py-=40)if(place(x,py,0,-6))return;
+}
+function knockBackFromBoss(enemy,damage=true){
+  if(awakening||chaseDefeat)return;
+  if(damage)hurtPlayer(false);
+  if(player.dead)return;
+  separateFromBoss(enemy);
+  spawnBurst(player.x,player.y-38,"#ff8aa4",16,1.25);screenShake=Math.max(screenShake,8);
 }
 function pointToSegmentDistance(px,py,x1,y1,x2,y2){
   const dx=x2-x1,dy=y2-y1,span=dx*dx+dy*dy;
@@ -2071,14 +2108,15 @@ function update(dt) {
     }
     const pr=standingRect(player), er=standingRect(e);
     if(intersect(pr,er)){
-      if(isChaseBoss(e)){
-        const stomp=player.vy>2&&prevPlayerBottom<=er.y+12&&player.y>=er.y;
-        if(stomp){damageEnemy(e,"stomp");player.y=er.y;player.vy=-9;player.onGround=false;sfx.hit();}
-        else if(player.starTime>0){damageEnemy(e);player.vy=-6;}
-        else hurtPlayer(false);
-      }else if(e.type==="boss"){
-        if(e.dounkos&&player.vy>2&&pr.y+pr.h-er.y<30&&damageEnemy(e,"stomp")){
-          player.vy=-9;player.y=er.y;sfx.hit();
+      if(isPlatformBoss(e)){
+        const stomp=(e.type!=="boss"||e.dounkos)&&player.vy>2&&prevPlayerBottom<=er.y+12&&player.y>=er.y&&player.y-er.y<30;
+        if(stomp){
+          const allowed=canDamageEnemy(e);
+          if(allowed)damageEnemy(e,"stomp");
+          if(!chaseDefeat)separateFromBoss(e,true);
+          if(allowed)sfx.hit();
+        }else if(player.starTime>0&&e.type!=="boss"){
+          damageEnemy(e);if(!chaseDefeat)knockBackFromBoss(e,false);
         }else knockBackFromBoss(e);
       }else if(player.starTime>0){
         damageEnemy(e);player.vy=-6;spawnBurst(e.x,e.y-35,"#ffe45e",22,1.45);spawnRing(e.x,e.y-35,"#ffe45e",30);screenShake=Math.max(screenShake,5);sfx.hit();

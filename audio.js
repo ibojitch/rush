@@ -223,7 +223,11 @@
 
   function resetMusic(stageReset=false){
     musicTimer=0;musicStep=0;
-    if(stageReset){musicPlaying=false;musicStage=-1;musicStar=false;stage6Allied=false;musicCampfire=false;resetHelpVoice();resetStage7Victory();pauseTrack(true);}
+    if(stageReset){
+      musicPlaying=false;musicStage=-1;musicStar=false;stage6Allied=false;musicCampfire=false;resetHelpVoice();resetStage7Victory();pauseTrack(true);
+      // A new attempt gets one fresh media load after a failure, not a retry loop.
+      if(trackFailed){trackToken++;track=null;trackStage=-1;trackFailed=false;trackPending=false;trackWait=0;trackStall=0;trackPosition=null;trackEpoch++;}
+    }
   }
   function updateMusic({dt,player,theme,stageIndex}){
     musicStage=stageIndex;musicStar=player.starTime>0;
