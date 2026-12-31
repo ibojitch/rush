@@ -1,0 +1,38 @@
+name: Rush regression (phase 1)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rush-regression-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regression-unit:
+    name: Rush static and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Set up Node.js 24
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Static and unit regression
+        run: node --test tests/static.cjs tests/review-fixes.cjs tests/audio.cjs tests/campfire.cjs tests/energy-amount.cjs tests/song-sync.cjs tests/sprite-layout.cjs tests/stage7-robot.cjs tests/volcano.cjs
+      - name: State the scope of this check
+        if: always()
+        run: |
+          echo "Phase 1: syntax, asset references and unit suites only." >> "$GITHUB_STEP_SUMMARY"
+          echo "Full logic.cjs, real Chrome and manual device/boss clear QA are separate release checks, not covered by this job." >> "$GITHUB_STEP_SUMMARY"

@@ -127,7 +127,13 @@ node tests/stage7-audio-browser.mjs
 - ロジックテストのDOM/Canvasは代替環境であり、実ブラウザ表示・スマートフォン操作性・音の聞こえ方を保証しない。
 - 6面・10面の旧固定入力クリア検査は、実機クリアの証跡がある場合に限り `$env:RUSH_MANUAL_CLEAR_STAGES='6,10'` で代替可。SKIPは自動テスト合格と数えない。変更後に証跡が無効になった場合は再検証する。
 - v0.97公開時はステージ7の実機通しクリア未確認を明示し、オーナー承認を得て公開。公開前に必要なテストを実施し、未検証事項は報告する。
-- GitHub Actionsによる回帰テスト自動実行は未導入。
+- CI第1段階: `.github/workflows/rush-regression.yml` でmainへのPush、main向けPR、手動実行時に構文・素材参照・単体テストを実行する。Node.js 24 / GitHub-hosted Linux runner / 読み取り専用権限。ローカルでも同じコマンドを使用できる（下記）。CIの合格は全ブラウザ・全ステージ・実機の合格を意味しない。
+- フルロジック、Chrome・スマートフォン実機検証は公開前に別途実行する。旧固定入力のStage 6クリア検査をCIで黙って除外する設定はしない。
+- 本番運用の目標：Cloudflare Pagesの本番ブランチはmain、プレビュー自動Deployは無効。CIの初回成功と確認後、GitHubのmainをPR必須・ステータスチェック必須にする。設定が有効になるまでは直接mainへのPushでもDeployされるため注意。
+
+```powershell
+node --test tests/static.cjs tests/review-fixes.cjs tests/audio.cjs tests/campfire.cjs tests/energy-amount.cjs tests/song-sync.cjs tests/sprite-layout.cjs tests/stage7-robot.cjs tests/volcano.cjs
+```
 
 ## 変更履歴（当時の仕様）
 
